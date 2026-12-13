@@ -38,18 +38,28 @@
 
 <!-- Bildschirme -->
 <div id="scrProfile" class="screen">
-  <h1>🥊 Pausenhof-Champions</h1>
-  <input id="schoolName" maxlength="24" placeholder="✏️ Name deiner Schule" autocomplete="off">
+  <h1>🥊 <span data-t="title">Pausenhof-Champions</span></h1>
+  <input id="schoolName" maxlength="24" placeholder="✏️ Name deiner Schule" data-tp="school.ph" autocomplete="off">
   <div class="row" id="profileRow"></div>
   <button class="round corner" id="btnSound2">🔊</button>
+</div>
+
+<div id="scrChar" class="screen hidden">
+  <h2 data-t="char.title">Dein Charakter</h2>
+  <input id="charName" maxlength="24" autocomplete="off" data-tp="char.name" placeholder="Dein Name">
+  <p class="sub" data-t="char.animal">Wähle dein Tier</p>
+  <div class="row" id="animalRow"></div>
+  <p id="charMsg"></p>
+  <div class="row"><button class="btn" id="btnCharDel">🗑</button><button class="btn go" id="btnCharOk">✅</button></div>
+  <button class="round back" data-back="profile">⬅️</button>
 </div>
 
 <div id="scrPlay" class="screen hidden">
   <h2 id="playTitle"></h2>
   <div class="row">
-    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span>20 Level</span></button>
-    <button class="card" id="btnCamp"><span class="big">🏫</span><span>Lehrer-Kampagne</span></button>
-    <button class="card" id="btnVsNet"><span class="big">📱📱</span><span>Zu zweit</span><small id="vsScore"></small></button>
+    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span data-t="m.level20">20 Level</span></button>
+    <button class="card" id="btnCamp"><span class="big">🏫</span><span data-t="m.camp">Lehrer-Kampagne</span></button>
+    <button class="card" id="btnVsNet"><span class="big">📱📱</span><span data-t="m.vs">Zu zweit</span><small id="vsScore"></small></button>
   </div>
   <button class="round back" data-back="profile">⬅️</button>
 </div>
@@ -57,21 +67,21 @@
 <div id="scrNet" class="screen hidden">
   <h2>📱 ↔ 📱</h2>
   <div class="row">
-    <button class="card" id="btnHost"><span class="big">🏠</span><span>Raum erstellen</span></button>
-    <button class="card" id="btnJoin"><span class="big">🚪</span><span>Beitreten</span></button>
+    <button class="card" id="btnHost"><span class="big">🏠</span><span data-t="m.host">Raum erstellen</span></button>
+    <button class="card" id="btnJoin"><span class="big">🚪</span><span data-t="m.join">Beitreten</span></button>
   </div>
   <button class="round back" data-back="play">⬅️</button>
 </div>
 
 <div id="scrHost" class="screen hidden">
-  <h2>Dein Code</h2>
+  <h2 data-t="m.yourCode">Dein Code</h2>
   <div class="code" id="codeShow"></div>
-  <p id="hostMsg">⏳ Warte auf Mitspieler …</p>
+  <p id="hostMsg" data-t="n.waiting">⏳ Warte auf Mitspieler …</p>
   <button class="round back" data-back="netcancel">⬅️</button>
 </div>
 
 <div id="scrJoin" class="screen hidden">
-  <h2>Code eingeben</h2>
+  <h2 data-t="m.enterCode">Code eingeben</h2>
   <div class="code" id="codeSlots"></div>
   <div id="symPad"></div>
   <p id="joinMsg"></p>
@@ -79,7 +89,7 @@
 </div>
 
 <div id="scrWait" class="screen hidden">
-  <h2 id="waitTitle">✅ Bereit!</h2>
+  <h2 id="waitTitle" data-t="m.ready">✅ Bereit!</h2>
   <p id="waitMsg"></p>
   <button class="round back" data-back="netcancel">⬅️</button>
 </div>
@@ -111,11 +121,11 @@
 <div id="scrMode" class="screen hidden">
   <h2 id="modeTitle"></h2>
   <div class="row">
-    <button class="card" data-mode="leicht"><span class="big">🐢</span><span>Leicht</span></button>
-    <button class="card" data-mode="mittel"><span class="big">🐇</span><span>Mittel</span></button>
-    <button class="card" data-mode="monster"><span class="big">👹</span><span>Monster</span></button>
+    <button class="card" data-mode="leicht"><span class="big">🐢</span><span data-t="mode.leicht">Leicht</span></button>
+    <button class="card" data-mode="mittel"><span class="big">🐇</span><span data-t="mode.mittel">Mittel</span></button>
+    <button class="card" data-mode="monster"><span class="big">👹</span><span data-t="mode.monster">Monster</span></button>
   </div>
-  <button class="round back" data-back="fighter">⬅️</button>
+  <button class="round back" data-back="play">⬅️</button>
 </div>
 
 <div id="scrStages" class="screen hidden">
@@ -135,7 +145,7 @@
 <div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>
 
 <div id="scrWin" class="screen hidden">
-  <h1>🏆 Gewonnen!</h1>
+  <h1 data-t="win.title">🏆 Gewonnen!</h1>
   <div class="stars" id="winStars"></div>
   <p id="winInfo"></p>
   <div class="row">
@@ -146,7 +156,7 @@
 </div>
 
 <div id="scrLose" class="screen hidden">
-  <h1>😅 Nochmal?</h1>
+  <h1 data-t="lose.title">😅 Nochmal?</h1>
   <p id="loseInfo"></p>
   <div class="row">
     <button class="btn" id="btnStages2">🏠</button>
@@ -154,7 +164,7 @@
   </div>
 </div>
 
-<div id="rotate"><div>🔄<br>Bitte drehen</div></div>
+<div id="rotate"><div>🔄<br><span data-t="rotate">Bitte drehen</span></div></div>
 <script type="module" src="game.js"></script>
 </body>
 </html>

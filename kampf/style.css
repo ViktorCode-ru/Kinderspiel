@@ -131,3 +131,24 @@ p { font-size: 22px; margin: 0; }
   #campGrid { grid-template-columns: repeat(4, 62px) 96px; gap: 5px; } #campGrid .st { height: 50px; } #campGrid .st.final { height: 50px; }
   .card.small { width: 100px; height: 124px; } .card.small canvas { width: 78px; height: 78px; }
 }
+
+/* Charaktere */
+.card.prof { position: relative; }
+.card .edit { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%; background: #ffe082;
+  font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.card.add .big { font-size: 64px; }
+#charName { font-family: inherit; font-size: 26px; padding: 8px 18px; border-radius: 18px; border: 3px solid #fff;
+  background: rgba(255,255,255,.95); color: #4a148c; text-align: center; width: 300px; max-width: 80vw; outline: none; }
+.sub { font-size: 20px; opacity: .9; }
+#animalRow { max-width: 900px; gap: 8px; }
+.card.tiny { width: 92px; height: 112px; font-size: 13px; border-radius: 18px; }
+.card.tiny canvas { width: 72px; height: 72px; }
+.card.sel { box-shadow: 0 0 0 4px #ffca28, 0 6px 0 rgba(0,0,0,.3); background: #fff8e1; }
+#charMsg { min-height: 26px; color: #ffe082; }
+@media (max-height: 520px) {
+  .card.tiny { width: 70px; height: 86px; font-size: 11px; } .card.tiny canvas { width: 52px; height: 52px; }
+  #charName { font-size: 20px; padding: 5px 12px; }
+}
+
+#scrBanner.top { justify-content: flex-start; padding-top: 14vh; }
+#scrBanner.top .banner { font-size: 56px; }

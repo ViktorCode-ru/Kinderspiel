@@ -1,3 +1,4 @@
+import { T, TX, LANG, SPEECH_LANG } from './lang.js';
 // ============================================================
 //  Pausenhof-Champions – 2D-Kampfspiel im 16-Bit-Stil
 // ============================================================
@@ -61,7 +62,7 @@ const CAMPAIGN = (() => {
   a.push({ opp: 'rentier', final: true });
   return a;
 })();
-const PROFILES = [{ name: 'Arthur', icon: '🐻' }, { name: 'Robert', icon: '🐲' }];
+
 
 // Angriffe: hits = Trefferfenster (Frame ab Start, Dauer)
 const MOVES = {
@@ -84,6 +85,9 @@ const MOVES = {
   kiss:   { total: 36, reach: 30, zone: 'mid', anim: 'kiss', hits: [{ at: 8, len: 5, kiss: true }] },
   wurf:   { total: 50, reach: 24, zone: 'mid', anim: 'wurf', grab: true, hits: [{ at: 18, len: 4, grab: true, dmg: 22 }] },
 };
+// Namen in der Gerätesprache
+for (const k in CHARS) { CHARS[k].name = T('ch.' + k); CHARS[k].special.name = T('sp.' + k); }
+for (const k of ['wirbel', 'rakete', 'sturm', 'feger', 'hammer']) MOVES[k].name = T('c.' + k);
 const ZONES = { high: [-62, -36], mid: [-54, -12], low: [-20, 0], air: [-44, -4], rise: [-84, -18], over: [-40, 12] };
 const COMBOS = {
   // F = nach vorn tippen, D = ducken, U = springen (Himmelshammer in der Luft)
@@ -115,6 +119,11 @@ function totalStars(name) {
   for (const m in C) for (const k in C[m].stars) s += C[m].stars[k];
   return s;
 }
+// Eigene Charaktere: Name + Tier. Die alten Profile Arthur/Robert werden mit ihrem Fortschritt übernommen
+if (!Array.isArray(save.chars) || !save.chars.length) {
+  save.chars = [{ id: 'Arthur', name: 'Arthur', ch: 'baer' }, { id: 'Robert', name: 'Robert', ch: 'gargol' }];
+}
+function cleanName(v) { return [...String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim()].slice(0, 12).join('').trim(); }
 function campProg(name, mode) { save.camp[name] ??= {}; save.camp[name][mode] ??= { done: 0, stars: {} }; return save.camp[name][mode]; }
 function unlocked(name) { save.unlock[name] ??= {}; return save.unlock[name]; }
 function giftType(a, d) { return CHARS[d.ch].kind === 'teacher' ? 'apple' : CHARS[a.ch].kind === 'teacher' ? 'star' : 'kiss'; }
@@ -168,11 +177,12 @@ const sfx = {
   click() { if (actx) tone(660, actx.currentTime, 0.06, 'sine', 0.15); },
 };
 for (const n of Object.keys(sfx)) { const fn = sfx[n]; sfx[n] = () => { fn(); if (n !== 'click') emit({ k: 'x', n }); }; }
-function say(text, pitch = 1.4) {
-  emit({ k: 's', text, pitch });
+function say(text, pitch = 1.4, args) {
+  emit({ k: 's', text, pitch, args });
+  text = TX(text, args);
   if (!save.sound || !('speechSynthesis' in window)) return;
   try {
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 1.05; u.pitch = pitch;
+    const u = new SpeechSynthesisUtterance(text); u.lang = SPEECH_LANG; u.rate = 1.05; u.pitch = pitch;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -215,7 +225,7 @@ function drawBg() {
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(320, 24 + 4, 9, 0, 7); g.fill();
   g.strokeStyle = '#333'; g.lineWidth = 1.5; g.beginPath(); g.arc(320, 28, 9, 0, 7); g.moveTo(320, 28); g.lineTo(320, 22); g.moveTo(320, 28); g.lineTo(325, 28); g.stroke();
   {  // Schild über dem Eingang mit dem Namen der Schule
-    const name = (save.school || '').trim() || 'SCHULE';
+    const name = (save.school || '').trim() || T('school.default');
     let size = 10, lines = [name];
     const fits = () => { g.font = `bold ${size}px sans-serif`; return Math.max(...lines.map(l => g.measureText(l).width)) <= 160; };
     while (!fits() && size > 7) size--;
@@ -627,8 +637,8 @@ function startMove(f, key) {
   f.state = 'attack'; f.move = m; f.moveKey = key; f.t = 0; f.done = []; f.queued = null;
   if (!m.air) f.vx = 0;
   if (m.launch) { f.vy = m.launch.vy; f.vx = m.launch.vx * f.dir; f.y = -1; }
-  if (key === 'wurf') { f.grabFrom = G.frame; addWord('Hajime!', f.x, GROUND + f.y - 82 * f.sc, '#ffeb3b', 1.2, '#b71c1c'); }
-  const label = f.special ? CHARS[f.ch].special.name : m.name;
+  if (key === 'wurf') { f.grabFrom = G.frame; addWord('@w.hajime', f.x, GROUND + f.y - 82 * f.sc, '#ffeb3b', 1.2, '#b71c1c'); }
+  const label = f.special ? '@sp.' + f.ch : (m.name ? '@c.' + key : null);
   if (label) addWord(label, f.x, GROUND + f.y - 82 * f.sc, '#ffffff', 1.1, '#5e35b1');
   sfx.whoosh();
 }
@@ -685,7 +695,7 @@ function updateFighter(f, inp, opp, frame) {
     if (m.spawnAt && f.t === m.spawnAt) spawnProj(f);
     if (!m.air && !m.launch && grounded) f.vx *= 0.8;
     if (f.t >= m.total && grounded) {
-      if (f.moveKey === 'kiss' && !f.kissHit) { f.meter = 50; addWord('Daneben!', f.x, GROUND - 80 * f.sc, '#f48fb1', 0.9); }
+      if (f.moveKey === 'kiss' && !f.kissHit) { f.meter = 50; addWord('@w.miss', f.x, GROUND - 80 * f.sc, '#f48fb1', 0.9); }
       f.state = 'idle'; f.t = 0; f.move = null;
       if (f.queued) { const q = f.queued; f.queued = null; startMove(f, q === 'p' ? 'punch' : 'kick'); }
     }
@@ -731,25 +741,25 @@ function checkHits(a, d) {
     applyHit(a, d, h, d.x - a.dir * 8, Math.max(y0, b.y0) + 8);
   });
 }
-const WORDS = ['POW!', 'BAM!', 'ZACK!', 'BUMM!', 'WUMMS!', 'KLATSCH!', 'PENG!'];
+const WORDS = ['@hit0', '@hit1', '@hit2', '@hit3', '@hit4', '@hit5', '@hit6'];
 function applyHit(a, d, h, hx, hy) {
   if (h.grab) {   // Judo-Wurf: nicht blockbar, aber mit 👊 im richtigen Moment befreien
     if (d.y < 0 || d.state === 'giveup') return;
     if ((d.lastP ?? -999) >= a.grabFrom) {
-      addWord('Befreit!', d.x, hy - 14, '#80deea', 1.2); d.vx = 3.5 * a.dir; a.vx = -2 * a.dir; d.state = 'idle'; sfx.block(); return;
+      addWord('@w.free', d.x, hy - 14, '#80deea', 1.2); d.vx = 3.5 * a.dir; a.vx = -2 * a.dir; d.state = 'idle'; sfx.block(); return;
     }
     d.hp -= h.dmg * a.dmgMul; d.state = 'hit'; d.t = 0; d.move = null; d.stun = 46; d.y = -1; d.vy = -6.5; d.vx = -a.dir * 2.6;
-    addWord('IPPON!', d.x, hy - 20, '#ffeb3b', 1.5, '#b71c1c'); addBurst({ x: hx, y: hy, t: 0, life: 16, size: 20, col: '#ff5722' });
+    addWord('@w.ippon', d.x, hy - 20, '#ffeb3b', 1.5, '#b71c1c'); addBurst({ x: hx, y: hy, t: 0, life: 16, size: 20, col: '#ff5722' });
     sfx.big(); G.shake = 12; G.hitstop = 6; a.meter = Math.min(100, a.meter + 12); d.meter = Math.min(100, d.meter + 5);
     if (d.hp <= 0) { d.hp = 0; roundEnd(a, 'hp'); }
     return;
   }
   if (h.kiss) {
-    if (d.blocking && d.y >= 0) { addWord('NÖ!', d.x, hy - 10, '#ffffff', 1); a.meter = 50; a.kissHit = true; sfx.block(); return; }
+    if (d.blocking && d.y >= 0) { addWord('@w.no', d.x, hy - 10, '#ffffff', 1); a.meter = 50; a.kissHit = true; sfx.block(); return; }
     a.kissHit = true;
-    if (a.gift === 'apple') { sfx.win(); addWord('🍎 Für Sie!', d.x, hy - 16, '#ff5252', 1.4); }
-    else if (a.gift === 'star') { sfx.win(); addWord('⭐ Fleißstern!', d.x, hy - 16, '#ffd600', 1.3); }
-    else { sfx.kiss(); addWord('💋 SCHMATZ!', d.x, hy - 16, '#ff4081', 1.4); }
+    if (a.gift === 'apple') { sfx.win(); addWord('@w.apple', d.x, hy - 16, '#ff5252', 1.4); }
+    else if (a.gift === 'star') { sfx.win(); addWord('@w.star', d.x, hy - 16, '#ffd600', 1.3); }
+    else { sfx.kiss(); addWord('@w.kiss', d.x, hy - 16, '#ff4081', 1.4); }
     for (let i = 0; i < 12; i++) addPart({ type: 'heart', x: hx, y: hy - 6, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5 - 0.5, life: 60 });
     roundEnd(a, 'kiss'); return;
   }
@@ -757,7 +767,7 @@ function applyHit(a, d, h, hx, hy) {
   const crouching = d.state === 'crouch' || (d.state === 'block' && d.pD);
   if (d.blocking && d.y >= 0 && d.state !== 'hit' && !(zone === 'low' && !crouching) && !(zone === 'over' && crouching)) {
     d.hp -= dmg * 0.15; d.vx = 2.5 * a.dir; d.state = 'block'; d.t = 0;
-    addWord('BLOCK!', d.x, hy - 8, '#90caf9', 0.8); addBurst({ x: hx, y: hy, t: 0, life: 8, size: 7, col: '#90caf9' });
+    addWord('@w.block', d.x, hy - 8, '#90caf9', 0.8); addBurst({ x: hx, y: hy, t: 0, life: 8, size: 7, col: '#90caf9' });
     sfx.block(); G.hitstop = 2;
   } else {
     d.hp -= dmg; d.state = 'hit'; d.t = 0; d.move = null; d.stun = 14 + (h.knock > 5 ? 10 : 0);
@@ -767,7 +777,7 @@ function applyHit(a, d, h, hx, hy) {
     for (let i = 0; i < (big ? 10 : 5); i++) addPart({ type: 'spark', x: hx, y: hy, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.7) * 4, life: 16 });
     addWord(WORDS[Math.floor(Math.random() * WORDS.length)], hx, hy - 6, big ? '#ff7043' : '#ffeb3b', big ? 1.3 : 1);
     big ? sfx.big() : (anim === 'kick' || anim === 'lowkick' ? sfx.kick() : sfx.punch());
-    if (h.trip) { d.vy = -3.6; d.y = -1; d.stun = 34; addWord('RUMS!', d.x, GROUND - 30 * d.sc, '#ffab40', 1.1); }
+    if (h.trip) { d.vy = -3.6; d.y = -1; d.stun = 34; addWord('@w.rums', d.x, GROUND - 30 * d.sc, '#ffab40', 1.1); }
     G.hitstop = big ? 7 : 3; G.shake = big ? 10 : 4;
     a.meter = Math.min(100, a.meter + 12); d.meter = Math.min(100, d.meter + 5);
     if (navigator.vibrate && !d.cpu) navigator.vibrate(big ? 60 : 25);
@@ -792,7 +802,7 @@ function updateProjs() {
       applyHit(p.owner, d, { dmg: p.dmg, knock: 6, zone: 'mid' }, p.x, p.y); gone = true;
     }
     for (const q of G.projs) if (q !== p && q.owner !== p.owner && Math.abs(q.x - p.x) < p.r + q.r) {
-      addWord('PUFF!', p.x, p.y - 10, '#ffffff', 1); q.x = -999; gone = true;
+      addWord('@w.puff', p.x, p.y - 10, '#ffffff', 1); q.x = -999; gone = true;
     }
     if (gone) G.projs.splice(i, 1);
   }
@@ -802,10 +812,11 @@ function updateProjs() {
 //  Effekte
 // ============================================================
 function emit(ev) { if (G && G.net === 'host') G.events.push(ev); }
-function addWord(text, x, y, col, scale = 1, stroke = '#000') {
+function addWord(text, x, y, col, scale = 1, stroke = '#000', args) {
   if (!G) return;
-  G.words.push({ text, x, y, col, scale, stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
-  emit({ k: 'w', text, x, y, col, scale, stroke });
+  G.words.push({ text, args, x, y, col, scale, stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
+  emit({ k: 'w', text, args, x, y, col, scale, stroke });
+  crowdReact(x);
 }
 function addBurst(b) { G.bursts.push(b); emit(Object.assign({ k: 'u' }, b)); }
 function addPart(q) { G.parts.push(q); emit(Object.assign({ k: 'q' }, q)); }
@@ -974,11 +985,12 @@ function startFight(o) {
   c.boss = !!o.boss; c.title = o.title || null;
   c.maxHp = c.hp = Math.round(HP * (o.hpMul || 1) * (1 + 0.3 * over));
   p.gift = giftType(p, c); c.gift = giftType(c, p);
+  p.dname = S.pname; c.dname = '@ch.' + c.ch;
   G = { f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, lost: 0 };
   G.ai = makeAI(c, p, o.level, mode);
   drawFace('face0', p.ch); drawFace('face1', c.ch);
-  document.getElementById('name0').textContent = CHARS[p.ch].name;
+  document.getElementById('name0').textContent = S.pname;
   document.getElementById('name1').textContent = (c.boss ? '👑 ' : '') + CHARS[c.ch].name;
   hideAll(); document.getElementById('hud').classList.remove('hidden');
   document.body.classList.add('fighting');
@@ -1000,11 +1012,12 @@ function startRound() {
   G.projs = []; G.timer = ROUND_TIME * 60; G.phase = 'intro'; G.phaseT = 0; G.camX = 120;
   if (G.net) N.rin.p = N.rin.k = N.rin.x = 0;
   const c1 = G.f[1], first = G.round === 1;
-  let b = 'Runde ' + G.round, sp = 'Runde ' + ['eins', 'zwei', 'drei', 'vier', 'fünf'][Math.min(4, G.round - 1)];
-  if (first && c1.title === 'teacher') { b = '🎓 ' + CHARS[c1.ch].name + '!'; sp = 'Lehrer-Kampf! ' + CHARS[c1.ch].name; }
-  else if (first && c1.title === 'final') { b = '👑 FRIEDRICH!'; sp = 'Endkampf! Friedrich!'; }
-  else if (first && c1.boss) { b = '👑 BOSS!'; sp = 'Boss-Kampf!'; }
-  banner(b); say(sp);
+  let b = '@b.round', sp = '@s.r' + Math.min(5, G.round), a = { n: G.round };
+  if (first && c1.title === 'teacher') { b = '@b.teacher'; sp = '@s.teacher'; a = { n: '@ch.' + c1.ch }; }
+  else if (first && c1.title === 'final') { b = '@b.final'; sp = '@s.final'; }
+  else if (first && c1.boss) { b = '@b.boss'; sp = '@s.boss'; }
+  G.taunt = null;
+  banner(b, a); say(sp, 1.4, a);
 }
 function roundEnd(winner, kind) {
   if (G.phase !== 'fight') return;
@@ -1014,11 +1027,28 @@ function roundEnd(winner, kind) {
   if (winner.state !== 'attack') { winner.state = 'idle'; }
   G.winner = winner; G.loser = loser; G.endKind = kind;
   if (winner) G.wins[winner === G.f[0] ? 0 : 1]++;
-  setTimeout(() => say('Stopp!', 1.8), kind === 'kiss' ? 500 : 150);
+  setTimeout(() => say('@s.stop', 1.8), kind === 'kiss' ? 500 : 150);
+  crowdReact(0, true);
+  taunt(winner, kind);
+}
+// Wer gewinnt, sagt einen Spruch (gegen den Computer nur, wenn der Spieler verliert; im Mehrspieler ohne "Looooser")
+let lastTaunt = null;
+function taunt(winner, kind) {
+  if (!winner || (!G.net && winner !== G.f[1])) return;
+  const pool = ['tg0', 'tg1', 'tg3', 'tg4', 'tg5', 'tg6', 'tg7', 'tg8'];
+  if (!G.net) pool.push('tg2');
+  const extra = winner.kind === 'nerd' ? 'tgNerd' : winner.kind === 'teacher' ? 'tgTeacher' : winner.kind === 'boss' ? 'tgBoss' : null;
+  if (extra) pool.push(extra, extra);
+  const opts = pool.filter(k => k !== lastTaunt);
+  const key = opts[Math.floor(Math.random() * opts.length)];
+  lastTaunt = key;
+  G.taunt = { key, w: G.f.indexOf(winner) }; G.lastTaunt = key;
+  emit({ k: 'tn', key, w: G.taunt.w });
+  setTimeout(() => { if (G && G.taunt && G.taunt.key === key) say('@' + key, 1.3); }, kind === 'kiss' ? 1700 : 1300);
 }
 function roundTimeout() {
   const [p, c] = G.f;
-  if (Math.abs(p.hp - c.hp) < 0.5) { G.phase = 'end'; G.phaseT = 0; G.winner = null; G.loser = null; banner('Unentschieden!'); return; }
+  if (Math.abs(p.hp - c.hp) < 0.5) { G.phase = 'end'; G.phaseT = 0; G.winner = null; G.loser = null; banner('@b.draw'); return; }
   roundEnd(p.hp > c.hp ? p : c, 'time');
 }
 function afterRound() {
@@ -1032,10 +1062,10 @@ function endMatch(won) {
   document.getElementById('winInfo').textContent = '';
   if (S.camp) { campEnd(won); return; }
   if (!won) {
-    document.getElementById('loseInfo').textContent = CHARS[G.f[1].ch].name + ' hat gewonnen.';
+    document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : '');
     show('scrLose'); return;
   }
-  sfx.win(); say('Gewonnen!', 1.5);
+  sfx.win(); say('@s.won', 1.5);
   const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
   const pr = prog(S.profile, S.ch, S.mode);
   pr.stars[S.stage] = Math.max(pr.stars[S.stage] || 0, stars);
@@ -1047,15 +1077,15 @@ function endMatch(won) {
 }
 
 function campEnd(won) {
-  if (!won) { document.getElementById('loseInfo').textContent = CHARS[G.f[1].ch].name + ' hat gewonnen.'; show('scrLose'); return; }
+  if (!won) { document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : ''); show('scrLose'); return; }
   sfx.win();
   const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
   const cp = campProg(S.profile, S.mode), n = CAMPAIGN[S.node];
   cp.stars[S.node] = Math.max(cp.stars[S.node] || 0, stars); cp.done = Math.max(cp.done, S.node + 1);
   let info = '';
-  if (n.teacher || n.final) { const u = unlocked(S.profile); if (!u[n.opp]) { u[n.opp] = true; info = '🔓 ' + CHARS[n.opp].name + ' ist jetzt spielbar!'; } }
-  if (n.final) { info = '🏆 Du hast die ganze Schule gerockt! ' + info; say('Du hast die ganze Schule gerockt!', 1.4); }
-  else say('Gewonnen!', 1.5);
+  if (n.teacher || n.final) { const u = unlocked(S.profile); if (!u[n.opp]) { u[n.opp] = true; info = T('win.unlock', { n: '@ch.' + n.opp }); } }
+  if (n.final) { info = T('win.final') + ' ' + info; say('@s.rocked', 1.4); }
+  else say('@s.won', 1.5);
   persist();
   document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
   document.getElementById('winInfo').textContent = info;
@@ -1084,8 +1114,8 @@ function simStep() {
   if (G.hitstop > 0) { G.hitstop--; return; }
   G.phaseT++;
   if (G.phase === 'intro') {
-    if (G.phaseT === 40 && G.round === 1 && c.ch === 'rentier' && !G.net) banner('Blinkt er rot? Schnell 👊!');
-    if (G.phaseT === 80) { banner('LOS!'); say('Los!', 1.6); }
+    if (G.phaseT === 40 && G.round === 1 && c.ch === 'rentier' && !G.net) banner('@b.grabHint');
+    if (G.phaseT === 80) { banner('@b.go'); say('@s.go', 1.6); }
     if (G.phaseT >= 110) { G.phase = 'fight'; hideAll(); }
   }
   const fighting = G.phase === 'fight';
@@ -1107,7 +1137,7 @@ function simStep() {
   if (fighting) { G.timer--; if (G.timer <= 0) roundTimeout(); }
   if (G.phase === 'end') {
     if (G.phaseT === 45 && G.winner) { G.winner.state = 'victory'; G.winner.t = 0; }
-    if (G.phaseT === 60 && G.winner) banner(G.winner === p ? '⭐ ' + CHARS[p.ch].name + ' ⭐' : CHARS[c.ch].name);
+    if (G.phaseT === 60 && G.winner) banner('@b.winner', { n: G.winner.dname }, true);
     if (G.phaseT >= 190) { afterRound(); if (!G || G.phase === 'over') return; }
   }
   // Kamera
@@ -1134,6 +1164,31 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 let menuTick = 0;
+const CROWD_ON = !new URLSearchParams(location.search).has('nocrowd');
+const CROWD = [['wolf', 42], ['baer', 92], ['ratte', 146], ['bock', 204], ['luchs', 436], ['erdmann', 492], ['drache', 548], ['fuchs', 602]]
+  .map(([ch, x], i) => ({ ch, x, phase: i * 17, cheer: 0, sprites: null }));
+function crowdSprites(c) {
+  const mk = (state, tick) => {
+    const cv = document.createElement('canvas'); cv.width = 48; cv.height = 64; const g = cv.getContext('2d');
+    g.filter = 'saturate(0.7) brightness(0.93)';
+    const f = makeFighter(c.ch, 0, c.x < 320 ? 1 : -1, false); f.state = state; f.seed = 0;
+    g.save(); g.translate(24, 62); const k = 0.58 / SCL(c.ch); g.scale(k, k); drawFighter(g, f, 0, 0, tick); g.restore();
+    return cv;
+  };
+  return [mk('idle', 0), mk('victory', 0), mk('victory', 10)];
+}
+function drawCrowd(camX, tick) {
+  if (!CROWD_ON) return;
+  for (const c of CROWD) {
+    const sx = c.x - camX; if (sx < -30 || sx > VW + 30) continue;
+    c.sprites ||= crowdSprites(c);
+    if (c.cheer > 0) c.cheer--; else if (Math.random() < 0.002) c.cheer = 25;   // ab und zu ein kleiner Hüpfer
+    let img = c.sprites[0], dy = Math.sin((tick + c.phase) * 0.05) * 0.8;
+    if (c.cheer > 0) { img = c.sprites[1 + (Math.floor((tick + c.phase) / 6) % 2)]; dy = -Math.abs(Math.sin((tick + c.phase) * 0.25)) * 4; }
+    lc.drawImage(img, Math.round(sx - 24), Math.round(104 + dy));
+  }
+}
+function crowdReact(x, all) { for (const c of CROWD) if (all || Math.abs(c.x - x) < 220) c.cheer = Math.max(c.cheer, 35 + (Math.random() * 25 | 0)); }
 function burstPath(c, x, y, r, n = 10) {
   c.beginPath();
   for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -1145,6 +1200,7 @@ function render() {
   const shX = G && G.shake ? (Math.random() - 0.5) * 4 : 0, shY = G && G.shake ? (Math.random() - 0.5) * 3 : 0;
   lc.setTransform(1, 0, 0, 1, Math.round(shX), Math.round(shY));
   lc.drawImage(bg, -Math.round(camX), 0);
+  drawCrowd(camX, tick);
   if (G) {
     // Schatten
     for (const f of G.f) { lc.fillStyle = 'rgba(0,0,0,.28)'; lc.beginPath(); lc.ellipse(f.x - camX, GROUND + 1, 14 * f.sc * (1 + f.y / 120), 3 * f.sc, 0, 0, 7); lc.fill(); }
@@ -1217,14 +1273,30 @@ function render() {
       ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1;
       ctx.font = `900 ${Math.round(9 * scale)}px "Comic Sans MS", "Chalkboard SE", sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(4, scale * 1.6); ctx.strokeStyle = w.stroke; ctx.strokeText(w.text, 0, 0);
-      ctx.fillStyle = w.col; ctx.fillText(w.text, 0, 0);
+      const wt = TX(w.text, w.args); ctx.lineWidth = Math.max(4, scale * 1.6); ctx.strokeStyle = w.stroke; ctx.strokeText(wt, 0, 0);
+      ctx.fillStyle = w.col; ctx.fillText(wt, 0, 0);
       ctx.restore();
+    }
+    // Spruch des Gewinners
+    if (G.phase === 'end' && G.taunt && G.phaseT > 50 && G.f[G.taunt.w]) {
+      const Wf = G.f[G.taunt.w], x = ox + (Wf.x - camX) * scale, yb = oy + (GROUND - 70 * (Wf.sc || 1) - 20) * scale;
+      const fs = Math.round(7.5 * scale), maxW = 150 * scale, words = T(G.taunt.key).split(' '), lines = [];
+      ctx.font = `800 ${fs}px "Comic Sans MS", sans-serif`;
+      let cur = '';
+      for (const w2 of words) { const t2 = cur ? cur + ' ' + w2 : w2; if (ctx.measureText(t2).width > maxW && cur) { lines.push(cur); cur = w2; } else cur = t2; }
+      if (cur) lines.push(cur);
+      const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 1.2, th = lines.length * fs * 1.25 + fs * 0.7;
+      const bx = Math.max(6, Math.min(W - tw - 6, x - tw / 2)), by = Math.max(70, yb - th);
+      ctx.fillStyle = '#fffde7'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(bx, by, tw, th, fs * 0.6); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 7, by + th - 1); ctx.lineTo(x, by + th + fs * 0.8); ctx.lineTo(x + 7, by + th - 1); ctx.fill();
+      ctx.fillStyle = '#4a148c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      lines.forEach((l, i) => ctx.fillText(l, bx + tw / 2, by + fs * 0.35 + fs * 1.25 * (i + 0.5)));
     }
     // STOPP-Sprechblase
     if (G.phase === 'end' && G.loser && G.phaseT > 8) {
       const L = G.loser, x = ox + (L.x - camX) * scale, y = oy + (GROUND - 66 * (L.sc || 1) - 6) * scale;
-      const fs = Math.round(11 * scale), txt = L.kind === 'teacher' ? 'STOPP! Na gut …' : 'STOPP!';
+      const fs = Math.round(11 * scale), txt = T(L.kind === 'teacher' ? 'bub.stopTeacher' : 'bub.stop');
       ctx.font = `900 ${fs}px "Comic Sans MS", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(txt).width + fs;
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
@@ -1266,13 +1338,14 @@ function drawFace(id, ch) { portrait(document.getElementById(id), ch, true); }
 // ============================================================
 //  Menüs
 // ============================================================
-const screens = ['scrProfile', 'scrPlay', 'scrCamp', 'scrNet', 'scrHost', 'scrJoin', 'scrWait', 'scrNetMsg', 'scrNetEnd', 'scrFighter', 'scrMode', 'scrStages', 'scrBanner', 'scrWin', 'scrLose'];
+const screens = ['scrProfile', 'scrChar', 'scrPlay', 'scrCamp', 'scrNet', 'scrHost', 'scrJoin', 'scrWait', 'scrNetMsg', 'scrNetEnd', 'scrFighter', 'scrMode', 'scrStages', 'scrBanner', 'scrWin', 'scrLose'];
 function hideAll() { screens.forEach(s => document.getElementById(s).classList.add('hidden')); }
 function show(id) { hideAll(); document.getElementById(id).classList.remove('hidden'); }
 let bannerTimer = null;
-function banner(text) {
-  emit({ k: 'b', text });
-  const b = document.getElementById('banner'); b.textContent = text;
+function banner(text, args, top) {
+  emit({ k: 'b', text, args, top });
+  const b = document.getElementById('banner'); b.textContent = TX(text, args);
+  document.getElementById('scrBanner').classList.toggle('top', !!top);   // Sieger-Banner oben, damit die Sprechblasen frei bleiben
   b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   show('scrBanner'); clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => { if (!document.getElementById('scrBanner').classList.contains('hidden')) hideAll(); }, 1300);
@@ -1282,14 +1355,67 @@ function leaveMatch() { G = null; document.getElementById('hud').classList.add('
 function showProfiles() {
   netClose(true); leaveMatch();
   const row = document.getElementById('profileRow'); row.innerHTML = '';
-  for (const p of PROFILES) {
-    const b = document.createElement('button'); b.className = 'card';
-    b.innerHTML = `<span class="big">${p.icon}</span><span>${p.name}</span><small>⭐ ${totalStars(p.name)}</small>`;
-    b.onclick = () => { initAudio(); sfx.click(); S.profile = p.name; showPlay(); };
+  for (const c of save.chars) {
+    const b = document.createElement('button'); b.className = 'card small prof';
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, c.ch); b.appendChild(cv);
+    const n = document.createElement('span'); n.textContent = c.name; b.appendChild(n);
+    const st = document.createElement('small'); st.textContent = '⭐ ' + totalStars(c.id); b.appendChild(st);
+    const ed = document.createElement('span'); ed.className = 'edit'; ed.textContent = '✏️';
+    ed.onclick = e => { e.stopPropagation(); sfx.click(); showChar(c.id); };
+    b.appendChild(ed);
+    b.onclick = () => { initAudio(); sfx.click(); S.profile = c.id; S.pname = c.name; S.ch = c.ch; showPlay(); };
+    row.appendChild(b);
+  }
+  if (save.chars.length < 6) {
+    const b = document.createElement('button'); b.className = 'card small add';
+    b.innerHTML = `<span class="big">➕</span><span>${T('char.new')}</span>`;
+    b.onclick = () => { initAudio(); sfx.click(); showChar(null); };
     row.appendChild(b);
   }
   show('scrProfile');
 }
+// Charakter anlegen / ändern
+let editId = null, editCh = 'baer', delArmed = false;
+function showChar(id) {
+  editId = id; delArmed = false;
+  const c = id ? save.chars.find(x => x.id === id) : null;
+  editCh = c ? c.ch : 'baer';
+  document.getElementById('charName').value = c ? c.name : '';
+  document.getElementById('charMsg').textContent = '';
+  const del = document.getElementById('btnCharDel'); del.textContent = '🗑';
+  del.classList.toggle('hidden', !c || save.chars.length <= 1);
+  renderAnimals(); show('scrChar');
+}
+function renderAnimals() {
+  const row = document.getElementById('animalRow'); row.innerHTML = '';
+  const u = editId ? unlocked(editId) : {};
+  for (const ch of [...ORDER, ...TEACHERS, 'rentier']) {
+    const open = ORDER.includes(ch) || u[ch];
+    const b = document.createElement('button'); b.className = 'card tiny' + (open ? '' : ' locked') + (ch === editCh ? ' sel' : '');
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, ch); b.appendChild(cv);
+    const s2 = document.createElement('span'); s2.textContent = open ? CHARS[ch].name : '🔒'; b.appendChild(s2);
+    if (open) b.onclick = () => { sfx.click(); editCh = ch; renderAnimals(); };
+    row.appendChild(b);
+  }
+}
+document.getElementById('btnCharOk').onclick = () => {
+  const name = cleanName(document.getElementById('charName').value);
+  if (!name) { document.getElementById('charMsg').textContent = T('char.needName'); return; }
+  sfx.click();
+  const c = editId ? save.chars.find(x => x.id === editId) : null;
+  if (c) { c.name = name; c.ch = editCh; }
+  else save.chars.push({ id: 'c' + Date.now().toString(36), name, ch: editCh });
+  persist(); showProfiles();
+};
+document.getElementById('btnCharDel').onclick = () => {
+  const btn = document.getElementById('btnCharDel');
+  if (!delArmed) { delArmed = true; btn.textContent = T('char.sure'); return; }
+  save.chars = save.chars.filter(x => x.id !== editId);
+  delete save.p[editId]; delete save.camp[editId]; delete save.unlock[editId];
+  persist(); showProfiles();
+};
+{ const inp = document.getElementById('charName');
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') document.getElementById('btnCharOk').click(); }); }
 const MODE_ICON = { leicht: '🐢', mittel: '🐇', monster: '👹' };
 function showFighters() {
   const row = document.getElementById('fighterRow'); row.innerHTML = '';
@@ -1304,21 +1430,22 @@ function showFighters() {
   }
   show('scrFighter');
 }
-function showMode() { document.getElementById('modeTitle').textContent = S.profile + ' – ' + CHARS[S.ch].name; show('scrMode'); }
+function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
 document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? netPick() : S.camp ? showCamp() : showStages(); });
 function comboText() {
   const sp = CHARS[S.ch].special.name;
+  const n = k => T('c.' + k);
   const c = S.mode !== 'monster'
-    ? ['👊👊👊 Wirbelfaust', '👊🦶 Raketentritt', '🦶🦶🦶 ' + sp, '▶▶👊 Sturmfaust', '▼🦶 Bodenfeger', '▲👊 Himmelshammer']
-    : ['👊👊👊 Wirbelfaust', '👊👊🦶 Raketentritt', '🦶🦶👊 ' + sp, '▶▶👊 Sturmfaust', '▼🦶🦶 Bodenfeger', '▲👊👊 Himmelshammer'];
-  c.push('◀ zurück = Block (▼◀ tief)', CHARS[S.ch].kind === 'teacher' ? '⭐ Fleißstern, wenn voll' : '💋 wenn voll (🍎 bei Lehrern)');
-  if (!hasTouch) c.push('⌨️ Pfeile · A 👊 · S 🦶 · D 💋');
+    ? ['👊👊👊 ' + n('wirbel'), '👊🦶 ' + n('rakete'), '🦶🦶🦶 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶 ' + n('feger'), '▲👊 ' + n('hammer')]
+    : ['👊👊👊 ' + n('wirbel'), '👊👊🦶 ' + n('rakete'), '🦶🦶👊 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶🦶 ' + n('feger'), '▲👊👊 ' + n('hammer')];
+  c.push(T('c.block'), T(CHARS[S.ch].kind === 'teacher' ? 'c.giftStar' : 'c.giftKiss'));
+  if (!hasTouch) c.push(T('c.keys'));
   return c.map(x => `<span>${x}</span>`).join('');
 }
 function showCamp() {
   leaveMatch(); S.camp = true;
   const cp = campProg(S.profile, S.mode);
-  document.getElementById('campTitle').textContent = '🏫 ' + ((save.school || '').trim() || 'Lehrer-Kampagne') + '  ' + MODE_ICON[S.mode];
+  document.getElementById('campTitle').textContent = '🏫 ' + ((save.school || '').trim() || T('camp.title')) + '  ' + MODE_ICON[S.mode];
   const grid = document.getElementById('campGrid'); grid.innerHTML = '';
   CAMPAIGN.forEach((n, i) => {
     const b = document.createElement('button'), open = i <= cp.done, st = cp.stars[i] || 0;
@@ -1326,7 +1453,7 @@ function showCamp() {
     if (open) {
       const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; portrait(cv, n.opp, true); b.appendChild(cv);
       const t = document.createElement('span');
-      t.innerHTML = (n.final ? '👑 Friedrich' : n.teacher ? CHARS[n.opp].name : String(i + 1)) + '<br>' + '⭐'.repeat(st) + '☆'.repeat(3 - st);
+      t.innerHTML = (n.final ? T('camp.final') : n.teacher ? CHARS[n.opp].name : String(i + 1)) + '<br>' + '⭐'.repeat(st) + '☆'.repeat(3 - st);
       b.appendChild(t);
       b.onclick = () => { initAudio(); sfx.click(); startCamp(i); };
     } else b.textContent = n.final ? '👑' : n.teacher ? '🎓' : '🔒';
@@ -1357,7 +1484,7 @@ function showStages() {
 }
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
   sfx.click(); const to = b.dataset.back;
-  if (to === 'profile') showProfiles(); else if (to === 'fighter') showFighters(); else if (to === 'mode') showMode(); else if (to === 'camp') showCamp();
+  if (to === 'profile') showProfiles(); else if (to === 'fighter') showFighters(); else if (to === 'char') showChar(editId); else if (to === 'mode') showMode(); else if (to === 'camp') showCamp();
   else if (to === 'play') showPlay(); else if (to === 'netcancel') { netClose(); showPlay(); }
 });
 const btnSound = document.getElementById('btnSound'), btnSound2 = document.getElementById('btnSound2');
@@ -1371,7 +1498,7 @@ document.getElementById('btnHome').onclick = () => { sfx.click(); if (G && G.net
 document.getElementById('btnStages').onclick = document.getElementById('btnStages2').onclick = () => { sfx.click(); S.camp ? showCamp() : showStages(); };
 document.getElementById('btnRetry').onclick = document.getElementById('btnRetry2').onclick = () => { sfx.click(); S.camp ? startCamp(S.node) : startMatch(S.stage); };
 document.getElementById('btnNext').onclick = () => { sfx.click(); S.camp ? startCamp(Math.min(CAMPAIGN.length - 1, S.node + 1)) : startMatch(Math.min(STAGES, S.stage + 1)); };
-document.getElementById('btnCamp').onclick = () => { sfx.click(); S.vs = false; S.camp = true; showFighters(); };
+document.getElementById('btnCamp').onclick = () => { sfx.click(); S.vs = false; S.camp = true; showMode(); };
 {  // Schulname im Eingangsmenü
   const inp = document.getElementById('schoolName');
   inp.value = save.school || '';
@@ -1474,7 +1601,7 @@ function startHeartbeat() {
         netSend({ t: 'ping', ts: now(), b: N.lastBits < 0 ? 0 : N.lastBits }); N.lastPing = now();
       }
       const limit = N.otherAway ? NET.deadAway : NET.deadAfter;
-      if (now() - N.last > limit) broken('keine Antwort');
+      if (now() - N.last > limit) broken('@r.noAnswer');
     }
     showNetStatus();
   }, NET.pingEvery);
@@ -1493,9 +1620,9 @@ function showNetStatus() {
   let txt = null, btn = false;
   if (N.state === 'reconnecting') {
     const left = Math.max(0, Math.ceil((NET.giveUp - (now() - N.lostAt)) / 1000));
-    txt = '📡 Verbindung unterbrochen – verbinde neu … ' + left + ' s'; btn = true;
-  } else if (N.state === 'ok' && N.otherAway) { txt = '⏸️ ' + N.other + ' ist kurz weg …'; btn = true; }
-  else if (N.state === 'ok' && G && G.net && now() - N.last > NET.lagAfter) txt = '📡 Verbindung wackelt …';
+    txt = T('n.reconnect', { s: left }); btn = true;
+  } else if (N.state === 'ok' && N.otherAway) { txt = T('n.away', { n: N.other }); btn = true; }
+  else if (N.state === 'ok' && G && G.net && now() - N.last > NET.lagAfter) txt = T('n.wobbly');
   overlay.classList.toggle('hidden', !txt);
   if (txt) { ovText.textContent = txt; ovBtn.classList.toggle('hidden', !btn); }
 }
@@ -1507,7 +1634,7 @@ function broken(reason) {
   clearInterval(N.retry);
   N.retry = setInterval(() => {
     if (N.state !== 'reconnecting') { clearInterval(N.retry); return; }
-    if (now() - N.lostAt > NET.giveUp) { netLost('Verbindung weg 📡 (' + reason + ')'); return; }
+    if (now() - N.lostAt > NET.giveUp) { netLost(T('n.lostWhy', { r: TX(reason) })); return; }
     if (N.role === 'guest') guestDial(); else hostKeepAlive();
   }, NET.retryEvery);
   if (N.role === 'guest') guestDial(); else hostKeepAlive();
@@ -1526,10 +1653,10 @@ async function hostRoom() {
   const msg = document.getElementById('hostMsg');
   show('scrHost'); startHeartbeat();
   N.hostId = ID_PREFIX + code.join('');
-  if (LOCAL) { N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'host') onNet(e.data.m); }; msg.textContent = '⏳ Warte auf Mitspieler …'; return; }
-  msg.textContent = '⏳ Raum wird geöffnet …';
+  if (LOCAL) { N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'host') onNet(e.data.m); }; msg.textContent = T('n.waiting'); return; }
+  msg.textContent = T('n.opening');
   if (SERVER) { N.token = Math.random().toString(36).slice(2, 12); wsOpen(); return; }
-  try { await loadPeer(); } catch (e) { return netLost('Keine Internetverbindung 😕'); }
+  try { await loadPeer(); } catch (e) { return netLost(T('n.noInternet')); }
   if (N.role !== 'host') return;
   hostPeer();
 }
@@ -1537,7 +1664,7 @@ function hostPeer() {
   const msg = document.getElementById('hostMsg');
   try { N.peer && N.peer.destroy(); } catch (e) {}
   const peer = N.peer = makePeer(N.hostId);
-  peer.on('open', () => { if (!N.other) msg.textContent = '⏳ Warte auf Mitspieler …'; });
+  peer.on('open', () => { if (!N.other) msg.textContent = T('n.waiting'); });
   peer.on('disconnected', () => {   // nur der Vermittlungsserver ist weg – die Spielverbindung läuft weiter
     setTimeout(() => { try { if (N.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500);
   });
@@ -1548,7 +1675,7 @@ function hostPeer() {
       setTimeout(() => { if (N.peer === peer && N.role === 'host') hostPeer(); }, 3000);   // Server hält alte Sitzung noch kurz fest
       return;
     }
-    if (!N.other) msg.textContent = '⏳ Server antwortet nicht – versuche weiter …';
+    if (!N.other) msg.textContent = T('n.retry');
     if (peer.destroyed || err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed')
       setTimeout(() => { if (N.peer === peer && N.role === 'host') { try { peer.disconnected && !peer.destroyed ? peer.reconnect() : hostPeer(); } catch (e) { hostPeer(); } } }, 3000);
   });
@@ -1567,16 +1694,16 @@ function hostKeepAlive() {   // während der Gast neu wählt: beim Server erreic
 // ---------- Gast ----------
 async function joinRoom(code) {
   netClose(true); N.role = 'guest'; S.vs = true;
-  const msg = document.getElementById('joinMsg'); msg.textContent = '⏳ Verbinde …';
+  const msg = document.getElementById('joinMsg'); msg.textContent = T('n.connecting');
   N.hostId = ID_PREFIX + code.join(''); N.joinStarted = now(); N.notFound = LOCAL;
   startHeartbeat();
   if (LOCAL) {
     N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'guest') onNet(e.data.m); };
-    netSend({ t: 'hello', name: S.profile, session: null });
+    netSend({ t: 'hello', name: S.pname, session: null });
   } else if (SERVER) {
     N.token = Math.random().toString(36).slice(2, 12); guestDial();
   } else {
-    try { await loadPeer(); } catch (e) { joinFailed('Keine Internetverbindung 😕'); return; }
+    try { await loadPeer(); } catch (e) { joinFailed(T('n.noInternet')); return; }
     if (N.role !== 'guest') return;
     guestDial();
   }
@@ -1584,16 +1711,16 @@ async function joinRoom(code) {
   clearInterval(N.retry);
   N.retry = setInterval(() => {
     if (N.role !== 'guest' || N.session) { clearInterval(N.retry); return; }
-    if (now() - N.joinStarted > NET.joinTimeout) { joinFailed(N.notFound ? 'Raum nicht gefunden 🤷 Nochmal?' : 'Verbindung klappt nicht 😕 Nochmal?'); return; }
-    if (LOCAL) netSend({ t: 'hello', name: S.profile, session: null }); else guestDial();
+    if (now() - N.joinStarted > NET.joinTimeout) { joinFailed(T(N.notFound ? 'n.noRoom' : 'n.fail')); return; }
+    if (LOCAL) netSend({ t: 'hello', name: S.pname, session: null }); else guestDial();
   }, NET.retryEvery);
 }
 function joinFailed(text) { document.getElementById('joinMsg').textContent = text; netClose(true); resetSlots(); }
 function guestDial() {
-  if (LOCAL) { netSend({ t: 'hello', name: S.profile, session: N.session }); return; }
+  if (LOCAL) { netSend({ t: 'hello', name: S.pname, session: N.session }); return; }
   if (SERVER) {
     if (!N.ws || N.ws.readyState > 1) wsOpen();
-    else if (N.ws.readyState === 1) netSend({ t: 'hello', name: S.profile, session: N.session });
+    else if (N.ws.readyState === 1) netSend({ t: 'hello', name: S.pname, session: N.session });
     return;
   }
   const dial = () => {
@@ -1618,15 +1745,15 @@ function wsOpen() {
   try { ws = N.ws = new WebSocket(url); } catch (e) { N.ws = null; return; }
   ws.onopen = () => {
     if (N.ws !== ws) return;
-    if (N.role === 'host' && !N.other) document.getElementById('hostMsg').textContent = '⏳ Warte auf Mitspieler …';
-    if (N.role === 'guest') netSend({ t: 'hello', name: S.profile, session: N.session });
+    if (N.role === 'host' && !N.other) document.getElementById('hostMsg').textContent = T('n.waiting');
+    if (N.role === 'guest') netSend({ t: 'hello', name: S.pname, session: N.session });
   };
   ws.onmessage = e => {
     if (N.ws !== ws) return;
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
     if (m.t === '_taken') { if (N.role === 'host' && !N.other) hostRoom(); return; }   // Code schon vergeben → neuer Code
     if (m.t === '_peer') {
-      if (N.role === 'guest' && !N.session) { N.notFound = !m.on; if (m.on) netSend({ t: 'hello', name: S.profile, session: null }); }
+      if (N.role === 'guest' && !N.session) { N.notFound = !m.on; if (m.on) netSend({ t: 'hello', name: S.pname, session: null }); }
       return;
     }
     onNet(m);
@@ -1634,8 +1761,8 @@ function wsOpen() {
   ws.onclose = () => {
     if (N.ws !== ws) return;
     N.ws = null;
-    if (N.state === 'ok') broken('Server-Verbindung unterbrochen');
-    else if (N.role === 'host' && !N.other) { document.getElementById('hostMsg').textContent = '⏳ Server nicht erreichbar – versuche erneut …'; setTimeout(() => { if (N.role === 'host' && !N.ws) wsOpen(); }, 3000); }
+    if (N.state === 'ok') broken('@r.server');
+    else if (N.role === 'host' && !N.other) { document.getElementById('hostMsg').textContent = T('n.serverDown'); setTimeout(() => { if (N.role === 'host' && !N.ws) wsOpen(); }, 3000); }
   };
   ws.onerror = () => {};
 }
@@ -1643,10 +1770,10 @@ function wireConn(conn) {
   conn.on('open', () => {
     if (conn !== N.conn) return;
     N.last = now();
-    if (N.role === 'guest') netSend({ t: 'hello', name: S.profile, session: N.session });
+    if (N.role === 'guest') netSend({ t: 'hello', name: S.pname, session: N.session });
   });
   conn.on('data', m => { if (conn === N.conn) onNet(m); });
-  const dead = () => { if (conn === N.conn && N.state === 'ok') broken('Kanal geschlossen'); };
+  const dead = () => { if (conn === N.conn && N.state === 'ok') broken('@r.closed'); };
   conn.on('close', dead); conn.on('error', dead);
 }
 
@@ -1658,11 +1785,11 @@ function onNet(m) {
     case 'hello':   // nur beim Gastgeber
       if (N.role !== 'host') return;
       if (N.session && m.session === N.session) {          // Gast ist zurück → weiter wie vorher
-        netSend({ t: 'welcome', session: N.session, name: S.profile, resume: true });
+        netSend({ t: 'welcome', session: N.session, name: S.pname, resume: true });
         resumed(); resendState();
       } else if (!N.other) {                                // erster Kontakt
         N.session = Math.random().toString(36).slice(2, 10); N.other = m.name;
-        netSend({ t: 'welcome', session: N.session, name: S.profile });
+        netSend({ t: 'welcome', session: N.session, name: S.pname });
         resumed(); connected();
       }
       break;
@@ -1681,7 +1808,7 @@ function onNet(m) {
     case 'again': N.again.other = true; updateAgain(); break;
     case 'away': N.otherAway = true; showNetStatus(); break;
     case 'back': N.otherAway = false; showNetStatus(); break;
-    case 'bye': netLost((N.other || 'Mitspieler') + ' hat das Spiel verlassen 👋'); break;
+    case 'bye': netLost(T('n.left', { n: N.other || T('n.player') })); break;
   }
 }
 function resendState() {   // nach Wiederverbindung: Gast auf den aktuellen Stand bringen
@@ -1689,10 +1816,10 @@ function resendState() {   // nach Wiederverbindung: Gast auf den aktuellen Stan
   else if (!G && N.lastEnd) netSend(N.lastEnd);
 }
 function connected() {
-  const t = '✅ ' + N.other + ' ist da!';
+  const t = T('n.here', { n: N.other });
   document.getElementById('hostMsg').textContent = t; document.getElementById('joinMsg').textContent = t;
   sfx.win(); wakeOn();
-  setTimeout(() => { if (N.role) showFighters(); }, 900);
+  setTimeout(() => { if (N.role) showMode(); }, 900);
 }
 document.addEventListener('visibilitychange', () => {
   if (!N.role) return;
@@ -1702,12 +1829,12 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Auswahl & Start ----------
 function netPick() {
-  N.myPick = { ch: S.ch, mode: S.mode, name: S.profile };
+  N.myPick = { ch: S.ch, mode: S.mode, name: S.pname };
   netSend({ t: 'pick', ch: S.ch, mode: S.mode });
   updateWait(); show('scrWait'); tryStart();
 }
 function updateWait() {
-  document.getElementById('waitMsg').textContent = N.otherPick ? '✅ ' + N.other + ' ist bereit' : '⏳ Warte auf ' + (N.other || 'Mitspieler') + ' …';
+  document.getElementById('waitMsg').textContent = N.otherPick ? T('n.isReady', { n: N.other }) : T('n.waitFor', { n: N.other || T('n.player') });
 }
 function tryStart() {
   if (N.role !== 'host' || !N.myPick || !N.otherPick || (G && G.net)) return;
@@ -1721,6 +1848,7 @@ function startVs(me, them, role) {
   const cmb = m => m === 'monster' || m === 'normal' ? COMBOS.normal : COMBOS.leicht, dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1);
   p.combos = cmb(me.mode); c.combos = cmb(them.mode); p.dmgMul = dmg(me.mode); c.dmgMul = dmg(them.mode);
   p.gift = giftType(p, c); c.gift = giftType(c, p);
+  p.dname = me.name; c.dname = them.name;
   G = { f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, net: role, events: [] };
   N.rin = { b: 0, p: 0, k: 0, x: 0 }; N.last = now(); N.lastBits = -1;
@@ -1755,13 +1883,14 @@ function unpack(f, a) {
   f.moveKey = a[5]; f.move = a[5] ? MOVES[a[5]] : null; f.hp = a[6]; f.meter = a[7]; f.walk = a[8]; if (a[9]) f.maxHp = a[9];
 }
 function playEvent(e) {
-  if (e.k === 'w') G.words.push({ text: e.text, x: mir(e.x), y: e.y, col: e.col, scale: e.scale, stroke: e.stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
+  if (e.k === 'w') { G.words.push({ text: e.text, args: e.args, x: mir(e.x), y: e.y, col: e.col, scale: e.scale, stroke: e.stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 }); crowdReact(mir(e.x)); }
+  else if (e.k === 'tn') { G.taunt = { key: e.key, w: 1 - e.w }; G.lastTaunt = e.key; crowdReact(0, true); }
   else if (e.k === 'u') G.bursts.push({ x: mir(e.x), y: e.y, t: 0, life: e.life, size: e.size, col: e.col });
   else if (e.k === 'q') G.parts.push({ type: e.type, x: mir(e.x), y: e.y, vx: -e.vx, vy: e.vy, life: e.life });
   else if (e.k === 'x') sfx[e.n] && sfx[e.n]();
-  else if (e.k === 'b') banner(e.text);
-  else if (e.k === 's') say(e.text, e.pitch);
-  if (e.k === 'b' && e.text === 'LOS!') setTimeout(() => { if (G && G.phase === 'fight') hideAll(); }, 500);
+  else if (e.k === 'b') banner(e.text, e.args, e.top);
+  else if (e.k === 's') say(e.text, e.pitch, e.args);
+  if (e.k === 'b' && e.text === '@b.go') setTimeout(() => { if (G && G.phase === 'fight') hideAll(); }, 500);
 }
 // Figur zwischen zwei Spielständen A und B (a = 0..1) darstellen
 function setFighter(f, A, B, a, since) {
@@ -1848,16 +1977,16 @@ function netEnd(won) {
   if (N.role === 'host') { N.lastEnd = { t: 'end', w: won ? 0 : 1 }; netSend(N.lastEnd); }
   leaveMatch();
   save.vs ??= {}; const key = S.profile + '|' + N.other; save.vs[key] ??= [0, 0]; save.vs[key][won ? 0 : 1]++; persist();
-  document.getElementById('netEndTitle').textContent = won ? '🏆 Gewonnen!' : '😅 Knapp verloren!';
-  document.getElementById('netEndScore').textContent = S.profile + '  ' + save.vs[key][0] + ' : ' + save.vs[key][1] + '  ' + N.other;
+  document.getElementById('netEndTitle').textContent = T(won ? 'n.won' : 'n.lostMatch');
+  document.getElementById('netEndScore').textContent = S.pname + '  ' + save.vs[key][0] + ' : ' + save.vs[key][1] + '  ' + N.other;
   document.getElementById('netEndWait').textContent = '';
-  if (won) { sfx.win(); say('Gewonnen!', 1.5); }
+  if (won) { sfx.win(); say('@s.won', 1.5); }
   show('scrNetEnd');
 }
 function updateAgain() {
   const el = document.getElementById('netEndWait');
-  if (N.again.me && N.again.other) { el.textContent = '🔁 Los geht\'s!'; tryStart(); return; }
-  el.textContent = N.again.me ? '⏳ Warte auf ' + N.other + ' …' : N.again.other ? '🔁 ' + N.other + ' will nochmal!' : '';
+  if (N.again.me && N.again.other) { el.textContent = T('n.letsgo'); tryStart(); return; }
+  el.textContent = N.again.me ? T('n.waitFor', { n: N.other }) : N.again.other ? T('n.again', { n: N.other }) : '';
 }
 document.getElementById('netOvHome').onclick = () => { sfx.click(); netClose(); showPlay(); };
 
@@ -1865,8 +1994,7 @@ document.getElementById('netOvHome').onclick = () => { sfx.click(); netClose(); 
 let joinCode = [];
 function showPlay() {
   netClose(true); leaveMatch();
-  const pr = PROFILES.find(p => p.name === S.profile);
-  document.getElementById('playTitle').textContent = (pr ? pr.icon + ' ' : '') + S.profile;
+  document.getElementById('playTitle').textContent = S.pname;
   let w = 0; for (const k in (save.vs || {})) if (k.startsWith(S.profile + '|')) w += save.vs[k][0];
   document.getElementById('vsScore').textContent = w ? '🏆 ' + w : '';
   show('scrPlay');
@@ -1889,7 +2017,7 @@ function showJoin() {
   del.onclick = () => { if (N.role) return; joinCode.pop(); renderSlots(); document.getElementById('joinMsg').textContent = ''; };
   padEl.appendChild(del);
 })();
-document.getElementById('btnVsCpu').onclick = () => { sfx.click(); S.vs = false; S.camp = false; showFighters(); };
+document.getElementById('btnVsCpu').onclick = () => { sfx.click(); S.vs = false; S.camp = false; showMode(); };
 document.getElementById('btnVsNet').onclick = () => { sfx.click(); show('scrNet'); };
 document.getElementById('btnHost').onclick = () => { sfx.click(); hostRoom(); };
 document.getElementById('btnJoin').onclick = () => { sfx.click(); showJoin(); };
@@ -1901,14 +2029,21 @@ document.getElementById('btnNetAgain').onclick = () => { sfx.click(); if (!N.rol
 //  Hauptschleife (feste 60 Schritte pro Sekunde)
 // ============================================================
 let last = performance.now(), acc = 0;
+const PERF = new URLSearchParams(location.search).has('perf');
 function loop(now) {
+  if (PERF) { (window.__fd ||= []).push(now - last); }
+  const w0 = performance.now();
   acc += Math.min(0.1, (now - last) / 1000); last = now;
   while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
   render();
+  if (PERF) (window.__fw ||= []).push(performance.now() - w0);
   requestAnimationFrame(loop);
 }
+document.documentElement.lang = LANG; document.title = T('title');
+document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
+document.querySelectorAll('[data-tp]').forEach(el => { el.placeholder = T(el.dataset.tp); });
 setSound(save.sound);
 showProfiles();
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('service-worker.js');
-window.__K = { get G() { return G; }, S, N, human, startMatch, startCamp, step, forceMove: (f, k) => startMove(f, k), drawFighter, makeFighter, CHARS, pose, netDrop: ms => { N.simDropUntil = performance.now() + ms; } };
+window.__K = { get G() { return G; }, S, N, save, T, LANG, CROWD, human, startMatch, startCamp, step, forceMove: (f, k) => startMove(f, k), drawFighter, makeFighter, CHARS, pose, netDrop: ms => { N.simDropUntil = performance.now() + ms; } };

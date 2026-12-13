@@ -1,6 +1,6 @@
 // Version hochzählen, wenn Dateien geändert werden
-const CACHE = 'kampf-v8';
-const FILES = ['./', 'index.html', 'style.css', 'game.js', 'audio/musik.mp3', 'lib/peerjs.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'kampf-v9';
+const FILES = ['./', 'index.html', 'style.css', 'game.js', 'lang.js', 'audio/musik.mp3', 'lib/peerjs.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
