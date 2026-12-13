@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#5e35b1">
+<title>Pausenhof-Champions</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- Kampf-Anzeige -->
+<div id="hud" class="hidden">
+  <div class="side left">
+    <div class="name"><canvas class="face" id="face0" width="32" height="32"></canvas><span id="name0"></span><span class="wins" id="wins0"></span></div>
+    <div class="hp"><div id="hp0"></div></div>
+    <div class="meter"><div id="mt0"></div><span>💋</span></div>
+  </div>
+  <div class="mid"><div id="timer">60</div></div>
+  <div class="side right">
+    <div class="name"><span class="wins" id="wins1"></span><span id="name1"></span><canvas class="face" id="face1" width="32" height="32"></canvas></div>
+    <div class="hp"><div id="hp1"></div></div>
+    <div class="meter"><span>💋</span><div id="mt1"></div></div>
+  </div>
+  <div class="hudbtns"><button class="round" id="btnSound">🔊</button><button class="round" id="btnHome">🏠</button></div>
+</div>
+
+<!-- Touch-Steuerung -->
+<div id="pad" class="ctrl"><div class="cross"><span class="u">▲</span><span class="l">◀</span><span class="r">▶</span><span class="d">▼</span></div><div id="padKnob"></div></div>
+<div id="btns" class="ctrl">
+  <button class="act" data-b="x" id="bKiss">💋</button>
+  <button class="act" data-b="p">👊</button>
+  <button class="act" data-b="k">🦶</button>
+</div>
+
+<!-- Bildschirme -->
+<div id="scrProfile" class="screen">
+  <h1>🥊 Pausenhof-Champions</h1>
+  <div class="row" id="profileRow"></div>
+  <button class="round corner" id="btnSound2">🔊</button>
+</div>
+
+<div id="scrFighter" class="screen hidden">
+  <h2>Wähle deinen Kämpfer</h2>
+  <div class="row" id="fighterRow"></div>
+  <button class="round back" data-back="profile">⬅️</button>
+</div>
+
+<div id="scrMode" class="screen hidden">
+  <h2 id="modeTitle"></h2>
+  <div class="row">
+    <button class="card" data-mode="leicht"><span class="big">🐢</span><span>Leicht</span></button>
+    <button class="card" data-mode="normal"><span class="big">🐇</span><span>Normal</span></button>
+  </div>
+  <button class="round back" data-back="fighter">⬅️</button>
+</div>
+
+<div id="scrStages" class="screen hidden">
+  <h2 id="stagesTitle"></h2>
+  <div id="stageGrid"></div>
+  <div id="comboInfo"></div>
+  <button class="round back" data-back="mode">⬅️</button>
+</div>
+
+<div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>
+
+<div id="scrWin" class="screen hidden">
+  <h1>🏆 Gewonnen!</h1>
+  <div class="stars" id="winStars"></div>
+  <div class="row">
+    <button class="btn" id="btnStages">🏠</button>
+    <button class="btn" id="btnRetry">🔁</button>
+    <button class="btn go" id="btnNext">▶️</button>
+  </div>
+</div>
+
+<div id="scrLose" class="screen hidden">
+  <h1>😅 Nochmal?</h1>
+  <p id="loseInfo"></p>
+  <div class="row">
+    <button class="btn" id="btnStages2">🏠</button>
+    <button class="btn go" id="btnRetry2">🔁</button>
+  </div>
+</div>
+
+<div id="rotate"><div>🔄<br>Bitte drehen</div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
