@@ -90,3 +90,19 @@ p { font-size: 22px; margin: 0; }
   .act[data-b=x] { width: 66px; height: 66px; font-size: 32px; }
   #comboInfo { font-size: 16px; }
 }
+
+/* Mehrspieler */
+.code { display: flex; gap: 14px; }
+.code span { width: 96px; height: 96px; border-radius: 22px; background: #fff; font-size: 64px; display: flex;
+  align-items: center; justify-content: center; box-shadow: 0 6px 0 rgba(0,0,0,.3); }
+.code span.empty { background: rgba(255,255,255,.3); }
+#symPad { display: grid; grid-template-columns: repeat(6, 84px); gap: 12px; }
+#symPad button { height: 84px; border-radius: 20px; background: #fff; font-size: 48px; box-shadow: 0 5px 0 rgba(0,0,0,.3); }
+#symPad button:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.score { font-size: 34px; font-weight: 800; }
+#lag { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(0,0,0,.75);
+  color: #fff; font-size: 24px; padding: 10px 22px; border-radius: 20px; }
+@media (max-height: 520px) {
+  .code span { width: 66px; height: 66px; font-size: 44px; }
+  #symPad { grid-template-columns: repeat(6, 62px); gap: 8px; } #symPad button { height: 62px; font-size: 36px; }
+}

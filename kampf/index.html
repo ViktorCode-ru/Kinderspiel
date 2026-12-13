@@ -43,10 +43,67 @@
   <button class="round corner" id="btnSound2">🔊</button>
 </div>
 
+<div id="scrPlay" class="screen hidden">
+  <h2 id="playTitle"></h2>
+  <div class="row">
+    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span>Computer</span></button>
+    <button class="card" id="btnVsNet"><span class="big">📱📱</span><span>Zu zweit</span><small id="vsScore"></small></button>
+  </div>
+  <button class="round back" data-back="profile">⬅️</button>
+</div>
+
+<div id="scrNet" class="screen hidden">
+  <h2>📱 ↔ 📱</h2>
+  <div class="row">
+    <button class="card" id="btnHost"><span class="big">🏠</span><span>Raum erstellen</span></button>
+    <button class="card" id="btnJoin"><span class="big">🚪</span><span>Beitreten</span></button>
+  </div>
+  <button class="round back" data-back="play">⬅️</button>
+</div>
+
+<div id="scrHost" class="screen hidden">
+  <h2>Dein Code</h2>
+  <div class="code" id="codeShow"></div>
+  <p id="hostMsg">⏳ Warte auf Mitspieler …</p>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrJoin" class="screen hidden">
+  <h2>Code eingeben</h2>
+  <div class="code" id="codeSlots"></div>
+  <div id="symPad"></div>
+  <p id="joinMsg"></p>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrWait" class="screen hidden">
+  <h2 id="waitTitle">✅ Bereit!</h2>
+  <p id="waitMsg"></p>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrNetMsg" class="screen hidden">
+  <h1 id="netMsgTitle">📡</h1>
+  <p id="netMsgText"></p>
+  <div class="row"><button class="btn" id="btnNetMsgOk">🏠</button></div>
+</div>
+
+<div id="scrNetEnd" class="screen hidden">
+  <h1 id="netEndTitle"></h1>
+  <p class="score" id="netEndScore"></p>
+  <p id="netEndWait"></p>
+  <div class="row">
+    <button class="btn" id="btnNetHome">🏠</button>
+    <button class="btn go" id="btnNetAgain">🔁</button>
+  </div>
+</div>
+
+<div id="lag" class="hidden">📡 Verbindung wackelt …</div>
+
 <div id="scrFighter" class="screen hidden">
   <h2>Wähle deinen Kämpfer</h2>
   <div class="row" id="fighterRow"></div>
-  <button class="round back" data-back="profile">⬅️</button>
+  <button class="round back" data-back="play">⬅️</button>
 </div>
 
 <div id="scrMode" class="screen hidden">
