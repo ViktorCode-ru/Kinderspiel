@@ -677,6 +677,7 @@ function updateFighter(f, inp, opp, frame) {
   else if (f.state === 'hit') {
     f.stun--; f.vx *= 0.85;
     if (f.stun <= 0 && grounded) { f.state = 'idle'; f.t = 0; }
+  } else if (f.state === 'attack' && !f.move) { f.state = 'idle'; f.t = 0;   // Schutz: ungültiger Zustand darf die Spielschleife nie anhalten
   } else if (f.state === 'attack') {
     const m = f.move;
     if (m.dash) f.vx = (f.t >= m.dash[0] && f.t < m.dash[1]) ? m.dash[2] * f.dir : f.vx * 0.7;
@@ -1066,6 +1067,7 @@ function step() {
   if (G.net === 'guest') { guestStep(); return; }
   if (G.net === 'host' && !netReady()) { showNetStatus(); return; }
   simStep();
+  if (G && G.net === 'host' && NET.trace) (window.__trH ||= []).push([performance.timeOrigin + performance.now(), G.f[0].x, G.f[1].x, G.frame]);
   if (G && G.net === 'host') sendSnapshot();
 }
 function ageFx() {
@@ -1391,11 +1393,18 @@ const LOCAL = new URLSearchParams(location.search).has('local');   // Test: zwei
 // Eigener Mehrspieler-Server (Cloudflare). Leer = Direktverbindung über PeerJS als Notlösung.
 const SERVER_URL = 'https://pausenhof-server.vviktor-tomm.workers.dev';
 const SERVER = (new URLSearchParams(location.search).get('server') || SERVER_URL).replace(/\/$/, '');
-const NET = { pingEvery: 500, lagAfter: 1200, deadAfter: 4000, deadAway: 30000, retryEvery: 2500, giveUp: 90000, joinTimeout: 15000 };
+const QP = new URLSearchParams(location.search);
+const NET = { pingEvery: 500, lagAfter: 1500, deadAfter: 4000, deadAway: 30000, retryEvery: 2500, giveUp: 90000, joinTimeout: 15000,
+  snapFight: +QP.get('snap') || 3,      // im Kampf: Spielstand alle 3 Bilder = 20× pro Sekunde
+  snapIdle: +QP.get('snapIdle') || 12,  // Intro, Rundenende, Pause: 5× pro Sekunde
+  interp: QP.get('interp') !== '0',     // Gast glättet zwischen zwei Spielständen
+  oppDelay: QP.has('od') ? +QP.get('od') : null, oppAhead: +QP.get('oa') || 0,   // Testschalter für die Gegner-Glättung
+  pingIdle: 600, pingMax: 3000,         // Herzschlag nur bei Funkstille, spätestens alle 3 s (für die 📶-Anzeige)
+  hbAlways: QP.has('hbAlways'), lag: +QP.get('lag') || 0, trace: QP.has('trace') };
 const N = { role: null, peer: null, conn: null, bc: null, ws: null, token: null, state: 'idle', session: null, other: null, hostId: null,
   myPick: null, otherPick: null, again: { me: false, other: false }, rin: { b: 0, p: 0, k: 0, x: 0 },
   last: 0, rtt: 0, lostAt: 0, otherAway: false, timer: null, retry: null, wake: null, lastBits: -1,
-  lastStart: null, lastEnd: null, simDropUntil: 0, joinStarted: 0 };
+  lastStart: null, lastEnd: null, simDropUntil: 0, joinStarted: 0, lastSent: 0, lastPing: 0, cnt: {} };
 const now = () => performance.now();
 const overlay = document.getElementById('netOverlay'), ovText = document.getElementById('netOvText'), ovBtn = document.getElementById('netOvHome');
 
@@ -1406,9 +1415,19 @@ function loadPeer() {
 function makePeer(id) { return id ? new Peer(id, { debug: 1, pingInterval: 4000 }) : new Peer({ debug: 1, pingInterval: 4000 }); }
 
 function netSend(m) {
+  const ok = netSendRaw(m);
+  if (ok) { N.lastSent = now(); N.cnt[m.t] = (N.cnt[m.t] || 0) + 1; }
+  return ok;
+}
+function netSendRaw(m) {
   if (now() < N.simDropUntil) return false;                        // Test: Funkloch simulieren
   try {
-    if (N.bc) { N.bc.postMessage({ from: N.role, m }); return true; }
+    if (N.bc) {
+      const msg = { from: N.role, m }, bc = N.bc;
+      if (NET.lag) setTimeout(() => { try { bc.postMessage(msg); } catch (e) {} }, NET.lag * (0.5 + Math.random()));   // Test: schwankende Leitung
+      else bc.postMessage(msg);
+      return true;
+    }
     if (SERVER) {
       const w = N.ws;
       if (!w || w.readyState !== 1) return false;
@@ -1451,7 +1470,9 @@ function startHeartbeat() {
   N.timer = setInterval(() => {
     if (!N.role) return;
     if (N.state === 'ok') {
-      netSend({ t: 'ping', ts: now(), b: N.lastBits < 0 ? 0 : N.lastBits });
+      if (NET.hbAlways || now() - N.lastSent > NET.pingIdle || now() - N.lastPing > NET.pingMax) {
+        netSend({ t: 'ping', ts: now(), b: N.lastBits < 0 ? 0 : N.lastBits }); N.lastPing = now();
+      }
       const limit = N.otherAway ? NET.deadAway : NET.deadAfter;
       if (now() - N.last > limit) broken('keine Antwort');
     }
@@ -1654,7 +1675,7 @@ function onNet(m) {
     case 'pong': N.rtt = N.rtt ? N.rtt * 0.7 + (now() - m.ts) * 0.3 : now() - m.ts; break;
     case 'pick': N.otherPick = { ch: m.ch, mode: m.mode, name: N.other }; updateWait(); tryStart(); break;
     case 'start': if (N.role === 'guest' && !(G && G.net)) startGuestMatch(m); break;
-    case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; } break;
+    case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; N.urgent = true; } break;
     case 'st': if (N.role === 'guest' && G && G.net === 'guest') applySnap(m); break;
     case 'end': if (N.role === 'guest' && G && G.net) netEnd(m.w === 1); break;
     case 'again': N.again.other = true; updateAgain(); break;
@@ -1719,10 +1740,12 @@ function readRemote() {
 const r1 = v => Math.round(v * 10) / 10;
 const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp];
 function sendSnapshot() {
-  if (N.state !== 'ok' || G.frame % 2) return;
-  const ok = netSend({ t: 'st', ph: G.phase, pt: G.phaseT, tm: G.timer, w: G.wins, sh: G.shake, lo: G.loser ? G.f.indexOf(G.loser) : -1,
+  if (N.state !== 'ok') return;
+  const since = G.frame - (G.lastSnap ?? -999), rate = G.phase === 'fight' ? NET.snapFight : NET.snapIdle;
+  if (since < rate && !((G.events.length || N.urgent) && since >= 1)) return;   // Treffer, Effekte & Antwort auf Gast-Eingaben sofort, sonst im Takt
+  const ok = netSend({ t: 'st', fr: G.frame, ph: G.phase, pt: G.phaseT, tm: G.timer, w: G.wins, sh: G.shake, lo: G.loser ? G.f.indexOf(G.loser) : -1,
     f: [pack(G.f[0]), pack(G.f[1])], pj: G.projs.map(p => [r1(p.x), r1(p.y), p.vx, p.kind, p.t, p.r]), ev: G.events });
-  if (ok) G.events = [];
+  if (ok) { G.events = []; G.lastSnap = G.frame; N.urgent = false; }
   else if (G.events.length > 200) G.events.splice(0, G.events.length - 200);
 }
 // Der Gast sieht alles gespiegelt: die eigene Figur steht links
@@ -1731,21 +1754,83 @@ function unpack(f, a) {
   f.x = mir(a[0]); f.y = a[1]; f.dir = -a[2]; f.state = a[3]; f.t = a[4];
   f.moveKey = a[5]; f.move = a[5] ? MOVES[a[5]] : null; f.hp = a[6]; f.meter = a[7]; f.walk = a[8]; if (a[9]) f.maxHp = a[9];
 }
-function applySnap(m) {
-  const [me, them] = G.f;
-  unpack(me, m.f[1]); unpack(them, m.f[0]);
-  G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[1], m.w[0]]; G.shake = m.sh;
-  G.loser = m.lo === 1 ? me : m.lo === 0 ? them : null;
-  G.projs = m.pj.map(a => ({ x: mir(a[0]), y: a[1], vx: -a[2], kind: a[3], t: a[4], r: a[5] }));
-  for (const e of m.ev) {
-    if (e.k === 'w') G.words.push({ text: e.text, x: mir(e.x), y: e.y, col: e.col, scale: e.scale, stroke: e.stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
-    else if (e.k === 'u') G.bursts.push({ x: mir(e.x), y: e.y, t: 0, life: e.life, size: e.size, col: e.col });
-    else if (e.k === 'q') G.parts.push({ type: e.type, x: mir(e.x), y: e.y, vx: -e.vx, vy: e.vy, life: e.life });
-    else if (e.k === 'x') sfx[e.n] && sfx[e.n]();
-    else if (e.k === 'b') banner(e.text);
-    else if (e.k === 's') say(e.text, e.pitch);
-    if (e.k === 'b' && e.text === 'LOS!') setTimeout(() => { if (G && G.phase === 'fight') hideAll(); }, 500);
+function playEvent(e) {
+  if (e.k === 'w') G.words.push({ text: e.text, x: mir(e.x), y: e.y, col: e.col, scale: e.scale, stroke: e.stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
+  else if (e.k === 'u') G.bursts.push({ x: mir(e.x), y: e.y, t: 0, life: e.life, size: e.size, col: e.col });
+  else if (e.k === 'q') G.parts.push({ type: e.type, x: mir(e.x), y: e.y, vx: -e.vx, vy: e.vy, life: e.life });
+  else if (e.k === 'x') sfx[e.n] && sfx[e.n]();
+  else if (e.k === 'b') banner(e.text);
+  else if (e.k === 's') say(e.text, e.pitch);
+  if (e.k === 'b' && e.text === 'LOS!') setTimeout(() => { if (G && G.phase === 'fight') hideAll(); }, 500);
+}
+// Figur zwischen zwei Spielständen A und B (a = 0..1) darstellen
+function setFighter(f, A, B, a, since) {
+  let x = A[0], y = A[1], t = A[4] + since, walk = A[8];
+  if (B && Math.abs(B[0] - A[0]) < 60 && Math.abs(B[1] - A[1]) < 60) {   // große Sprünge (neue Runde) nicht verschmieren
+    x = lerp(A[0], B[0], a); y = lerp(A[1], B[1], a); walk = lerp(A[8], B[8], a);
+    if (B[3] === A[3] && B[5] === A[5] && B[4] >= A[4]) t = lerp(A[4], B[4], a);
   }
+  f.x = mir(x); f.y = y; f.dir = -A[2]; f.state = A[3]; f.t = Math.round(t);
+  f.moveKey = A[5]; f.move = A[5] ? MOVES[A[5]] : null; f.hp = A[6]; f.meter = A[7]; f.walk = walk; if (A[9]) f.maxHp = A[9];
+}
+function applyState(m, n, a, since) {
+  const [me, them] = G.f;
+  setFighter(me, m.f[1], n && n.f[1], a, since); setFighter(them, m.f[0], n && n.f[0], a, since);
+  G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[1], m.w[0]];
+  if (G.shownSnap !== m) { G.shake = m.sh; G.shownSnap = m; }
+  G.loser = m.lo === 1 ? me : m.lo === 0 ? them : null;
+  G.projs = m.pj.map(p => ({ x: mir(p[0] + p[2] * since), y: p[1], vx: -p[2], kind: p[3], t: p[4] + since, r: p[5] }));
+}
+function applySnap(m) {
+  if (!NET.interp || m.fr == null) {   // alte Methode: sofort anzeigen
+    applyState(m, null, 0, 0); for (const e of m.ev) playEvent(e); return;
+  }
+  const t = now();
+  G.evq ||= []; for (const e of m.ev) G.evq.push({ fr: m.fr, e });   // Effekte genau dann zeigen, wenn das Bild dort ankommt
+  G.snaps ||= [];
+  const last = G.snaps[G.snaps.length - 1];
+  if (last && m.fr <= last.fr) return;   // veraltet (überholt)
+  if (last) {
+    G.snapGap = G.snapGap ? G.snapGap * 0.8 + Math.min(12, m.fr - last.fr) * 0.2 : m.fr - last.fr;
+    const dev = Math.abs((t - last.recv) - (m.fr - last.fr) * 1000 / 60);
+    G.jit = (G.jit || 0) * 0.9 + dev * 0.1;
+  }
+  G.snaps.push({ fr: m.fr, m, recv: t });
+  if (G.snaps.length > 40) G.snaps.splice(0, G.snaps.length - 40);
+  if (G.rclock == null) G.rclock = m.fr;
+}
+// Stand einer Figur zu einem (gebrochenen) Zeitpunkt im Spielstand-Puffer; kurz über den neuesten Stand hinaus wird vorausberechnet
+function frameAt(clock, idx, maxAhead) {
+  const S2 = G.snaps; let i = S2.length - 1; while (i > 0 && S2[i].fr > clock) i--;
+  const A = S2[i], B = S2[i + 1];
+  if (B) return { A: A.m.f[idx], B: B.m.f[idx], a: Math.max(0, Math.min(1, (clock - A.fr) / (B.fr - A.fr))), since: 0, m: A.m, n: B.m };
+  const P = S2[i - 1], ahead = Math.max(0, Math.min(maxAhead, clock - A.fr));
+  let X = A.m.f[idx];
+  if (ahead > 0 && P && A.fr > P.fr) {   // Vorausberechnung aus der letzten Bewegung
+    const pf = P.m.f[idx], k = ahead / (A.fr - P.fr);
+    if (pf[3] === X[3] && Math.abs(X[0] - pf[0]) < 40) { X = X.slice(); X[0] += (X[0] - pf[0]) * k; X[1] = Math.min(0, X[1] + (X[1] - pf[1]) * k); }
+  }
+  return { A: X, B: null, a: 0, since: ahead, m: A.m, n: null };
+}
+function guestInterp() {
+  const S2 = G.snaps; if (!S2 || !S2.length) return;
+  const last = S2[S2.length - 1];
+  // Gegner: um einen Spielstand-Abstand + kleine Reserve verzögert, damit er ruckelfrei läuft
+  const delay = NET.oppDelay != null && G.phase === 'fight' ? NET.oppDelay : Math.max(2, Math.min(14, (G.snapGap || 3) + Math.min(1.5, (G.jit || 0) / 16.7)));
+  const est = last.fr + (now() - last.recv) * 0.06;   // geschätztes aktuelles Bild beim Gastgeber
+  G.rclock += 1;
+  const diff = (est - delay) - G.rclock;
+  if (Math.abs(diff) > 24) G.rclock = est - delay; else G.rclock += diff * 0.08;
+  if (G.rclock > last.fr + NET.oppAhead) G.rclock = last.fr + NET.oppAhead;
+  // eigene Figur: so aktuell wie möglich (neuester Stand + höchstens 2 Bilder Vorausberechnung)
+  G.oclock = Math.min(Math.max(G.rclock, est), last.fr + 2);
+  const o = frameAt(G.rclock, 0, NET.oppAhead), me = frameAt(G.oclock, 1, 2);
+  const [meF, themF] = G.f;
+  applyState(o.m, o.n, o.a, o.since);
+  setFighter(meF, me.A, me.B, me.a, me.since);
+  let i = S2.length - 1; while (i > 0 && S2[i].fr > G.rclock) i--;
+  if (i > 1) S2.splice(0, i - 1);
+  if (G.evq && G.evq.length) { const due = G.evq.filter(q => q.fr <= G.rclock + 0.5); if (due.length) { G.evq = G.evq.filter(q => q.fr > G.rclock + 0.5); due.forEach(q => playEvent(q.e)); } }
 }
 function guestStep() {
   G.frame++;
@@ -1753,6 +1838,8 @@ function guestStep() {
   const b = (i.r ? 1 : 0) | (i.l ? 2 : 0) | (i.u ? 4 : 0) | (i.d ? 8 : 0);   // links/rechts getauscht (gespiegelt)
   const p = i.pP ? 1 : 0, k = i.kP ? 1 : 0, x = i.xP ? 1 : 0;
   if (N.state === 'ok' && (b !== N.lastBits || p || k || x)) { if (netSend({ t: 'in', b, p, k, x })) N.lastBits = b; }
+  if (NET.interp) guestInterp();
+  if (NET.trace && G.f) (window.__trG ||= []).push([performance.timeOrigin + now(), mir(G.f[1].x), mir(G.f[0].x), G.rclock ?? -1]);
   const [a, c] = G.f, mid = (a.x + c.x) / 2;
   G.camX += (Math.max(0, Math.min(STAGE_W - VW, mid - VW / 2)) - G.camX) * 0.12;
   ageFx();
