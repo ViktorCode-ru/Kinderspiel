@@ -68,12 +68,15 @@ p { font-size: 22px; margin: 0; }
 .btn:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(0,0,0,.3); }
 .back { position: fixed; left: 18px; top: 18px; }
 .corner { position: fixed; right: 18px; top: 18px; }
-#stageGrid { display: grid; grid-template-columns: repeat(5, 116px); gap: 14px; }
-.st { height: 116px; border-radius: 22px; background: #fff; color: #333; font-size: 18px; font-weight: 800;
+#stageGrid { display: grid; grid-template-columns: repeat(10, 80px); gap: 10px; }
+.st { height: 96px; border-radius: 22px; background: #fff; color: #333; font-size: 18px; font-weight: 800;
   display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 6px 0 rgba(0,0,0,.3); padding: 0; }
-.st canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.st canvas { width: 44px; height: 44px; image-rendering: pixelated; }
+.st span { font-size: 14px; line-height: 1.2; }
+.st.boss { background: #fff3c4; box-shadow: 0 6px 0 #c79a00, 0 0 0 3px #ffca28 inset; }
+.st.boss.locked { background: rgba(255,214,0,.45); }
 .st.locked { background: rgba(255,255,255,.4); font-size: 40px; }
-#comboInfo { display: flex; gap: 18px; font-size: 20px; background: rgba(0,0,0,.25); padding: 8px 18px; border-radius: 16px; flex-wrap: wrap; justify-content: center; }
+#comboInfo { display: flex; gap: 8px 18px; font-size: 18px; max-width: 900px; background: rgba(0,0,0,.25); padding: 8px 18px; border-radius: 16px; flex-wrap: wrap; justify-content: center; }
 .banner { font-size: 80px; font-weight: 900; color: #ffeb3b; text-shadow: 0 6px 0 #d84315, 0 0 12px #000; animation: pop .35s; }
 @keyframes pop { from { transform: scale(.3); opacity: 0; } }
 .stars { font-size: 80px; letter-spacing: 8px; }
@@ -85,7 +88,7 @@ p { font-size: 22px; margin: 0; }
 @media (max-height: 520px) {
   h1 { font-size: 38px; } h2 { font-size: 28px; }
   .card { width: 150px; height: 170px; } .card canvas { width: 104px; height: 104px; } .card .big { font-size: 66px; }
-  #stageGrid { grid-template-columns: repeat(5, 84px); gap: 10px; } .st { height: 84px; } .st canvas { width: 44px; height: 44px; }
+  #stageGrid { grid-template-columns: repeat(10, 62px); gap: 6px; } .st { height: 72px; } .st canvas { width: 32px; height: 32px; } .st span { font-size: 11px; }
   #pad { width: 160px; height: 160px; } .act { width: 80px; height: 80px; font-size: 42px; } #btns { width: 210px; height: 170px; }
   .act[data-b=x] { width: 66px; height: 66px; font-size: 32px; }
   #comboInfo { font-size: 16px; }

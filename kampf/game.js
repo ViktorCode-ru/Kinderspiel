@@ -3,7 +3,7 @@
 // ============================================================
 const VW = 400, VH = 225;          // interne Pixel-Auflösung (SNES-Look)
 const STAGE_W = 640, GROUND = 196;
-const STAGES = 10, ROUND_TIME = 60;
+const STAGES = 20, ROUND_TIME = 90, HP = 200;
 
 const CHARS = {
   baer:   { name: 'Bär',        fur: '#8d5a2b', furDark: '#6b4220', light: '#e3b98a', hoodie: '#ff8f00', hoodieDark: '#c56000',
@@ -28,20 +28,29 @@ const MOVES = {
             hits: [{ at: 4, len: 3, dmg: 5, knock: 1 }, { at: 11, len: 3, dmg: 5, knock: 1 }, { at: 19, len: 4, dmg: 10, knock: 6 }] },
   rakete: { total: 38, reach: 34, zone: 'rise', anim: 'rakete', name: 'Raketentritt', launch: { vy: -5.4, vx: 1.6 },
             hits: [{ at: 5, len: 12, dmg: 14, knock: 7 }] },
-  dash:   { total: 34, reach: 30, zone: 'mid', anim: 'dash', dash: 4.3, hits: [{ at: 6, len: 14, dmg: 14, knock: 8 }] },
+  dash:   { total: 34, reach: 30, zone: 'mid', anim: 'dash', dash: [6, 20, 4.3], hits: [{ at: 6, len: 14, dmg: 14, knock: 8 }] },
   proj:   { total: 30, reach: 0, zone: 'mid', anim: 'cast', spawnAt: 10, hits: [] },
+  sturm:  { total: 32, reach: 30, zone: 'mid', anim: 'sturm', name: 'Sturmfaust', dash: [3, 15, 5.2],
+            hits: [{ at: 5, len: 11, dmg: 13, knock: 7 }] },
+  feger:  { total: 34, reach: 44, zone: 'low', anim: 'feger', name: 'Bodenfeger', crouch: true,
+            hits: [{ at: 7, len: 8, dmg: 12, knock: 3, trip: true }] },
+  hammer: { total: 999, reach: 30, zone: 'over', anim: 'hammer', name: 'Himmelshammer', air: true,
+            hits: [{ at: 3, len: 6, dmg: 7, knock: 2 }, { at: 12, len: 30, dmg: 10, knock: 5 }] },
   kiss:   { total: 36, reach: 30, zone: 'mid', anim: 'kiss', hits: [{ at: 8, len: 5, kiss: true }] },
 };
-const ZONES = { high: [-62, -36], mid: [-54, -12], low: [-20, 0], air: [-44, -4], rise: [-84, -18] };
+const ZONES = { high: [-62, -36], mid: [-54, -12], low: [-20, 0], air: [-44, -4], rise: [-84, -18], over: [-40, 12] };
 const COMBOS = {
-  normal: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'ppk', move: 'rakete' }, { seq: 'kkp', move: 'special' }],
-  leicht: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'kkk', move: 'special' }, { seq: 'pk', move: 'rakete' }],
+  // F = nach vorn tippen, D = ducken, U = springen (Himmelshammer in der Luft)
+  normal: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'ppk', move: 'rakete' }, { seq: 'kkp', move: 'special' },
+           { seq: 'FFp', move: 'sturm' }, { seq: 'Dkk', move: 'feger' }, { seq: 'Upp', move: 'hammer', air: true }],
+  leicht: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'kkk', move: 'special' }, { seq: 'pk', move: 'rakete' },
+           { seq: 'FFp', move: 'sturm' }, { seq: 'Dk', move: 'feger' }, { seq: 'Up', move: 'hammer', air: true }],
 };
 
 // ============================================================
 //  Speicher
 // ============================================================
-const KEY = 'kampf-v1';
+const KEY = 'kampf-v2';   // neu: 20 Level, Fortschritt startet frisch
 let save = { sound: true, p: {} };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
@@ -235,6 +244,11 @@ function pose(f, tick) {
         case 'dash': Object.assign(P, { lean: f.ch === 'bock' ? 48 : 32, fT: 40, fS: 0, bT: -40, bS: -60, fU: f.ch === 'bock' ? -20 : 92, fF: f.ch === 'bock' ? 0 : 92, bU: -30, bF: -10 }); break;
         case 'cast': P.fU = lerp(38, 90, e); P.fF = lerp(150, 90, e); P.bU = lerp(22, 85, e); P.bF = lerp(140, 85, e); P.lean = 8 * e;
           if (f.ch === 'drache') P.head = 12 * e; break;
+        case 'sturm': Object.assign(P, { lean: 34, fT: 45, fS: 5, bT: -45, bS: -65, fU: 92, fF: 92, bU: -40, bF: -20 }); break;
+        case 'feger': Object.assign(P, { bT: 55, bS: -50, lean: 12, drop: 8, fU: 60, fF: 30, bU: -10, bF: 10 });
+          P.fT = lerp(70, 96, e); P.fS = lerp(-20, 96, e); break;
+        case 'hammer': if (f.t < 12) Object.assign(P, { fU: 172, fF: 182, bU: 160, bF: 176, fT: 60, fS: -20, bT: 20, bS: -40, lean: -10 });
+          else Object.assign(P, { fU: 105, fF: 70, bU: 100, bF: 65, fT: 50, fS: 0, bT: 10, bS: -30, lean: 22 }); break;
         case 'kiss': P.lean = 26 * e; P.fU = -30; P.fF = -20; P.bU = -40; P.bF = -30; P.head = 8 * e; P.face = e > 0.8 ? 'kiss' : 'normal'; P.fT = 30; P.bT = -20; break;
       }
       break;
@@ -368,7 +382,7 @@ function drawHead(c, key, ch, x, y, face, tick) {
 //  Kämpfer-Logik
 // ============================================================
 function makeFighter(ch, x, dir, isCpu) {
-  return { ch, x, y: 0, vx: 0, vy: 0, dir, state: 'idle', t: 0, move: null, moveKey: '', done: [], hp: 100, meter: 0,
+  return { ch, x, y: 0, vx: 0, vy: 0, dir, state: 'idle', t: 0, move: null, moveKey: '', done: [], hp: HP, maxHp: HP, meter: 0,
     stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, dmgMul: 1, projCool: 0 };
 }
 let G = null;   // laufendes Match
@@ -393,8 +407,9 @@ function onPress(f, b, frame) {
   if (['hit', 'giveup', 'victory'].includes(f.state)) return;
   f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift();
   const grounded = f.y >= 0;
-  if (grounded && !(f.state === 'attack' && (f.moveKey === 'kiss' || f.move?.launch))) {
+  if (!(f.state === 'attack' && (f.moveKey === 'kiss' || f.move?.launch || f.moveKey === 'hammer'))) {
     for (const cb of f.combos) {
+      if (!!cb.air === grounded) continue;
       const n = cb.seq.length, last = f.buffer.slice(-n);
       if (last.length < n || last.map(x => x.b).join('') !== cb.seq) continue;
       let ok = true; for (let i = 1; i < n; i++) if (last[i].frame - last[i - 1].frame > 22) ok = false;
@@ -410,7 +425,13 @@ function onPress(f, b, frame) {
   } else if (f.state === 'attack') f.queued = b;
 }
 
+function pushDir(f, b, frame) { if (['hit', 'giveup', 'victory'].includes(f.state)) return; f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift(); }
 function updateFighter(f, inp, opp, frame) {
+  {  // Richtungs-Tipper für Kombos merken (nur beim Drücken, nicht beim Halten)
+    const fw = !!(f.dir === 1 ? inp.r : inp.l), dn = !!inp.d, up = !!inp.u;
+    if (fw && !f.pF) pushDir(f, 'F', frame); if (dn && !f.pD) pushDir(f, 'D', frame); if (up && !f.pU) pushDir(f, 'U', frame);
+    f.pF = fw; f.pD = dn; f.pU = up;
+  }
   if (inp.pP) onPress(f, 'p', frame);
   if (inp.kP) onPress(f, 'k', frame);
   if (inp.xP) f.kissBuf = 24;   // Kuss-Druck kurz merken, falls die Figur gerade beschäftigt ist
@@ -425,7 +446,8 @@ function updateFighter(f, inp, opp, frame) {
     if (f.stun <= 0 && grounded) { f.state = 'idle'; f.t = 0; }
   } else if (f.state === 'attack') {
     const m = f.move;
-    if (m.dash) f.vx = (f.t >= 6 && f.t < 20) ? m.dash * f.dir : f.vx * 0.7;
+    if (m.dash) f.vx = (f.t >= m.dash[0] && f.t < m.dash[1]) ? m.dash[2] * f.dir : f.vx * 0.7;
+    if (f.moveKey === 'hammer') { if (f.t === 1) f.vy = Math.min(f.vy, -1.5); if (f.t === 12) f.vy = 5; }
     if (m.spawnAt && f.t === m.spawnAt) spawnProj(f);
     if (!m.air && !m.launch && grounded) f.vx *= 0.8;
     if (f.t >= m.total && grounded) {
@@ -484,8 +506,9 @@ function applyHit(a, d, h, hx, hy) {
     for (let i = 0; i < 12; i++) addPart({ type: 'heart', x: hx, y: hy - 6, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5 - 0.5, life: 60 });
     roundEnd(a, 'kiss'); return;
   }
-  const dmg = h.dmg * a.dmgMul;
-  if (d.blocking && d.y >= 0 && d.state !== 'hit' && !(a.move.zone === 'low' && d.state !== 'crouch')) {
+  const dmg = h.dmg * a.dmgMul, zone = h.zone || (a.move ? a.move.zone : 'mid'), anim = a.move ? a.move.anim : 'punch';
+  const crouching = d.state === 'crouch' || (d.state === 'block' && d.pD);
+  if (d.blocking && d.y >= 0 && d.state !== 'hit' && !(zone === 'low' && !crouching) && !(zone === 'over' && crouching)) {
     d.hp -= dmg * 0.15; d.vx = 2.5 * a.dir; d.state = 'block'; d.t = 0;
     addWord('BLOCK!', d.x, hy - 8, '#90caf9', 0.8); addBurst({ x: hx, y: hy, t: 0, life: 8, size: 7, col: '#90caf9' });
     sfx.block(); G.hitstop = 2;
@@ -496,7 +519,8 @@ function applyHit(a, d, h, hx, hy) {
     addBurst({ x: hx, y: hy, t: 0, life: big ? 14 : 10, size: big ? 18 : 12, col: big ? '#ff5722' : '#ffeb3b' });
     for (let i = 0; i < (big ? 10 : 5); i++) addPart({ type: 'spark', x: hx, y: hy, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.7) * 4, life: 16 });
     addWord(WORDS[Math.floor(Math.random() * WORDS.length)], hx, hy - 6, big ? '#ff7043' : '#ffeb3b', big ? 1.3 : 1);
-    big ? sfx.big() : (a.move.anim === 'kick' || a.move.anim === 'lowkick' ? sfx.kick() : sfx.punch());
+    big ? sfx.big() : (anim === 'kick' || anim === 'lowkick' ? sfx.kick() : sfx.punch());
+    if (h.trip) { d.vy = -3.6; d.y = -1; d.stun = 34; addWord('RUMS!', d.x, GROUND - 30, '#ffab40', 1.1); }
     G.hitstop = big ? 7 : 3; G.shake = big ? 10 : 4;
     a.meter = Math.min(100, a.meter + 12); d.meter = Math.min(100, d.meter + 5);
     if (navigator.vibrate && !d.cpu) navigator.vibrate(big ? 60 : 25);
@@ -516,7 +540,7 @@ function updateProjs() {
     const b = box(d);
     let gone = p.x < -20 || p.x > STAGE_W + 20;
     if (!gone && G.phase === 'fight' && p.x + p.r > b.x0 && p.x - p.r < b.x1 && p.y + p.r > b.y0 && p.y - p.r < b.y1 && d.state !== 'giveup') {
-      applyHit(p.owner, d, { dmg: p.dmg, knock: 6 }, p.x, p.y); gone = true;
+      applyHit(p.owner, d, { dmg: p.dmg, knock: 6, zone: 'mid' }, p.x, p.y); gone = true;
     }
     for (const q of G.projs) if (q !== p && q.owner !== p.owner && Math.abs(q.x - p.x) < p.r + q.r) {
       addWord('PUFF!', p.x, p.y - 10, '#ffffff', 1); q.x = -999; gone = true;
@@ -541,11 +565,12 @@ function addDust(x) { if (G) for (let i = 0; i < 6; i++) addPart({ type: 'dust',
 // ============================================================
 //  Steuerung: Mensch (Touch + Tastatur) und Computer
 // ============================================================
-const human = { l: 0, r: 0, u: 0, d: 0, pend: { p: 0, k: 0, x: 0 }, padL: 0, padR: 0, padU: 0, padD: 0, keyL: 0, keyR: 0, keyU: 0, keyD: 0 };
+const human = { l: 0, r: 0, u: 0, d: 0, pend: { p: 0, k: 0, x: 0 }, tap: { l: 0, r: 0, u: 0, d: 0 }, padL: 0, padR: 0, padU: 0, padD: 0, keyL: 0, keyR: 0, keyU: 0, keyD: 0 };
 function readHuman() {
-  const o = { l: human.padL || human.keyL, r: human.padR || human.keyR, u: human.padU || human.keyU, d: human.padD || human.keyD,
+  const T = human.tap;   // kurze Tipper zählen mindestens ein Bild lang
+  const o = { l: human.padL || human.keyL || T.l, r: human.padR || human.keyR || T.r, u: human.padU || human.keyU || T.u, d: human.padD || human.keyD || T.d,
     pP: human.pend.p > 0, kP: human.pend.k > 0, xP: human.pend.x > 0 };
-  human.pend.p = human.pend.k = human.pend.x = 0;
+  human.pend.p = human.pend.k = human.pend.x = 0; T.l = T.r = T.u = T.d = 0;
   return o;
 }
 const hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
@@ -559,6 +584,7 @@ function padSet(e) {
   knob.style.transform = `translate(${dx}px, ${dy}px)`;
   const dz = r.width * 0.12;
   human.padL = dx < -dz; human.padR = dx > dz; human.padU = dy < -dz * 1.5; human.padD = dy > dz * 1.5;
+  for (const k of ['L', 'R', 'U', 'D']) if (human['pad' + k]) human.tap[k.toLowerCase()] = 1;
 }
 function padReset() { padId = null; knob.style.transform = ''; human.padL = human.padR = human.padU = human.padD = 0; }
 pad.addEventListener('pointerdown', e => { e.preventDefault(); padId = e.pointerId; pad.setPointerCapture(e.pointerId); padSet(e); });
@@ -573,7 +599,7 @@ document.querySelectorAll('.act').forEach(b => {
 });
 const KEYMAP = { ArrowLeft: 'keyL', ArrowRight: 'keyR', ArrowUp: 'keyU', ArrowDown: 'keyD' };
 window.addEventListener('keydown', e => {
-  if (KEYMAP[e.key]) { human[KEYMAP[e.key]] = 1; e.preventDefault(); }
+  if (KEYMAP[e.key]) { human[KEYMAP[e.key]] = 1; human.tap[KEYMAP[e.key][3].toLowerCase()] = 1; e.preventDefault(); }
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === 'a' || k === ' ') human.pend.p++;
@@ -583,39 +609,92 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { if (KEYMAP[e.key]) human[KEYMAP[e.key]] = 0; });
 
 function makeAI(me, opp, level, easy) {
-  const L = level;
+  // Schwierigkeit 0..1: leicht steigt nur halb so schnell (Level 20 leicht ≈ Level 10 normal)
+  const t = Math.pow(((easy ? 1 + (level - 1) * 0.6 : level) - 1) / 19, 0.7), boss = level % 5 === 0;
   const P = {
-    react: Math.max(6, 28 - 2 * L) * (easy ? 1.6 : 1),
-    agg: Math.min(0.85, 0.35 + 0.05 * L) * (easy ? 0.6 : 1),
-    block: (0.05 + 0.05 * L) * (easy ? 0.4 : 1),
-    combo: 0.03 * L * (easy ? 0.4 : 1),
-    kiss: easy ? 0.25 : 0.4 + 0.03 * L,
+    react: lerp(30, 4, t) * (boss ? 0.8 : 1),   // Reaktionszeit in Frames
+    agg: lerp(0.35, 0.9, t),                       // Angriffslust
+    block: lerp(0.03, 0.95, t),                     // erkennt Angriffe und blockt
+    lowRead: lerp(0.3, 1, t),                      // blockt tiefe Angriffe richtig geduckt
+    punish: lerp(0, 0.9, t),                       // bestraft danebengegangene Angriffe
+    combo: lerp(0, 0.75, t),                       // nutzt Kombos
+    anti: lerp(0, 0.85, t),                        // fängt Sprünge ab
+    special: lerp(0.05, 0.5, t),                   // Spezialangriff aus der Ferne
+    hop: lerp(0, 0.8, t),                          // springt über Feuerbälle
+    kiss: lerp(0.2, 0.9, t),
+    space: t > 0.35,                               // hält geschickt Abstand
   };
-  let cool = 40, hold = null; const queue = [];
-  const seq = (s, frame) => { [...s].forEach((b, i) => queue.push({ b, at: frame + i * 7 })); };
+  let cool = 40, hold = null, blockPlan = null, seenAtk = -1, punished = -1, antiDone = false;
+  const queue = [];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   return function read(frame) {
     const o = { l: 0, r: 0, u: 0, d: 0, pP: 0, kP: 0, xP: 0 };
-    while (queue.length && queue[0].at <= frame) o[queue.shift().b + 'P'] = 1;
+    if (G.phase !== 'fight') return o;
+    while (queue.length && queue[0].at <= frame) {
+      const q = queue.shift();
+      if (q.move) { if (q.air ? (me.y < 0 && (me.state === 'jump' || me.moveKey === 'airkick')) : (canAct(me) && me.y >= 0)) startMove(me, q.move); }
+      else o[q.b + 'P'] = 1;
+    }
     const F = me.dir === 1 ? 'r' : 'l', B = me.dir === 1 ? 'l' : 'r';
-    if (hold) { hold.keys.forEach(k => o[k === 'F' ? F : k === 'B' ? B : k] = 1); if (--hold.n <= 0) hold = null; }
+    const d = Math.abs(opp.x - me.x);
+    // 1) Gegner greift an → rechtzeitig blocken (zu spät = Treffer, das macht leichte Gegner schwach)
+    const atkId = opp.state === 'attack' ? frame - opp.t : -1;
+    if (atkId >= 0 && atkId !== seenAtk && opp.move) {
+      seenAtk = atkId;
+      const range = opp.move.reach + 30 + (opp.move.dash ? 80 : 0);
+      if (opp.move.hits.length && d < range && Math.random() < P.block) {
+        const delay = Math.round(P.react * 0.5);
+        const low = opp.move.zone === 'low' && Math.random() < P.lowRead;
+        blockPlan = { from: frame + delay, until: frame + delay + Math.min(60, opp.move.total), low: low && opp.move.zone !== 'over' };
+      }
+    }
+    // Feuerball / Windstoß kommt → drüberspringen oder blocken
+    const proj = G.projs.find(p => p.owner === opp && !p.seen && Math.sign(me.x - p.x) === Math.sign(p.vx) && Math.abs(p.x - me.x) < 110);
+    if (proj) {
+      proj.seen = true;
+      if (Math.random() < P.hop) { hold = { keys: ['u', 'F'], n: 4 }; if (Math.random() < P.combo) queue.push({ move: 'hammer', at: frame + 10, air: true }); }
+      else if (Math.random() < P.block) blockPlan = { from: frame + Math.round(P.react * 0.4), until: frame + 45, low: false };
+    }
+    if (blockPlan) {
+      // Block lösen, sobald der gegnerische Angriff vorbei ist → dann sofort kontern
+      const om = opp.state === 'attack' ? opp.move : null, lh = om && om.hits.length ? om.hits[om.hits.length - 1] : null;
+      if (frame > blockPlan.until || (frame > blockPlan.from + 2 && !G.projs.some(p => p.owner === opp) && (!om || (lh && opp.t > lh.at + lh.len)))) blockPlan = null;
+      else if (frame >= blockPlan.from) { o[B] = 1; if (blockPlan.low) o.d = 1; return o; }
+    }
+    if (hold) { hold.keys.forEach(k => o[k === 'F' ? F : k === 'B' ? B : k] = 1); if (--hold.n <= 0) hold = null; return o; }
+    // 2) Bestrafen: Gegner hat daneben geschlagen und ist noch in der Erholung
+    if (canAct(me) && me.y >= 0 && opp.state === 'attack' && opp.move && opp.move.hits.length && punished !== atkId) {
+      const last = opp.move.hits[opp.move.hits.length - 1];
+      if (opp.t > last.at + last.len && d < 50) {
+        punished = atkId;
+        if (Math.random() < P.punish * (me.t < 20 && me.state === 'block' ? 1.2 : 1)) { queue.push(Math.random() < P.combo ? { move: pick(['wirbel', 'rakete', 'feger']), at: frame } : { b: 'p', at: frame }); return o; }
+      }
+    }
+    // 3) Gegner springt heran → Raketentritt als Abwehr
+    if (opp.y >= 0) antiDone = false;
+    else if (!antiDone && canAct(me) && me.y >= 0 && d < 70 && opp.vy > -3) {
+      antiDone = true;
+      if (Math.random() < P.anti) { queue.push({ move: 'rakete', at: frame }); return o; }
+    }
     if (--cool > 0 || queue.length) return o;
     cool = P.react * (0.6 + Math.random() * 0.8);
-    if (me.state === 'hit' || me.state === 'attack' || G.phase !== 'fight') { cool = 4; return o; }
-    const d = Math.abs(opp.x - me.x), r = Math.random();
-    if (opp.state === 'attack' && d < 55 && r < P.block) { hold = { keys: ['B'], n: 22 }; return o; }
-    if (me.meter >= 100 && d < 34 && Math.random() < P.kiss) { queue.push({ b: 'x', at: frame }); return o; }
-    if (CHARS[me.ch].special.type === 'proj' && d > 110 && Math.random() < 0.12 + 0.02 * L && !G.projs.some(p => p.owner === me)) { seq('kkp', frame); return o; }
-    if (d > 42) {
-      if (Math.random() < 0.08) hold = { keys: ['u', 'F'], n: 4 };
-      else hold = { keys: ['F'], n: 10 + Math.random() * 20 };
-      return o;
+    if (!canAct(me) || me.y < 0) { cool = 3; return o; }
+    // Kuss im richtigen Moment
+    if (me.meter >= 100 && d < 34 && Math.random() < P.kiss && (opp.state !== 'attack' || Math.random() < 0.2)) { queue.push({ b: 'x', at: frame }); return o; }
+    // Spezialangriff aus der Ferne
+    if (CHARS[me.ch].special.type === 'proj' && d > 110 && Math.random() < P.special && !G.projs.some(p => p.owner === me)) { queue.push({ move: 'special', at: frame }); return o; }
+    if (d > 46) {
+      if (P.space && d < 120 && Math.random() < P.combo * 0.6) { queue.push({ move: CHARS[me.ch].special.type === 'dash' && Math.random() < 0.4 ? 'special' : 'sturm', at: frame }); return o; }
+      if (Math.random() < 0.05 + 0.1 * t) { hold = { keys: ['u', 'F'], n: 4 }; if (Math.random() < P.combo) queue.push({ move: 'hammer', at: frame + 12, air: true }); return o; }
+      hold = { keys: ['F'], n: 8 + Math.random() * 16 }; return o;
     }
-    const r2 = Math.random();
-    if (r2 < P.agg) {
-      if (Math.random() < P.combo) seq(['ppp', 'ppk', 'kkp'][Math.floor(Math.random() * 3)], frame);
+    // in Reichweite
+    if (P.space && Math.random() < 0.15 * t) { hold = { keys: ['B'], n: 10 }; return o; }   // zurückweichen, locken
+    if (Math.random() < P.agg) {
+      if (Math.random() < P.combo) queue.push({ move: pick(['wirbel', 'rakete', 'feger', 'special', 'wirbel', 'feger', 'sturm']), at: frame });
+      else if (Math.random() < 0.2 + 0.25 * t) { hold = { keys: ['d'], n: 10 }; queue.push({ b: 'k', at: frame + 2 }); }   // tiefer Tritt
       else queue.push({ b: Math.random() < 0.55 ? 'p' : 'k', at: frame });
-    } else if (r2 < P.agg + 0.15) hold = { keys: ['B'], n: 12 };
-    else if (r2 < P.agg + 0.22) hold = { keys: ['d'], n: 18 };
+    } else if (Math.random() < 0.3) hold = { keys: ['B'], n: 12 };
     return o;
   };
 }
@@ -632,24 +711,28 @@ function startMatch(stage) {
   const p = makeFighter(S.ch, 260, 1, false), c = makeFighter(opponentFor(S.ch, stage), 380, -1, true);
   p.combos = COMBOS[S.mode];
   p.dmgMul = easy ? 1.5 : 1;
-  c.dmgMul = easy ? 0.55 : 0.8 + 0.03 * stage;
+  const t = Math.pow(((easy ? 1 + (stage - 1) * 0.6 : stage) - 1) / 19, 0.7);
+  c.dmgMul = easy ? lerp(0.55, 0.95, t) : lerp(0.8, 1.4, t);
+  if (stage % 5 === 0) { c.boss = true; c.maxHp = c.hp = Math.round(HP * 1.2); }
   G = { f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, lost: 0 };
   G.ai = makeAI(c, p, stage, easy);
   drawFace('face0', p.ch); drawFace('face1', c.ch);
   document.getElementById('name0').textContent = CHARS[p.ch].name;
-  document.getElementById('name1').textContent = CHARS[c.ch].name;
+  document.getElementById('name1').textContent = (c.boss ? '👑 ' : '') + CHARS[c.ch].name;
   hideAll(); document.getElementById('hud').classList.remove('hidden');
   document.body.classList.add('fighting');
   startRound();
 }
 function startRound() {
   const [p, c] = G.f;
-  Object.assign(p, { x: 260, y: 0, vx: 0, vy: 0, dir: 1, state: 'idle', t: 0, move: null, hp: 100, stun: 0, buffer: [], queued: null });
-  Object.assign(c, { x: 380, y: 0, vx: 0, vy: 0, dir: -1, state: 'idle', t: 0, move: null, hp: 100, stun: 0, buffer: [], queued: null });
+  Object.assign(p, { x: 260, y: 0, vx: 0, vy: 0, dir: 1, state: 'idle', t: 0, move: null, hp: p.maxHp, stun: 0, buffer: [], queued: null });
+  Object.assign(c, { x: 380, y: 0, vx: 0, vy: 0, dir: -1, state: 'idle', t: 0, move: null, hp: c.maxHp, stun: 0, buffer: [], queued: null });
   G.projs = []; G.timer = ROUND_TIME * 60; G.phase = 'intro'; G.phaseT = 0; G.camX = 120;
   if (G.net) N.rin.p = N.rin.k = N.rin.x = 0;
-  banner('Runde ' + G.round); say('Runde ' + ['eins', 'zwei', 'drei', 'vier', 'fünf'][Math.min(4, G.round - 1)]);
+  const boss = G.round === 1 && G.f[1].boss;
+  banner(boss ? '👑 BOSS!' : 'Runde ' + G.round);
+  say(boss ? 'Boss-Kampf!' : 'Runde ' + ['eins', 'zwei', 'drei', 'vier', 'fünf'][Math.min(4, G.round - 1)]);
 }
 function roundEnd(winner, kind) {
   if (G.phase !== 'fight') return;
@@ -679,7 +762,7 @@ function endMatch(won) {
     show('scrLose'); return;
   }
   sfx.win(); say('Gewonnen!', 1.5);
-  const stars = G.wins[1] === 0 ? (G.f[0].hp > 50 ? 3 : 2) : 1;
+  const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
   const pr = prog(S.profile, S.ch, S.mode);
   pr.stars[S.stage] = Math.max(pr.stars[S.stage] || 0, stars);
   if (S.stage < STAGES) pr.unlocked = Math.max(pr.unlocked, S.stage + 1);
@@ -785,13 +868,16 @@ function render() {
       }
     }
     // Speed-Linien beim Dash
-    for (const f of G.f) if (f.state === 'attack' && f.moveKey === 'dash' && f.t > 5 && f.t < 22) {
+    for (const f of G.f) if (f.state === 'attack' && (f.moveKey === 'dash' || f.moveKey === 'sturm') && f.t > 3 && f.t < 22) {
       lc.strokeStyle = 'rgba(255,255,255,.8)'; lc.lineWidth = 1.5;
       for (let i = 0; i < 5; i++) { const y = GROUND - 12 - i * 11, x = f.x - camX - f.dir * (16 + (i % 2) * 6); lc.beginPath(); lc.moveTo(x, y); lc.lineTo(x - f.dir * 20, y); lc.stroke(); }
     }
     // Kämpfer (der Angreifer vorne)
     const order = G.f[0].state === 'attack' ? [G.f[1], G.f[0]] : [G.f[0], G.f[1]];
-    for (const f of order) drawFighter(lc, f, camX, GROUND, tick);
+    for (const f of order) {
+      if (f.boss) { const a = 0.25 + Math.sin(tick * 0.15) * 0.12; lc.fillStyle = `rgba(255,215,64,${a})`; lc.beginPath(); lc.ellipse(f.x - camX, GROUND + f.y - 34, 24, 42, 0, 0, 7); lc.fill(); }
+      drawFighter(lc, f, camX, GROUND, tick);
+    }
     // Teilchen
     for (const q of G.parts) {
       const x = q.x - camX;
@@ -839,8 +925,8 @@ function render() {
 }
 function updateHud() {
   const [p, c] = G.f;
-  document.getElementById('hp0').style.width = p.hp + '%';
-  document.getElementById('hp1').style.width = c.hp + '%';
+  document.getElementById('hp0').style.width = (p.hp / p.maxHp * 100) + '%';
+  document.getElementById('hp1').style.width = (c.hp / c.maxHp * 100) + '%';
   const m0 = document.getElementById('mt0'), m1 = document.getElementById('mt1');
   m0.style.backgroundSize = p.meter + '% 100%'; m1.style.backgroundSize = c.meter + '% 100%';
   m0.classList.toggle('full', p.meter >= 100); m1.classList.toggle('full', c.meter >= 100);
@@ -911,19 +997,19 @@ function showStages() {
   const grid = document.getElementById('stageGrid'); grid.innerHTML = '';
   for (let s = 1; s <= STAGES; s++) {
     const b = document.createElement('button'), open = s <= pr.unlocked, st = pr.stars[s] || 0;
-    b.className = 'st' + (open ? '' : ' locked');
+    b.className = 'st' + (open ? '' : ' locked') + (s % 5 === 0 ? ' boss' : '');
     if (open) {
       const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; portrait(cv, opponentFor(S.ch, s), true);
       b.appendChild(cv);
-      const t = document.createElement('span'); t.textContent = s + ' ' + '⭐'.repeat(st) + '☆'.repeat(3 - st); b.appendChild(t);
+      const t = document.createElement('span'); t.innerHTML = (s % 5 === 0 ? '👑' : '') + s + '<br>' + '⭐'.repeat(st) + '☆'.repeat(3 - st); b.appendChild(t);
       b.onclick = () => { initAudio(); sfx.click(); startMatch(s); };
-    } else b.textContent = '🔒';
+    } else b.textContent = s % 5 === 0 ? '👑' : '🔒';
     grid.appendChild(b);
   }
   const sp = CHARS[S.ch].special.name;
   const c = S.mode === 'leicht'
-    ? ['👊👊👊 Wirbelfaust', '👊🦶 Raketentritt', '🦶🦶🦶 ' + sp, '💋 wenn voll']
-    : ['👊👊👊 Wirbelfaust', '👊👊🦶 Raketentritt', '🦶🦶👊 ' + sp, '💋 wenn voll'];
+    ? ['👊👊👊 Wirbelfaust', '👊🦶 Raketentritt', '🦶🦶🦶 ' + sp, '▶▶👊 Sturmfaust', '▼🦶 Bodenfeger', '▲👊 Himmelshammer', '◀ zurück = Block (▼◀ tief)', '💋 wenn voll']
+    : ['👊👊👊 Wirbelfaust', '👊👊🦶 Raketentritt', '🦶🦶👊 ' + sp, '▶▶👊 Sturmfaust', '▼🦶🦶 Bodenfeger', '▲👊👊 Himmelshammer', '◀ zurück = Block (▼◀ tief)', '💋 wenn voll'];
   if (!hasTouch) c.push('⌨️ Pfeile · A 👊 · S 🦶 · D 💋');
   document.getElementById('comboInfo').innerHTML = c.map(x => `<span>${x}</span>`).join('');
   show('scrStages');
