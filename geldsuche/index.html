@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2e7d32">
+<title>Geld-Suche</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+
+<!-- Spiel-Anzeige -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="pill"><span class="lvl" id="hudLevel">1</span></div>
+    <div class="pill money">
+      <span class="coin-ico">🪙</span>
+      <div class="bar"><div id="bar"></div></div>
+      <span id="hudMoney">0 / 10 Fr.</span>
+    </div>
+  </div>
+  <div class="hud-right">
+    <div class="pill" id="hudLives">❤️❤️❤️</div>
+    <button class="round" id="btnSound">🔊</button>
+    <button class="round" id="btnHome">🏠</button>
+  </div>
+</div>
+
+<!-- Bildschirme -->
+<div id="scrPlayer" class="screen">
+  <h1>🪙 Geld-Suche</h1>
+  <div class="row" id="playerRow"></div>
+  <button class="round corner" id="btnSound2">🔊</button>
+</div>
+
+<div id="scrMode" class="screen hidden">
+  <h2 id="modeTitle"></h2>
+  <div class="row">
+    <button class="card" data-mode="leicht"><span class="big">🐢</span><span>Leicht</span><small>ohne Leben</small></button>
+    <button class="card" data-mode="normal"><span class="big">🐇</span><span>Normal</span><small>❤️❤️❤️</small></button>
+  </div>
+  <button class="round back" data-back="scrPlayer">⬅️</button>
+</div>
+
+<div id="scrLevels" class="screen hidden">
+  <h2 id="levelsTitle"></h2>
+  <div id="levelGrid"></div>
+  <button class="round back" data-back="scrMode">⬅️</button>
+</div>
+
+<div id="scrBanner" class="screen clear hidden">
+  <div class="banner"><div class="big" id="bannerTitle">Level 1</div><div id="bannerSub">🪙 10 Fr.</div></div>
+</div>
+
+<div id="scrWin" class="screen hidden">
+  <h1>🎉 Geschafft!</h1>
+  <div class="stars" id="winStars"></div>
+  <p id="winInfo"></p>
+  <div class="row">
+    <button class="btn" id="btnLevels">🏠</button>
+    <button class="btn" id="btnRetry">🔁</button>
+    <button class="btn go" id="btnNext">▶️</button>
+  </div>
+</div>
+
+<div id="scrLose" class="screen hidden">
+  <h1>💋 Oh nein!</h1>
+  <p>Die bösen Jungs haben dich erwischt.</p>
+  <div class="row">
+    <button class="btn" id="btnLevels2">🏠</button>
+    <button class="btn go" id="btnRetry2">🔁</button>
+  </div>
+</div>
+
+<div id="rotate"><div>🔄<br>Bitte drehen</div></div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
