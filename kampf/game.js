@@ -1388,8 +1388,11 @@ document.addEventListener('visibilitychange', () => { if (actx) document.hidden 
 const SYMS = ['🐻', '🍎', '⭐', '🚗', '🌈', '🐟', '⚽', '🍦', '🚀', '🌻'];
 const ID_PREFIX = 'pausenhof-champions-v1-';
 const LOCAL = new URLSearchParams(location.search).has('local');   // Test: zwei Fenster im selben Browser
+// Eigener Mehrspieler-Server (Cloudflare). Leer = Direktverbindung über PeerJS als Notlösung.
+const SERVER_URL = '';
+const SERVER = (new URLSearchParams(location.search).get('server') || SERVER_URL).replace(/\/$/, '');
 const NET = { pingEvery: 500, lagAfter: 1200, deadAfter: 4000, deadAway: 30000, retryEvery: 2500, giveUp: 90000, joinTimeout: 15000 };
-const N = { role: null, peer: null, conn: null, bc: null, state: 'idle', session: null, other: null, hostId: null,
+const N = { role: null, peer: null, conn: null, bc: null, ws: null, token: null, state: 'idle', session: null, other: null, hostId: null,
   myPick: null, otherPick: null, again: { me: false, other: false }, rin: { b: 0, p: 0, k: 0, x: 0 },
   last: 0, rtt: 0, lostAt: 0, otherAway: false, timer: null, retry: null, wake: null, lastBits: -1,
   lastStart: null, lastEnd: null, simDropUntil: 0, joinStarted: 0 };
@@ -1406,6 +1409,12 @@ function netSend(m) {
   if (now() < N.simDropUntil) return false;                        // Test: Funkloch simulieren
   try {
     if (N.bc) { N.bc.postMessage({ from: N.role, m }); return true; }
+    if (SERVER) {
+      const w = N.ws;
+      if (!w || w.readyState !== 1) return false;
+      if (m.t === 'st' && w.bufferedAmount > 16000) return false;   // Leitung staut → Spielstand auslassen
+      w.send(JSON.stringify(m)); return true;
+    }
     const c = N.conn;
     if (!c || !c.open) return false;
     if (m.t === 'st' && c.dataChannel && c.dataChannel.bufferedAmount > 16000) return false;   // Leitung staut → Spielstand auslassen
@@ -1421,8 +1430,9 @@ function netClose(silent) {
   try { N.conn && N.conn.close(); } catch (e) {}
   try { N.peer && N.peer.destroy(); } catch (e) {}
   try { N.bc && N.bc.close(); } catch (e) {}
+  try { if (N.ws) { const w = N.ws; N.ws = null; w.close(1000); } } catch (e) {}
   wakeOff();
-  Object.assign(N, { role: null, peer: null, conn: null, bc: null, state: 'idle', session: null, other: null, hostId: null,
+  Object.assign(N, { role: null, peer: null, conn: null, bc: null, ws: null, token: null, state: 'idle', session: null, other: null, hostId: null,
     myPick: null, otherPick: null, again: { me: false, other: false }, timer: null, retry: null, otherAway: false,
     lastStart: null, lastEnd: null, lastBits: -1 });
   S.vs = false;
@@ -1472,7 +1482,7 @@ function broken(reason) {
   if (N.state !== 'ok') return;
   N.state = 'reconnecting'; N.lostAt = now(); N.otherAway = false;
   console.log('Verbindung unterbrochen:', reason);
-  if (!N.bc) { try { N.conn && N.conn.close(); } catch (e) {} N.conn = null; }
+  if (!N.bc && !SERVER) { try { N.conn && N.conn.close(); } catch (e) {} N.conn = null; }
   clearInterval(N.retry);
   N.retry = setInterval(() => {
     if (N.state !== 'reconnecting') { clearInterval(N.retry); return; }
@@ -1497,6 +1507,7 @@ async function hostRoom() {
   N.hostId = ID_PREFIX + code.join('');
   if (LOCAL) { N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'host') onNet(e.data.m); }; msg.textContent = '⏳ Warte auf Mitspieler …'; return; }
   msg.textContent = '⏳ Raum wird geöffnet …';
+  if (SERVER) { N.token = Math.random().toString(36).slice(2, 12); wsOpen(); return; }
   try { await loadPeer(); } catch (e) { return netLost('Keine Internetverbindung 😕'); }
   if (N.role !== 'host') return;
   hostPeer();
@@ -1527,6 +1538,7 @@ function hostPeer() {
   });
 }
 function hostKeepAlive() {   // während der Gast neu wählt: beim Server erreichbar bleiben
+  if (SERVER && !LOCAL) { if (!N.ws || N.ws.readyState > 1) wsOpen(); return; }
   if (LOCAL || !N.peer) return;
   try { if (N.peer.destroyed) hostPeer(); else if (N.peer.disconnected) N.peer.reconnect(); } catch (e) {}
 }
@@ -1540,6 +1552,8 @@ async function joinRoom(code) {
   if (LOCAL) {
     N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'guest') onNet(e.data.m); };
     netSend({ t: 'hello', name: S.profile, session: null });
+  } else if (SERVER) {
+    N.token = Math.random().toString(36).slice(2, 12); guestDial();
   } else {
     try { await loadPeer(); } catch (e) { joinFailed('Keine Internetverbindung 😕'); return; }
     if (N.role !== 'guest') return;
@@ -1556,6 +1570,11 @@ async function joinRoom(code) {
 function joinFailed(text) { document.getElementById('joinMsg').textContent = text; netClose(true); resetSlots(); }
 function guestDial() {
   if (LOCAL) { netSend({ t: 'hello', name: S.profile, session: N.session }); return; }
+  if (SERVER) {
+    if (!N.ws || N.ws.readyState > 1) wsOpen();
+    else if (N.ws.readyState === 1) netSend({ t: 'hello', name: S.profile, session: N.session });
+    return;
+  }
   const dial = () => {
     try { N.conn && N.conn.close(); } catch (e) {}
     const c = N.peer.connect(N.hostId, { reliable: true, serialization: 'json' });
@@ -1570,6 +1589,34 @@ function guestDial() {
     } else if (N.peer.disconnected) { N.peer.reconnect(); }
     else if (N.peer.open) dial();
   } catch (e) { N.peer = null; }
+}
+function wsOpen() {
+  try { if (N.ws) { const old = N.ws; N.ws = null; old.close(1000); } } catch (e) {}
+  const url = SERVER.replace(/^http/, 'ws') + '/room/' + N.hostId + '?role=' + N.role + '&token=' + N.token;
+  let ws;
+  try { ws = N.ws = new WebSocket(url); } catch (e) { N.ws = null; return; }
+  ws.onopen = () => {
+    if (N.ws !== ws) return;
+    if (N.role === 'host' && !N.other) document.getElementById('hostMsg').textContent = '⏳ Warte auf Mitspieler …';
+    if (N.role === 'guest') netSend({ t: 'hello', name: S.profile, session: N.session });
+  };
+  ws.onmessage = e => {
+    if (N.ws !== ws) return;
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (m.t === '_taken') { if (N.role === 'host' && !N.other) hostRoom(); return; }   // Code schon vergeben → neuer Code
+    if (m.t === '_peer') {
+      if (N.role === 'guest' && !N.session) { N.notFound = !m.on; if (m.on) netSend({ t: 'hello', name: S.profile, session: null }); }
+      return;
+    }
+    onNet(m);
+  };
+  ws.onclose = () => {
+    if (N.ws !== ws) return;
+    N.ws = null;
+    if (N.state === 'ok') broken('Server-Verbindung unterbrochen');
+    else if (N.role === 'host' && !N.other) { document.getElementById('hostMsg').textContent = '⏳ Server nicht erreichbar – versuche erneut …'; setTimeout(() => { if (N.role === 'host' && !N.ws) wsOpen(); }, 3000); }
+  };
+  ws.onerror = () => {};
 }
 function wireConn(conn) {
   conn.on('open', () => {

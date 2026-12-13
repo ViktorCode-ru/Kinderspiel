@@ -1,0 +1,11 @@
+{
+  // Mehrspieler-Server für "Pausenhof-Champions"
+  // Der Name muss genau so heißen wie das Projekt in Cloudflare.
+  "name": "pausenhof-server",
+  "main": "src/index.js",
+  "compatibility_date": "2025-06-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
