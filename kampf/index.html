@@ -17,13 +17,13 @@
   <div class="side left">
     <div class="name"><canvas class="face" id="face0" width="32" height="32"></canvas><span id="name0"></span><span class="wins" id="wins0"></span></div>
     <div class="hp"><div id="hp0"></div></div>
-    <div class="meter"><div id="mt0"></div><span>💋</span></div>
+    <div class="meter"><div id="mt0"></div><span id="mi0">💋</span></div>
   </div>
   <div class="mid"><div id="timer">90</div><div id="netq" class="hidden"></div></div>
   <div class="side right">
     <div class="name"><span class="wins" id="wins1"></span><span id="name1"></span><canvas class="face" id="face1" width="32" height="32"></canvas></div>
     <div class="hp"><div id="hp1"></div></div>
-    <div class="meter"><span>💋</span><div id="mt1"></div></div>
+    <div class="meter"><span id="mi1">💋</span><div id="mt1"></div></div>
   </div>
   <div class="hudbtns"><button class="round" id="btnSound">🔊</button><button class="round" id="btnHome">🏠</button></div>
 </div>
@@ -39,6 +39,7 @@
 <!-- Bildschirme -->
 <div id="scrProfile" class="screen">
   <h1>🥊 Pausenhof-Champions</h1>
+  <input id="schoolName" maxlength="24" placeholder="✏️ Name deiner Schule" autocomplete="off">
   <div class="row" id="profileRow"></div>
   <button class="round corner" id="btnSound2">🔊</button>
 </div>
@@ -46,7 +47,8 @@
 <div id="scrPlay" class="screen hidden">
   <h2 id="playTitle"></h2>
   <div class="row">
-    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span>Computer</span></button>
+    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span>20 Level</span></button>
+    <button class="card" id="btnCamp"><span class="big">🏫</span><span>Lehrer-Kampagne</span></button>
     <button class="card" id="btnVsNet"><span class="big">📱📱</span><span>Zu zweit</span><small id="vsScore"></small></button>
   </div>
   <button class="round back" data-back="profile">⬅️</button>
@@ -110,7 +112,8 @@
   <h2 id="modeTitle"></h2>
   <div class="row">
     <button class="card" data-mode="leicht"><span class="big">🐢</span><span>Leicht</span></button>
-    <button class="card" data-mode="normal"><span class="big">🐇</span><span>Normal</span></button>
+    <button class="card" data-mode="mittel"><span class="big">🐇</span><span>Mittel</span></button>
+    <button class="card" data-mode="monster"><span class="big">👹</span><span>Monster</span></button>
   </div>
   <button class="round back" data-back="fighter">⬅️</button>
 </div>
@@ -122,11 +125,19 @@
   <button class="round back" data-back="mode">⬅️</button>
 </div>
 
+<div id="scrCamp" class="screen hidden">
+  <h2 id="campTitle"></h2>
+  <div id="campGrid"></div>
+  <div id="comboInfo2" class="comboInfo"></div>
+  <button class="round back" data-back="mode">⬅️</button>
+</div>
+
 <div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>
 
 <div id="scrWin" class="screen hidden">
   <h1>🏆 Gewonnen!</h1>
   <div class="stars" id="winStars"></div>
+  <p id="winInfo"></p>
   <div class="row">
     <button class="btn" id="btnStages">🏠</button>
     <button class="btn" id="btnRetry">🔁</button>
