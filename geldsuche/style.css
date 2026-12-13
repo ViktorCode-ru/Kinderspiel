@@ -6,7 +6,7 @@ canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh;
 button { font-family: inherit; cursor: pointer; border: none; }
 
 /* HUD */
-#hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+#hud { z-index: 5; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
   padding: 10px 14px; pointer-events: none; }
 .hud-left, .hud-right { display: flex; gap: 10px; align-items: center; }
 .hud-right button { pointer-events: auto; }
@@ -74,4 +74,28 @@ p { font-size: 24px; margin: 0; }
   .card { width: 170px; height: 170px; } .card .big { font-size: 70px; }
   #levelGrid { grid-template-columns: repeat(5, 90px); gap: 12px; } .lv { height: 84px; font-size: 32px; }
   .stars { font-size: 60px; }
+}
+
+/* Zwei-Daumen-Steuerung */
+#touch { position: fixed; inset: 0; z-index: 2; display: none; touch-action: none; }
+.ctrl { position: fixed; bottom: 22px; z-index: 3; pointer-events: none; display: none; }
+body.playing #touch, body.playing .ctrl { display: block; }
+body.no-touch .ctrl { display: none !important; }
+#ctrlL { left: 26px; }
+#ctrlR { right: 30px; }
+.trackH { width: 250px; height: 70px; border-radius: 35px; background: rgba(255,255,255,.35);
+  border: 3px solid rgba(255,255,255,.7); position: relative; display: flex; align-items: center; justify-content: center; }
+.trackV { width: 80px; height: 240px; border-radius: 40px; background: linear-gradient(rgba(255,112,67,.45), rgba(255,255,255,.3));
+  border: 3px solid rgba(255,255,255,.7); position: relative; }
+.knob { width: 74px; height: 74px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.25);
+  font-size: 34px; display: flex; align-items: center; justify-content: center; }
+.trackV .knob { position: absolute; left: 3px; bottom: 3px; }
+.lab { position: absolute; left: 50%; transform: translateX(-50%); font-size: 26px; opacity: .8; }
+.lab.top { top: -38px; } .lab.bot { bottom: -36px; }
+.trackV .lab.bot { bottom: 8px; }
+.trackV .lab.top { top: 8px; }
+#keyHint { font-size: 22px; color: #555; margin-top: 6px; display: none; }
+body.no-touch #keyHint { display: block; }
+@media (max-height: 500px) {
+  .trackV { height: 180px; } .trackH { width: 210px; }
 }

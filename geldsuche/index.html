@@ -13,6 +13,9 @@
 <body>
 <canvas id="c"></canvas>
 <div id="labels"></div>
+<div id="touch"></div>
+<div id="ctrlL" class="ctrl"><div class="trackH"><div class="knob" id="knobL">↔️</div></div></div>
+<div id="ctrlR" class="ctrl"><div class="trackV" id="trackR"><span class="lab top">🏃</span><span class="lab bot">🛑</span><div class="knob" id="knobR">👟</div></div></div>
 
 <!-- Spiel-Anzeige -->
 <div id="hud" class="hidden">
@@ -54,7 +57,7 @@
 </div>
 
 <div id="scrBanner" class="screen clear hidden">
-  <div class="banner"><div class="big" id="bannerTitle">Level 1</div><div id="bannerSub">🪙 10 Fr.</div></div>
+  <div class="banner"><div class="big" id="bannerTitle">Level 1</div><div id="bannerSub">🪙 10 Fr.</div><div id="keyHint">⬅️ ➡️ lenken · ⬆️ rennen · ⬇️ stopp</div></div>
 </div>
 
 <div id="scrWin" class="screen hidden">

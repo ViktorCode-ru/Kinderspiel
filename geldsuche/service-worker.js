@@ -1,5 +1,5 @@
 // Version hochzählen, wenn Dateien geändert werden
-const CACHE = 'geldsuche-v1';
+const CACHE = 'geldsuche-v2';
 const FILES = ['./', 'index.html', 'style.css', 'game.js', 'lib/three.min.js', 'audio/musik.mp3', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

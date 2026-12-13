@@ -10,14 +10,14 @@ const PLAYERS = [
 const GOAL = 10;                 // 10 Franken pro Level
 const LEVELS = 10;
 const YARD = { x: 15, z: 9 };    // Schulhof: x -15..15, z -9..9
-const PLAYER_SPEED = 5.5;
+const WALK = 4, RUN = 7.5, TURN = 2.6;   // Tempo gehen/rennen, Drehgeschwindigkeit
 
 function levelConfig(level, mode) {
   const easy = mode === 'leicht';
   const L = level - 1;
   return {
     enemies: [1, 1, 2, 2, 3, 3, 3, 4, 4, 5][L],
-    enemySpeed: (1.5 + 0.28 * L) * (easy ? 0.75 : 1),
+    enemySpeed: (1.4 + 0.25 * L) * (easy ? 0.7 : 1),
     chase: (3.5 + 0.45 * L) * (easy ? 0.8 : 1),
     props: Math.min(3 + level, PROPS.length),
     targetTime: 25 + 2 * level,
@@ -128,7 +128,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
 scene.fog = new THREE.Fog(0x87ceeb, 45, 80);
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x7cb342, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -282,7 +282,7 @@ function makeKid({ shirt, pants = 0x1565c0, hair = 0x4e342e, skin = 0xffcc99, ex
 }
 function animateKid(k, moving, dt, t) {
   const u = k.userData;
-  u.phase += dt * (moving ? 12 : 3);
+  u.phase += dt * (moving ? 9 * Math.max(0.7, u.runFactor || 1) : 3);
   const s = moving ? Math.sin(u.phase) * 0.7 : 0;
   u.legs[0].rotation.x = s; u.legs[1].rotation.x = -s;
   u.arms[0].rotation.x = -s; u.arms[1].rotation.x = s;
@@ -314,7 +314,7 @@ function coinLook(v) {
 }
 function makeCoin(v) {
   const [geo, m] = coinLook(v);
-  const c = new THREE.Mesh(geo, m); c.rotation.x = Math.PI / 2 - 0.75; c.castShadow = true;
+  const c = new THREE.Mesh(geo, m); c.rotation.x = Math.PI / 2 - 0.6; c.castShadow = true;
   const holder = new THREE.Group(); holder.add(c);
   const glow = new THREE.Mesh(new THREE.CircleGeometry(COIN_R[v] * 1.3, 20),
     new THREE.MeshBasicMaterial({ color: 0xfff176, transparent: true, opacity: 0.45 }));
@@ -339,9 +339,11 @@ function updateCamera(a) {
   const k = Math.max(1, (16 / 9) / camera.aspect);
   let tx = 0, tz = 1.2, oy = 24 * k, oz = 17 * k;
   if (S.hero) {
-    tx = Math.max(-6, Math.min(6, S.hero.position.x));
-    tz = Math.max(-3.5, Math.min(3.5, S.hero.position.z));
-    oy = 13 * k; oz = 11 * k;
+    const h = S.hero.position, fx = Math.sin(S.heading), fz = Math.cos(S.heading);
+    camLook.lerp(new THREE.Vector3(h.x + fx * 4, 0.5, h.z + fz * 4), a);
+    camera.position.lerp(new THREE.Vector3(h.x - fx * 10.5 * k, 9.5 * k, h.z - fz * 10.5 * k), a);
+    camera.lookAt(camLook);
+    return;
   }
   camLook.lerp(new THREE.Vector3(tx, 0, tz), a);
   camera.position.lerp(new THREE.Vector3(camLook.x, oy, camLook.z + oz), a);
@@ -353,7 +355,8 @@ window.addEventListener('resize', resize);
 //  Spielzustand
 // ============================================================
 const S = { state: 'menu', player: null, mode: 'leicht', level: 1, money: 0, lives: 3, time: 0, livesLost: 0,
-  hero: null, enemies: [], coins: [], target: null, knock: new THREE.Vector2(), invuln: 0, keys: {} };
+  hero: null, heading: Math.PI, enemies: [], coins: [], knock: new THREE.Vector2(), invuln: 0, keys: {},
+  steer: 0, speed: 0, useKeys: false };
 const dynGroup = new THREE.Group(); scene.add(dynGroup);
 const labels = document.getElementById('labels');
 
@@ -410,7 +413,7 @@ function spawnCoin(value, at) {
 }
 
 function startLevel(level) {
-  S.level = level; S.money = 0; S.lives = 3; S.livesLost = 0; S.time = 0; S.invuln = 0; S.target = null;
+  S.level = level; S.money = 0; S.lives = 3; S.livesLost = 0; S.time = 0; S.invuln = 0; S.heading = Math.PI; resetSticks();
   S.knock.set(0, 0);
   const cfg = S.cfg = levelConfig(level, S.mode);
   dynGroup.clear(); labels.innerHTML = ''; S.enemies = []; S.coins = [];
@@ -419,7 +422,9 @@ function startLevel(level) {
   const pl = PLAYERS.find(p => p.name === S.player);
   S.hero = makeKid({ shirt: pl.shirt, extra: pl.extra });
   S.hero.position.set(0, 0, YARD.z - 2); resolve(S.hero.position, 0.5);
+  S.hero.rotation.y = S.heading;
   dynGroup.add(S.hero);
+  dynGroup.add(arrow);
 
   const badShirts = [0x6a1b9a, 0x37474f, 0xad1457, 0x4527a0, 0x00695c];
   for (let i = 0; i < cfg.enemies; i++) {
@@ -464,7 +469,7 @@ function hitByEnemy(e) {
   if (navigator.vibrate) navigator.vibrate(120);
   const dx = S.hero.position.x - e.position.x, dz = S.hero.position.z - e.position.z, d = Math.hypot(dx, dz) || 1;
   S.knock.set(dx / d * 12, dz / d * 12);
-  S.invuln = 1.6; S.target = null;
+  S.invuln = 1.6;
   e.userData.wait = 1.2;   // Gegner wartet kurz
   if (S.mode === 'leicht') {
     if (S.money >= 1) {   // eine Münze fällt runter und rollt weg
@@ -504,22 +509,61 @@ function endLevel(won) {
 }
 
 // ============================================================
-//  Steuerung: Finger / Maus = dorthin laufen, Pfeiltasten
+//  Steuerung: zwei Daumen (links lenken, rechts Tempo) + Pfeiltasten
 // ============================================================
-const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
-let pointerDown = false;
-function setTargetFromPointer(e) {
-  ndc.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  const p = new THREE.Vector3();
-  if (ray.ray.intersectPlane(ground, p)) S.target = { x: p.x, z: p.z };
+const touchLayer = document.getElementById('touch');
+const knobL = document.getElementById('knobL'), knobR = document.getElementById('knobR');
+const trackR = document.getElementById('trackR');
+const hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+document.body.classList.toggle('no-touch', !hasTouch);
+const sticks = { L: null, R: null };   // aktive Finger: {id, x0}
+function resetSticks() {
+  sticks.L = sticks.R = null; S.steer = 0; S.speed = 0;
+  knobL.style.transform = 'translateX(0px)'; setSpeedKnob(0);
 }
-canvas.addEventListener('pointerdown', e => { if (S.state !== 'play') return; pointerDown = true; setTargetFromPointer(e); });
-window.addEventListener('pointermove', e => { if (pointerDown && S.state === 'play') setTargetFromPointer(e); });
-window.addEventListener('pointerup', () => { pointerDown = false; });
-window.addEventListener('pointercancel', () => { pointerDown = false; });
-window.addEventListener('keydown', e => { S.keys[e.key] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
+function setSpeedKnob(v) {   // v: 0 (unten, stehen) .. 1 (oben, rennen)
+  const h = trackR.clientHeight - knobR.offsetHeight;
+  knobR.style.transform = `translateY(${-v * h}px)`;
+}
+function speedFromY(y) {
+  const r = trackR.getBoundingClientRect(), pad = knobR.offsetHeight / 2;
+  return Math.max(0, Math.min(1, (r.bottom - pad - y) / (r.height - 2 * pad)));
+}
+function onDown(e) {
+  if (S.state !== 'play' && S.state !== 'intro') return;
+  e.preventDefault(); S.useKeys = false;
+  if (e.clientX < window.innerWidth / 2) { sticks.L = { id: e.pointerId, x0: e.clientX }; }
+  else { sticks.R = { id: e.pointerId }; S.speed = speedFromY(e.clientY); setSpeedKnob(S.speed); }
+  touchLayer.setPointerCapture?.(e.pointerId);
+}
+function onMove(e) {
+  if (sticks.L && e.pointerId === sticks.L.id) {
+    const dx = Math.max(-80, Math.min(80, e.clientX - sticks.L.x0));
+    S.steer = dx / 80; knobL.style.transform = `translateX(${dx}px)`;
+  } else if (sticks.R && e.pointerId === sticks.R.id) {
+    S.speed = speedFromY(e.clientY); setSpeedKnob(S.speed);
+  }
+}
+function onUp(e) {
+  if (sticks.L && e.pointerId === sticks.L.id) { sticks.L = null; S.steer = 0; knobL.style.transform = 'translateX(0px)'; }
+  if (sticks.R && e.pointerId === sticks.R.id) { sticks.R = null; S.speed = 0; setSpeedKnob(0); }
+}
+touchLayer.addEventListener('pointerdown', onDown);
+touchLayer.addEventListener('pointermove', onMove);
+touchLayer.addEventListener('pointerup', onUp);
+touchLayer.addEventListener('pointercancel', onUp);
+window.addEventListener('keydown', e => {
+  S.keys[e.key] = true;
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); S.useKeys = true; }
+});
 window.addEventListener('keyup', e => { S.keys[e.key] = false; });
+
+// Pfeil zur nächsten Münze
+const arrow = new THREE.Group();
+{
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 12), new THREE.MeshBasicMaterial({ color: 0xffd600 }));
+  cone.rotation.x = Math.PI / 2; arrow.add(cone);
+}
 
 // ============================================================
 //  Spiel-Schleife
@@ -532,6 +576,9 @@ function loop() {
     S.introT -= dt;
     if (S.introT <= 0) { hideAll(); S.state = 'play'; }
   }
+  document.body.classList.toggle('playing', S.state === 'play' || S.state === 'intro');
+  {
+  }
 
   if (S.hero && (S.state === 'play' || S.state === 'intro' || S.state === 'over')) {
     const h = S.hero.position, playing = S.state === 'play';
@@ -539,21 +586,21 @@ function loop() {
 
     if (playing) {
       S.time += dt;
-      // Bewegung
-      let dx = 0, dz = 0;
-      const k = S.keys;
-      if (k.ArrowLeft || k.a) dx -= 1; if (k.ArrowRight || k.d) dx += 1;
-      if (k.ArrowUp || k.w) dz -= 1; if (k.ArrowDown || k.s) dz += 1;
-      if (dx || dz) S.target = null;
-      else if (S.target) {
-        dx = S.target.x - h.x; dz = S.target.z - h.z;
-        if (Math.hypot(dx, dz) < 0.15) { S.target = null; dx = dz = 0; }
+      // Bewegung: lenken + Tempo
+      let steer = S.steer, v;
+      if (S.useKeys) {
+        const k = S.keys;
+        steer = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0);
+        v = k.ArrowUp ? RUN : k.ArrowDown ? 0 : WALK;
+      } else {
+        v = S.speed < 0.12 ? 0 : 1.5 + (RUN - 1.5) * (S.speed - 0.12) / 0.88;
       }
-      const len = Math.hypot(dx, dz);
-      if (len > 0 && S.knock.length() < 3) {
-        h.x += dx / len * PLAYER_SPEED * dt; h.z += dz / len * PLAYER_SPEED * dt;
-        S.hero.rotation.y = Math.atan2(dx, dz); moving = true;
+      S.heading -= steer * TURN * dt;
+      S.hero.rotation.y = S.heading;
+      if (v > 0 && S.knock.length() < 3) {
+        h.x += Math.sin(S.heading) * v * dt; h.z += Math.cos(S.heading) * v * dt; moving = true;
       }
+      S.hero.userData.runFactor = v / WALK;
       h.x += S.knock.x * dt; h.z += S.knock.y * dt; S.knock.multiplyScalar(Math.pow(0.02, dt));
       resolve(h, 0.5);
 
@@ -571,6 +618,15 @@ function loop() {
         }
       }
       S.invuln = Math.max(0, S.invuln - dt);
+    }
+    // Pfeil zeigt zur nächsten Münze
+    let best = null, bd = 1e9;
+    for (const c of S.coins) { const d = Math.hypot(c.position.x - h.x, c.position.z - h.z); if (d < bd) { bd = d; best = c; } }
+    arrow.visible = !!best && bd > 2.5 && S.state === 'play';
+    if (best) {
+      const ang = Math.atan2(best.position.x - h.x, best.position.z - h.z);
+      arrow.position.set(h.x + Math.sin(ang) * 1.9, 0.35 + Math.sin(t * 6) * 0.08, h.z + Math.cos(ang) * 1.9);
+      arrow.rotation.y = ang;
     }
     S.hero.visible = !(S.invuln > 0 && Math.floor(t * 12) % 2);
     animateKid(S.hero, moving, dt, t);
@@ -612,7 +668,8 @@ function loop() {
 
     // Münzen drehen / wegrollen
     for (const c of S.coins) {
-      c.userData.spin += dt * 2.5; c.rotation.y = Math.sin(c.userData.spin) * 0.8;
+      c.userData.spin += dt * 2.5;
+      c.rotation.y = Math.atan2(camera.position.x - c.position.x, camera.position.z - c.position.z) + Math.sin(c.userData.spin) * 0.6;
       c.position.y = 0.85 + Math.sin(c.userData.spin * 1.3) * 0.12;
       const r = c.userData.roll;
       if (r) {
