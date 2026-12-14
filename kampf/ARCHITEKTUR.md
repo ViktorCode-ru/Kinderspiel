@@ -1,0 +1,32 @@
+# Pausenhof-Champions – Landkarte
+
+Statische Web-App (GitHub Pages, kein Build). Einstieg `index.html` → `main.js` (ES-Module).
+
+| Datei | Aufgabe | darf benutzen |
+|---|---|---|
+| `daten/spiel.js` | Figuren (CHARS), Angriffe (MOVES), Zonen, Kombos, Tricks, Kampagne, Konstanten | lang.js |
+| `kern/kampf.js` | **Spielkern ohne Bildschirm**: Kämpfer, Angriffe, Treffer, Geschosse, Runden, Auftritt, Ende, `simStep()` | daten, kern, ki |
+| `kern/speicher.js` | Spielstand (localStorage), Sterne, freigeschaltete Tricks/Figuren | daten |
+| `kern/eingabe.js` | Zustand der Spieler-Eingabe (`human`, `readHuman`) | – |
+| `kern/mathe.js` | kleine Helfer | – |
+| `ki/ki.js` | Computergegner (`makeAI`, Schwierigkeit `diffT`) | daten, kern |
+| `grafik/figur.js` | Posen (`pose`) und Zeichnen der Figuren (`drawFighter`, Köpfe) | daten, kern/mathe |
+| `grafik/szene.js` | Bild zusammensetzen: Kamera, Zuschauer, Effekte, Sprechblasen, Anzeige | alles außer netz |
+| `grafik/hintergrund.js` | Schulhof | daten, speicher |
+| `oberflaeche/menues.js` | Bildschirme, Profile, Editor, Gewinn/Verlust (`matchOver`), Trick-Vorführung | alles |
+| `oberflaeche/ton.js` | Musik, Effekte (`sfx`), Sprachausgabe (`say`) | kern (emit) |
+| `oberflaeche/steuerung.js` | Touch-Steuerkreuz, Knöpfe, Tastatur → `human` | kern/eingabe |
+| `netz/netz.js` | Mehrspieler: Raum, Verbindung, Spielstände, Gast-Glättung | alles |
+| `main.js` | verdrahtet `io`, Hauptschleife (60 Schritte/s), Start, `window.__K` (Testzugriff) | alles |
+| `lang.js` | Texte in de/en/fr/it/ru, `T(key)`, `TX('@key')` | – |
+
+## Regeln
+- **Kern bleibt ohne Bildschirm.** In `kern/` und `ki/` kein `document`, `window`, Ton. Außenwelt nur über `io.*` (in `kern/kampf.js`, verdrahtet in `main.js`).
+- `G` (laufendes Match) nur in `kern/kampf.js` zuweisen, sonst `setG()`.
+- Zufall, der den Kampf beeinflusst: `rnd()` (festlegbar für die Kampf-Aufnahme). Optischer Zufall: `Math.random()`.
+- Netz-Ereignisse tragen Textschlüssel (`'@w.bumm'`), nie fertige Texte – jedes Gerät zeigt seine Sprache.
+- Neue Zustände ohne Steuerung (Tanz, Lesen …) in `STILL` eintragen.
+
+## Prüfen
+`python3 tests/kampf/pruefen.py` (Stufen 1–3) · `--bis 2` (2 s, ohne Browser) · `--netz` · `--alles` · `--nur <name>`.
+Kampf-Aufnahme: `tests/kampf/referenz/*.json.gz`. Bewusste Spieländerung → neu aufnehmen mit `aufnahme_browser.py --speichern` und im Commit begründen.

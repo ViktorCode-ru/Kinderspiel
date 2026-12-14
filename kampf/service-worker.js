@@ -1,6 +1,7 @@
-// Version hochzählen, wenn Dateien geändert werden
-const CACHE = 'kampf-v10';
-const FILES = ['./', 'index.html', 'style.css', 'game.js', 'lang.js', 'audio/musik.mp3', 'lib/peerjs.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+// Kein Hochzählen und keine Dateiliste mehr nötig: Es gilt immer „erst Netz“, und jede geladene Datei
+// (auch neue Module in Unterordnern) landet automatisch im Offline-Speicher. Vorab gespeichert werden nur die Einstiegsdateien.
+const CACHE = 'kampf';
+const FILES = ['./', 'index.html', 'style.css', 'main.js', 'lang.js', 'audio/musik.mp3', 'lib/peerjs.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
