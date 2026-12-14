@@ -9,12 +9,12 @@ import { G, S, io, makeFighter, seedRnd, simStep, startCamp, startMatch, startMo
 import { combosFor, save, tricksFor } from './kern/speicher.js';
 import { LANG, T } from './lang.js';
 import { N, NET, guestStep, netReady, sendSnapshot, showNetStatus } from './netz/netz.js';
-import { banner, fightStarted, hideAll, matchOver, setSound, showProfiles, zeigeStil } from './oberflaeche/menues.js';
+import { banner, fightStarted, hideAll, matchOver, setSound, showProfiles, teamWechsel, zeigeStil } from './oberflaeche/menues.js';
 import { say, sfx } from './oberflaeche/ton.js';
 
 // Spielkern mit Bildschirm, Ton, Eingabe und Netz verbinden
 Object.assign(io, {
-  say, banner, hideAll, crowdReact, readHuman, sfx, fightStarted, matchOver,
+  say, banner, hideAll, crowdReact, readHuman, sfx, fightStarted, matchOver, teamWechsel,
   vibrate: ms => { if (navigator.vibrate) navigator.vibrate(ms); },
   stopSpeech: () => { try { speechSynthesis.cancel(); } catch (e) {} },
   resetRemote: () => { N.rin.p = N.rin.k = N.rin.x = 0; },

@@ -33,5 +33,6 @@ window.addEventListener('keydown', e => {
   if (k === 'a' || k === ' ') human.pend.p++;
   if (k === 's') human.pend.k++;
   if (k === 'd') human.pend.x++;
+  if (k === 'f') human.pend.t++;   // Tag-Team: wechseln
 });
 window.addEventListener('keyup', e => { if (KEYMAP[e.key]) human[KEYMAP[e.key]] = 0; });

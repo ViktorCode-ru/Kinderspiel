@@ -173,6 +173,7 @@ export function updateHud() {
   document.getElementById('timer').textContent = Math.ceil(G.timer / 60);
   document.getElementById('wins0').textContent = '⭐'.repeat(G.wins[0]);
   document.getElementById('wins1').textContent = '⭐'.repeat(G.wins[1]);
+  if (G.tag) for (const i of [0, 1]) { const b = G.bank[i]; document.getElementById('bhp' + i).style.width = (b ? b.hp / b.maxHp * 100 : 0) + '%'; document.getElementById('bank' + i).classList.toggle('aus', !b || b.hp <= 0); }
 }
 // Porträts der Kämpfer
 export function portrait(cv, ch, head = false) {

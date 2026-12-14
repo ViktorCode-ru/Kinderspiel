@@ -4,5 +4,6 @@
 import level from './level.js';
 import kampagne from './kampagne.js';
 import mehrspieler from './mehrspieler.js';
-export const MODUS_LISTE = [level, kampagne, mehrspieler];
+import tagteam from './tagteam.js';
+export const MODUS_LISTE = [level, kampagne, mehrspieler, tagteam];
 export const MODI = Object.fromEntries(MODUS_LISTE.map(m => [m.id, m]));

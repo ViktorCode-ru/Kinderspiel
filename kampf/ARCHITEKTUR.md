@@ -40,3 +40,10 @@ Alle Zeichnungen laufen über die Grundformen in `grafik/figur.js` (`line`, `cir
 ## Prüfen
 `python3 tests/kampf/pruefen.py` (Stufen 1–3) · `--bis 2` (2 s, ohne Browser) · `--netz` · `--alles` · `--nur <name>`.
 Kampf-Aufnahme: `tests/kampf/referenz/*.json.gz`. Bewusste Spieländerung → neu aufnehmen mit `aufnahme_browser.py --speichern` und im Commit begründen.
+
+## Tag-Team (Modus `oberflaeche/modi/tagteam.js`)
+- `startFight({..., tag: { partner, gegnerPartner }})` legt `G.bank = [p2, c2]` an, `G.tag = true`, `G.siegeNoetig = 1`.
+- `wechsel(seite, erzwungen)` im Kern tauscht `G.f[seite]` mit `G.bank[seite]` an derselben Stelle; danach wird die KI neu erzeugt (`G.aiMaker`), die Anzeige über `io.teamWechsel`.
+- `tagStep`: Bank erholt sich (0.035 LP/Bild), Mensch wechselt mit 🔁 / Taste F (nur wenn er handeln kann und am Boden steht), Computer wechselt bei wenig Leben, wenn der Partner fitter ist.
+- K.o. (auch Kuss) mit fittem Partner: kein Rundenende, „RAUS!“, Partner springt nach 70 Bildern ein. Zeit um: Team-Summe entscheidet.
+- Normale Kämpfe berühren diese Wege nicht (Referenzkämpfe bleiben gleich).

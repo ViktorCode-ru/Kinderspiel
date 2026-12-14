@@ -5,7 +5,7 @@ import { STIL, setStil } from '../grafik/stil.js';
 import { drawFace, portrait } from '../grafik/szene.js';
 import { MOVES, TRICKS, TRICK_KEYS } from '../inhalt/angriffe/index.js';
 import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
-import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startMatch } from '../kern/kampf.js';
+import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
 import { netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
@@ -154,15 +154,17 @@ document.getElementById('btnCharDel').onclick = () => {
 { const inp = document.getElementById('charName');
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') document.getElementById('btnCharOk').click(); }); }
 export const MODE_ICON = { leicht: '🐢', mittel: '🐇', monster: '👹' };
-export function showFighters() {
+export function showFighters(waehle, titel, ohne) {   // ohne Rückruf: eigene Figur wählen; sonst z. B. Tag-Team-Partner
   const row = document.getElementById('fighterRow'); row.innerHTML = '';
+  document.querySelector('#scrFighter h2').textContent = T(titel || 'pick.fighter');
   const u = unlocked(S.profile);
   for (const ch of [...ORDER, ...TEACHERS, 'rentier']) {
+    if (ch === ohne) continue;
     const open = ORDER.includes(ch) || u[ch];
     const b = document.createElement('button'); b.className = 'card small' + (open ? '' : ' locked');
     const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, ch);
     b.appendChild(cv); const s = document.createElement('span'); s.textContent = open ? CHARS[ch].name : '🔒'; b.appendChild(s);
-    if (open) b.onclick = () => { sfx.click(); S.ch = ch; showMode(); };
+    if (open) b.onclick = () => { sfx.click(); if (waehle) waehle(ch); else { S.ch = ch; showMode(); } };
     row.appendChild(b);
   }
   show('scrFighter');
@@ -266,7 +268,7 @@ document.addEventListener('visibilitychange', () => { if (actx) document.hidden 
 export function modus() { return MODI[S.modus] || (G && G.net ? MODI.mehrspieler : S.camp ? MODI.kampagne : MODI.level); }
 // Werkzeugkasten für die Modus-Steckbriefe
 export const U = {
-  get G() { return G; }, S, T, sfx, say, persist, prog, campProg, unlocked, STAGES, CAMPAIGN, startMatch, startCamp, showStages, showCamp, show,
+  get G() { return G; }, S, T, sfx, say, persist, prog, campProg, unlocked, STAGES, CAMPAIGN, startMatch, startCamp, showStages, showCamp, show, startFight, showFighters: (...a) => showFighters(...a),
   showPlay: (...a) => showPlay(...a), netClose: (...a) => netClose(...a), netEnd: (...a) => netEnd(...a),
   sterne: () => G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1,
   zeigeVerloren() { document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : ''); show('scrLose'); },
@@ -282,7 +284,15 @@ export function matchOver(won) {   // Kampf vorbei: Anzeige und Fortschritt übe
   document.getElementById('winInfo').textContent = '';
   modus().nachKampf(U, won);
 }
+export function teamWechsel() {   // Tag-Team: Anzeige nach einem Wechsel
+  const [p, c] = G.f;
+  drawFace('face0', p.ch); drawFace('face1', c.ch);
+  document.getElementById('name0').textContent = TX(p.dname); document.getElementById('name1').textContent = CHARS[c.ch].name;
+  if (G.bank[0]) drawFace('bf0', G.bank[0].ch); if (G.bank[1]) drawFace('bf1', G.bank[1].ch);
+}
 export function fightStarted(p, c) {   // Anzeige zu Kampfbeginn
+  document.body.classList.toggle('tag', !!G.tag);
+  if (G.tag) { drawFace('bf0', G.bank[0].ch); drawFace('bf1', G.bank[1].ch); }
   drawFace('face0', p.ch); drawFace('face1', c.ch);
   document.getElementById('name0').textContent = S.pname;
   document.getElementById('name1').textContent = (c.boss ? '👑 ' : '') + CHARS[c.ch].name;

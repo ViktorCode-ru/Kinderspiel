@@ -164,3 +164,13 @@ p { font-size: 22px; margin: 0; }
   #scrWin.demo #trickDemo { height: 26vh; width: calc(26vh * 200 / 110); margin: 2px auto 6px; }
   #scrWin.demo .btn { padding-top: 6px; padding-bottom: 6px; }
 }
+
+/* Tag-Team: Bank-Anzeige und Wechsel-Knopf nur im Tag-Team */
+.bank { display: none; align-items: center; gap: 4px; margin-top: 4px; }
+body.tag .bank { display: flex; }
+.bank canvas { width: 26px; height: 26px; border-radius: 6px; background: rgba(255,255,255,.7); }
+.bank .bhp { width: 70px; height: 7px; background: rgba(0,0,0,.35); border-radius: 4px; overflow: hidden; }
+.bank .bhp div { height: 100%; width: 100%; background: #81c784; }
+.bank.aus { opacity: .35; filter: grayscale(1); }
+#bTag { display: none; right: 6px; top: -78px; width: 70px; height: 70px; font-size: 34px; }
+body.tag #bTag { display: block; }

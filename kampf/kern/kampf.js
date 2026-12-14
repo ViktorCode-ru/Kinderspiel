@@ -23,7 +23,7 @@ const K = { startMove: (f, k) => startMove(f, k), addWord: (...a) => addWord(...
 const nop = () => {};
 export const io = {
   say: nop, banner: nop, hideAll: nop, crowdReact: nop, vibrate: nop, stopSpeech: nop, resetRemote: nop,
-  fightStarted: nop, matchOver: nop,
+  fightStarted: nop, matchOver: nop, teamWechsel: nop,
   readHuman: () => ({ l: 0, r: 0, u: 0, d: 0, pP: 0, kP: 0, xP: 0 }),
   sfx: new Proxy({}, { get: () => nop }),
 };
@@ -246,6 +246,14 @@ export function startFight(o) {
   G = { f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, lost: 0 };
   G.ai = makeAI(c, p, o.level, mode);
+  if (o.tag) {   // Tag-Team: je ein Partner auf der Bank, ein einziger Durchgang
+    const p2 = makeFighter(o.tag.partner, 200, 1, false), c2 = makeFighter(o.tag.gegnerPartner, 440, -1, true);
+    c2.look = zufallsKleidung(CHARS[c2.ch]);
+    Object.assign(p2, { combos: p.combos, dmgMul: p.dmgMul, dname: '@ch.' + p2.ch }); Object.assign(c2, { dmgMul: c.dmgMul, dname: '@ch.' + c2.ch });
+    p.dname = S.pname; p2.gift = giftType(p2, c); c2.gift = giftType(c2, p);
+    G.tag = true; G.bank = [p2, c2]; G.siegeNoetig = 1; G.aiMaker = () => makeAI(G.f[1], G.f[0], o.level, mode);
+    G.ai = G.aiMaker();
+  }
   io.fightStarted(p, c);
   startRound();
 }
@@ -275,13 +283,23 @@ export function startRound() {
 }
 export function roundEnd(winner, kind) {
   if (G.phase !== 'fight') return;
+  if (G.tag) {
+    const side = winner === G.f[0] ? 1 : 0, loser = G.f[side], partner = G.bank[side];
+    if (partner && partner.hp > 0 && !G.einwechseln) {   // Partner springt ein – der Kampf geht weiter
+      loser.hp = 0; loser.state = 'giveup'; loser.t = 0; loser.vx = 0; loser.move = null;
+      addWord('@w.out', loser.x, GROUND - 70 * loser.sc, '#ff5252', 1.3);
+      G.einwechseln = { side, at: G.frame + 70 }; io.crowdReact(0, true);
+      if (kind === 'kiss') setTimeout(() => io.say('@s.stop', 1.8), 500);
+      return;
+    }
+  }
   G.phase = 'end'; G.phaseT = 0;
   const loser = winner === G.f[0] ? G.f[1] : G.f[0];
   loser.state = 'giveup'; loser.t = 0; loser.vx = 0; loser.move = null;
   if (winner.state !== 'attack') { winner.state = 'idle'; }
   G.winner = winner; G.loser = loser; G.endKind = kind;
   if (winner) G.wins[winner === G.f[0] ? 0 : 1]++;
-  G.final = G.wins[0] >= 2 || G.wins[1] >= 2;   // letzte Runde → Tanz + Buch
+  const N = G.siegeNoetig || 2; G.final = G.wins[0] >= N || G.wins[1] >= N;   // letzte Runde → Tanz + Buch
   setTimeout(() => io.say('@s.stop', 1.8), kind === 'kiss' ? 500 : 150);
   io.crowdReact(0, true);
   taunt(winner, kind);
@@ -303,11 +321,13 @@ export function taunt(winner, kind) {
 }
 export function roundTimeout() {
   const [p, c] = G.f;
+  if (G.tag) { const s0 = p.hp + G.bank[0].hp, s1 = c.hp + G.bank[1].hp; if (Math.abs(s0 - s1) >= 0.5) { G.bank = [null, null]; roundEnd(s0 > s1 ? p : c, 'time'); return; } }   // Team-Summe zählt
   if (Math.abs(p.hp - c.hp) < 0.5) { G.phase = 'end'; G.phaseT = 0; G.winner = null; G.loser = null; io.banner('@b.draw'); return; }
   roundEnd(p.hp > c.hp ? p : c, 'time');
 }
 export function afterRound() {
-  if (G.wins[0] >= 2 || G.wins[1] >= 2) { endMatch(G.wins[0] >= 2); return; }
+  const N = G.siegeNoetig || 2;
+  if (G.wins[0] >= N || G.wins[1] >= N) { endMatch(G.wins[0] >= N); return; }
   G.round++; startRound();
 }
 export function endMatch(won) {   // Anzeige, Fortschritt und Netz übernimmt die Oberfläche (io.matchOver)
@@ -331,6 +351,26 @@ export function introStep(p, c, tap) {
   if (t === 140) { c.state = 'intro_wag'; c.t = 0; G.bubble = { key: L[1], w: 1 }; io.say('@' + L[1], 0.7); }
   if (t === 225) { c.state = 'idle'; c.t = 0; p.state = 'idle'; p.t = 0; G.bubble = null; }
 }
+// Tag-Team: Wechsel per 🔁 (Mensch) oder KI, Erholung auf der Bank, Einspringen nach K.o.
+export function wechsel(side, erzwungen) {
+  const out = G.f[side], inn = G.bank[side];
+  if (!inn || inn.hp <= 0) return false;
+  if (!erzwungen && (!canAct(out) || out.y < 0)) return false;
+  Object.assign(inn, { x: out.x, y: 0, vx: 0, vy: 0, dir: out.dir, state: 'idle', t: 0, move: null, stun: 0, buffer: [], queued: null });
+  if (!erzwungen) Object.assign(out, { state: 'idle', t: 0, move: null, vx: 0 });
+  G.f[side] = inn; G.bank[side] = out;
+  addWord('@w.tag', inn.x, GROUND - 76 * inn.sc, '#80deea', 1.2); addDust(inn.x);
+  G.ai = G.aiMaker(); io.teamWechsel();
+  return true;
+}
+function tagStep(fighting, ip, ic) {
+  for (const b of G.bank) if (b && b.hp > 0 && b.hp < b.maxHp && fighting) b.hp = Math.min(b.maxHp, b.hp + 0.035);   // Bank erholt sich langsam
+  if (G.einwechseln && G.frame >= G.einwechseln.at) { const s = G.einwechseln.side; G.einwechseln = null; wechsel(s, true); return; }
+  if (!fighting || G.einwechseln) return;
+  if (ip.tP) wechsel(0);
+  const c = G.f[1], b = G.bank[1];   // Computer wechselt, wenn er schwach ist und der Partner fitter
+  if (b && b.hp > c.hp * 1.6 && c.hp < c.maxHp * 0.35 && canAct(c) && c.y >= 0 && rnd() < 0.02) wechsel(1);
+}
 export function simStep() {
   if (!G || G.phase === 'over') return;
   G.frame++;
@@ -350,6 +390,7 @@ export function simStep() {
   const ip = fighting ? raw : none;
   const ic = fighting ? G.ai(G.frame) : none;
   updateFighter(p, ip, c, G.frame); updateFighter(c, ic, p, G.frame);
+  if (G.tag) tagStep(fighting, ip, ic);
   // nicht ineinander laufen, max. Abstand
   if (p.y >= -20 && c.y >= -20) {
     const dx = c.x - p.x, min = 12 * (p.sc + c.sc);

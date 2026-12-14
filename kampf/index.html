@@ -18,12 +18,14 @@
     <div class="name"><canvas class="face" id="face0" width="32" height="32"></canvas><span id="name0"></span><span class="wins" id="wins0"></span></div>
     <div class="hp"><div id="hp0"></div></div>
     <div class="meter"><div id="mt0"></div><span id="mi0">💋</span></div>
+    <div class="bank" id="bank0"><canvas id="bf0" width="32" height="32"></canvas><div class="bhp"><div id="bhp0"></div></div></div>
   </div>
   <div class="mid"><div id="timer">90</div><div id="netq" class="hidden"></div></div>
   <div class="side right">
     <div class="name"><span class="wins" id="wins1"></span><span id="name1"></span><canvas class="face" id="face1" width="32" height="32"></canvas></div>
     <div class="hp"><div id="hp1"></div></div>
     <div class="meter"><span id="mi1">💋</span><div id="mt1"></div></div>
+    <div class="bank" id="bank1"><div class="bhp"><div id="bhp1"></div></div><canvas id="bf1" width="32" height="32"></canvas></div>
   </div>
   <div class="hudbtns"><button class="round" id="btnSound">🔊</button><button class="round" id="btnHome">🏠</button></div>
 </div>
@@ -34,6 +36,7 @@
   <button class="act" data-b="x" id="bKiss">💋</button>
   <button class="act" data-b="p">👊</button>
   <button class="act" data-b="k">🦶</button>
+  <button class="act" data-b="t" id="bTag">🔁</button>
 </div>
 
 <!-- Bildschirme -->
@@ -114,7 +117,7 @@
 <div id="netOverlay" class="hidden"><span id="netOvText"></span><button class="round" id="netOvHome">🏠</button></div>
 
 <div id="scrFighter" class="screen hidden">
-  <h2>Wähle deinen Kämpfer</h2>
+  <h2 data-t="pick.fighter">Wähle deinen Kämpfer</h2>
   <div class="row" id="fighterRow"></div>
   <button class="round back" data-back="play">⬅️</button>
 </div>

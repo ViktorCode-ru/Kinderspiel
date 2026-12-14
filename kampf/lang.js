@@ -2,6 +2,7 @@
 // {n}, {s}, {r} werden ersetzt; Werte, die mit "@" beginnen, sind selbst Text-Schlüssel.
 const TEXTS = {
   de: {
+    "m.tag": "Tag-Team", "w.tag": "WECHSEL!", "w.out": "RAUS!", "tag.partner": "Wähle deinen Partner", "tag.win": "🤝 Euer Team hat gewonnen!", "pick.fighter": "Wähle deinen Kämpfer",
     'gfx.pixel': "Pixel-Grafik", 'gfx.comic': "Comic-Grafik",
     title: 'Pausenhof-Champions', 'school.ph': '✏️ Name deiner Schule', 'school.default': 'SCHULE',
     'm.level20': '20 Level', 'm.camp': 'Lehrer-Kampagne', 'm.vs': 'Zu zweit', 'm.host': 'Raum erstellen', 'm.join': 'Beitreten',
@@ -33,6 +34,7 @@ const TEXTS = {
     'r.noAnswer': 'keine Antwort', 'r.closed': 'Kanal geschlossen', 'r.server': 'Server-Verbindung unterbrochen',
   },
   en: {
+    "m.tag": "Tag Team", "w.tag": "TAG!", "w.out": "OUT!", "tag.partner": "Pick your partner", "tag.win": "🤝 Your team won!", "pick.fighter": "Choose your fighter",
     'gfx.pixel': "Pixel graphics", 'gfx.comic': "Comic graphics",
     title: 'Playground Champions', 'school.ph': '✏️ Name of your school', 'school.default': 'SCHOOL',
     'm.level20': '20 Levels', 'm.camp': 'Teacher Campaign', 'm.vs': 'Two players', 'm.host': 'Create room', 'm.join': 'Join',
@@ -64,6 +66,7 @@ const TEXTS = {
     'r.noAnswer': 'no answer', 'r.closed': 'channel closed', 'r.server': 'server connection lost',
   },
   fr: {
+    "m.tag": "Équipe", "w.tag": "RELAIS !", "w.out": "DEHORS !", "tag.partner": "Choisis ton partenaire", "tag.win": "🤝 Votre équipe a gagné !", "pick.fighter": "Choisis ton combattant",
     'gfx.pixel': "Graphismes pixel", 'gfx.comic': "Graphismes BD",
     title: 'Champions de la récré', 'school.ph': '✏️ Nom de ton école', 'school.default': 'ÉCOLE',
     'm.level20': '20 niveaux', 'm.camp': 'Campagne des profs', 'm.vs': 'À deux', 'm.host': 'Créer une salle', 'm.join': 'Rejoindre',
@@ -95,6 +98,7 @@ const TEXTS = {
     'r.noAnswer': 'pas de réponse', 'r.closed': 'canal fermé', 'r.server': 'connexion au serveur perdue',
   },
   it: {
+    "m.tag": "Tag Team", "w.tag": "CAMBIO!", "w.out": "FUORI!", "tag.partner": "Scegli il tuo compagno", "tag.win": "🤝 La vostra squadra ha vinto!", "pick.fighter": "Scegli il tuo lottatore",
     'gfx.pixel': "Grafica pixel", 'gfx.comic': "Grafica fumetto",
     title: 'Campioni della ricreazione', 'school.ph': '✏️ Nome della tua scuola', 'school.default': 'SCUOLA',
     'm.level20': '20 livelli', 'm.camp': 'Campagna dei prof', 'm.vs': 'In due', 'm.host': 'Crea stanza', 'm.join': 'Entra',
@@ -126,6 +130,7 @@ const TEXTS = {
     'r.noAnswer': 'nessuna risposta', 'r.closed': 'canale chiuso', 'r.server': 'connessione al server persa',
   },
   ru: {
+    "m.tag": "Командный бой", "w.tag": "СМЕНА!", "w.out": "ВЫБЫЛ!", "tag.partner": "Выбери напарника", "tag.win": "🤝 Ваша команда победила!", "pick.fighter": "Выбери бойца",
     'gfx.pixel': "Пиксельная графика", 'gfx.comic': "Комикс-графика",
     title: 'Чемпионы перемены', 'school.ph': '✏️ Название твоей школы', 'school.default': 'ШКОЛА',
     'm.level20': '20 уровней', 'm.camp': 'Битва с учителями', 'm.vs': 'Вдвоём', 'm.host': 'Создать комнату', 'm.join': 'Войти',
