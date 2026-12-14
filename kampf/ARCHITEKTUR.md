@@ -20,6 +20,7 @@ Statische Web-App (GitHub Pages, kein Build). Einstieg `index.html` → `main.js
 | `grafik/szene.js` | Bild zusammensetzen: Kamera, Zuschauer, Effekte, Sprechblasen, Anzeige | alles außer netz |
 | `grafik/hintergrund.js` | Schulhof | daten, speicher |
 | `oberflaeche/menues.js` | Bildschirme, Profile, Editor, Gewinn/Verlust (`matchOver`), Trick-Vorführung | alles |
+| `oberflaeche/modi/*.js` | **Steckbrief je Spielmodus** (20 Level, Kampagne, Zu zweit): Knopf, Schwierigkeit, Ablauf der Knöpfe, Ende | menues (U) |
 | `oberflaeche/ton.js` | Musik, Effekte (`sfx`), Sprachausgabe (`say`) | kern (emit) |
 | `oberflaeche/steuerung.js` | Touch-Steuerkreuz, Knöpfe, Tastatur → `human` | kern/eingabe |
 | `netz/netz.js` | Mehrspieler: Raum, Verbindung, Spielstände, Gast-Glättung | alles |

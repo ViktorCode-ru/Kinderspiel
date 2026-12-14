@@ -509,8 +509,6 @@ export function showJoin() {
   del.onclick = () => { if (N.role) return; joinCode.pop(); renderSlots(); document.getElementById('joinMsg').textContent = ''; };
   padEl.appendChild(del);
 })();
-document.getElementById('btnVsCpu').onclick = () => { sfx.click(); S.vs = false; S.camp = false; showMode(); };
-document.getElementById('btnVsNet').onclick = () => { sfx.click(); show('scrNet'); };
 document.getElementById('btnHost').onclick = () => { sfx.click(); hostRoom(); };
 document.getElementById('btnJoin').onclick = () => { sfx.click(); showJoin(); };
 document.getElementById('btnNetMsgOk').onclick = () => { sfx.click(); showPlay(); };

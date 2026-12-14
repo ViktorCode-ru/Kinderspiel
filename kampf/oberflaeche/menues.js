@@ -9,6 +9,7 @@ import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startMatch } fro
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
 import { netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
+import { MODI, MODUS_LISTE } from './modi/index.js';
 import { hasTouch } from './steuerung.js';
 import { actx, initAudio, master, say, sfx } from './ton.js';
 
@@ -71,22 +72,6 @@ export function trickDemo(cv, list) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-}
-export function campEnd(won) {
-  if (!won) { document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : ''); show('scrLose'); return; }
-  sfx.win();
-  const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
-  const cp = campProg(S.profile, S.mode), n = CAMPAIGN[S.node];
-  cp.stars[S.node] = Math.max(cp.stars[S.node] || 0, stars); cp.done = Math.max(cp.done, S.node + 1);
-  let info = '';
-  if (n.teacher || n.final) { const u = unlocked(S.profile); if (!u[n.opp]) { u[n.opp] = true; info = T('win.unlock', { n: '@ch.' + n.opp }); } }
-  if (n.final) { info = T('win.final') + ' ' + info; say('@s.rocked', 1.4); }
-  else say('@s.won', 1.5);
-  persist();
-  document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
-  document.getElementById('winInfo').textContent = info;
-  document.getElementById('btnNext').classList.toggle('hidden', !!n.final);
-  show('scrWin'); announceTricks();
 }
 // ============================================================
 //  Menüs
@@ -183,7 +168,7 @@ export function showFighters() {
   show('scrFighter');
 }
 export function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
-document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? netPick() : S.camp ? showCamp() : showStages(); });
+document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? netPick() : modus().waehlen(U); });
 export function comboText() {
   const sp = CHARS[S.ch].special.name;
   const n = k => T('c.' + k);
@@ -253,11 +238,23 @@ for (const b of [btnSound, btnSound2]) b.onclick = () => { initAudio(); setSound
 // Grafikstil umschalten (Pixel ↔ Comic-HD), wird gespeichert
 export function zeigeStil() { const b = document.getElementById('btnGfx'); b.textContent = STIL === 'comic' ? '🎨' : '👾'; b.title = T(STIL === 'comic' ? 'gfx.comic' : 'gfx.pixel'); }
 document.getElementById('btnGfx').onclick = () => { sfx.click(); setStil(STIL === 'comic' ? 'pixel' : 'comic'); zeigeStil(); };
-document.getElementById('btnHome').onclick = () => { sfx.click(); if (G && G.net) { netClose(); showPlay(); } else S.camp ? showCamp() : showStages(); };
-document.getElementById('btnStages').onclick = document.getElementById('btnStages2').onclick = () => { sfx.click(); S.camp ? showCamp() : showStages(); };
-document.getElementById('btnRetry').onclick = document.getElementById('btnRetry2').onclick = () => { sfx.click(); S.camp ? startCamp(S.node) : startMatch(S.stage); };
-document.getElementById('btnNext').onclick = () => { sfx.click(); S.camp ? startCamp(Math.min(CAMPAIGN.length - 1, S.node + 1)) : startMatch(Math.min(STAGES, S.stage + 1)); };
-document.getElementById('btnCamp').onclick = () => { sfx.click(); S.vs = false; S.camp = true; showMode(); };
+document.getElementById('btnHome').onclick = () => { sfx.click(); modus().menue(U); };
+document.getElementById('btnStages').onclick = document.getElementById('btnStages2').onclick = () => { sfx.click(); modus().menue(U); };
+document.getElementById('btnRetry').onclick = document.getElementById('btnRetry2').onclick = () => { sfx.click(); modus().nochmal(U); };
+document.getElementById('btnNext').onclick = () => { sfx.click(); modus().weiter(U); };
+// Spielmodi (oberflaeche/modi/): Knöpfe im Hauptmenü
+export function waehleModus(m) {
+  S.modus = m.id; S.vs = !!m.netz; S.camp = m.id === 'kampagne';
+  if (m.schwierigkeit) showMode(); else m.waehlen(U);
+}
+for (const m of MODUS_LISTE) {
+  let b = typeof m.knopf === 'string' ? document.getElementById(m.knopf) : null;
+  if (!b) {   // neuer Modus: Knopf automatisch anlegen
+    b = document.createElement('button'); b.className = 'card'; b.innerHTML = `<span class="big">${m.knopf.icon}</span><span>${T(m.knopf.text)}</span>`;
+    document.querySelector('#scrPlay .row').appendChild(b);
+  }
+  b.onclick = () => { sfx.click(); waehleModus(m); };
+}
 {  // Schulname im Eingangsmenü
   const inp = document.getElementById('schoolName');
   inp.value = save.school || '';
@@ -266,24 +263,24 @@ document.getElementById('btnCamp').onclick = () => { sfx.click(); S.vs = false; 
 }
 document.addEventListener('visibilitychange', () => { if (actx) document.hidden ? actx.suspend() : actx.resume(); });
 
-export function matchOver(won) {   // Kampf vorbei: Anzeige, Sterne speichern, Netz
+export function modus() { return MODI[S.modus] || (G && G.net ? MODI.mehrspieler : S.camp ? MODI.kampagne : MODI.level); }
+// Werkzeugkasten für die Modus-Steckbriefe
+export const U = {
+  get G() { return G; }, S, T, sfx, say, persist, prog, campProg, unlocked, STAGES, CAMPAIGN, startMatch, startCamp, showStages, showCamp, show,
+  showPlay: (...a) => showPlay(...a), netClose: (...a) => netClose(...a), netEnd: (...a) => netEnd(...a),
+  sterne: () => G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1,
+  zeigeVerloren() { document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : ''); show('scrLose'); },
+  zeigeGewonnen(stars, info, letzter) {
+    document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
+    document.getElementById('winInfo').textContent = info;
+    document.getElementById('btnNext').classList.toggle('hidden', !!letzter);
+    show('scrWin'); announceTricks();
+  },
+};
+export function matchOver(won) {   // Kampf vorbei: Anzeige und Fortschritt übernimmt der Modus
   document.getElementById('hud').classList.add('hidden'); document.body.classList.remove('fighting');
-  if (G.net) { netEnd(won); return; }
   document.getElementById('winInfo').textContent = '';
-  if (S.camp) { campEnd(won); return; }
-  if (!won) {
-    document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : '');
-    show('scrLose'); return;
-  }
-  sfx.win(); say('@s.won', 1.5);
-  const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
-  const pr = prog(S.profile, S.ch, S.mode);
-  pr.stars[S.stage] = Math.max(pr.stars[S.stage] || 0, stars);
-  if (S.stage < STAGES) pr.unlocked = Math.max(pr.unlocked, S.stage + 1);
-  persist();
-  document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
-  document.getElementById('btnNext').classList.toggle('hidden', S.stage >= STAGES);
-  show('scrWin'); announceTricks();
+  modus().nachKampf(U, won);
 }
 export function fightStarted(p, c) {   // Anzeige zu Kampfbeginn
   drawFace('face0', p.ch); drawFace('face1', c.ch);

@@ -36,3 +36,11 @@
 2. Für Zufallskleidung der Gegner: in `zufallsKleidung()` (`inhalt/kleider/index.js`) in die passende Auswahl aufnehmen, Farben in `FARBEN`.
    Optional `oberteilComic(…)` für mehr Details im Comic-Stil (Vorlage `hoodie`).
 3. Prüfen: `figuren_bild.py` (neue Bilder speichern, beide Stile) + `pose_streifen.py` bzw. Übersicht ansehen.
+
+## Neuer Spielmodus
+1. Neue Datei in `oberflaeche/modi/` (Vorlage `level.js`): `id`, `knopf` (`{ icon, text }` → Knopf erscheint automatisch im Hauptmenü,
+   Text-Schlüssel in `lang.js`), `schwierigkeit` (true = erst Leicht/Mittel/Monster wählen), `waehlen(U)`, `menue(U)`, `nochmal(U)`,
+   `weiter(U)`, `nachKampf(U, won)`. `U` = Werkzeugkasten (startMatch, startCamp, show, zeigeGewonnen, zeigeVerloren, sterne, prog …).
+2. In `oberflaeche/modi/index.js` in `MODUS_LISTE` eintragen.
+3. Braucht der Modus neue Kampfregeln (z. B. Tag-Team), gehören sie in den Kern (`kern/kampf.js`, Agent „kern“).
+4. Prüfen: `--nur modi_knoepfe` + eigener Ablauf-Test.
