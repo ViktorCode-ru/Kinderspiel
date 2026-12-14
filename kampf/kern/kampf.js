@@ -1,3 +1,4 @@
+import { zufallsKleidung } from '../inhalt/kleider/index.js';
 import { CAMPAIGN, GROUND, HP, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
 import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
 import { keys } from '../inhalt/sprueche.js';
@@ -233,6 +234,7 @@ export function opponentFor(ch, stage) { const others = ORDER.filter(c => c !== 
 export function startFight(o) {
   const mode = S.mode;
   const p = makeFighter(S.ch, 260, 1, false), c = makeFighter(o.opp, 380, -1, true);
+  c.look = zufallsKleidung(CHARS[o.opp]);   // Gegner vor jedem Kampf zufällig eingekleidet (nur Aussehen)
   p.combos = combosFor(mode, S.profile);
   p.dmgMul = { leicht: 1.8, mittel: 1.5 }[mode] || 1;
   const t = diffT(o.level, mode), over = mode === 'monster' ? (o.level - 1) / 19 : 0;

@@ -1,3 +1,4 @@
+import { KLEIDUNG, SCHUHE } from '../inhalt/kleider/index.js';
 import { GROUND } from '../daten/spiel.js';
 import { POSEN } from '../inhalt/angriffe/index.js';
 import { CHARS, HINTEN, KOEPFE } from '../inhalt/tiere/index.js';
@@ -105,10 +106,11 @@ export function pose(f, tick) {
   return P;
 }
 export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
-  const ch = CHARS[f.ch], P = pose(f, tick), sc = ch.scale || 1, of = ch.outfit || 'hoodie';
+  const ch = f.look ? { ...CHARS[f.ch], ...f.look } : CHARS[f.ch];   // f.look = zufällige Kleidung (Computergegner)
+  const P = pose(f, tick), sc = ch.scale || 1, of = ch.outfit || 'hoodie', OT = KLEIDUNG[of], SH0 = SCHUHE[ch.shoes || 'sneaker'];
   c.save(); c.translate(Math.round(f.x - camX), groundY + f.y); c.scale(f.dir * sc, sc); c.translate(0, -groundY);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  const TH = 13, SH = 13, neck = ch.neck || 0, skirt = of === 'skirt' || of === 'dress';
+  const TH = 13, SH = 13, neck = ch.neck || 0, skirt = !!OT.rock;
   const depth = (T, S) => cos(T) * TH + cos(S) * SH;
   const hipY = groundY - Math.max(depth(P.fT, P.fS), depth(P.bT, P.bS)) + P.drop;
   if (P.dx || P.dy) c.translate(P.dx || 0, P.dy || 0);
@@ -118,26 +120,20 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
   const hx = sx + sin(P.lean + P.head) * (12 + neck), hy = sy - cos(P.lean + P.head) * (12 + neck);
   const shoe = () => {
     c.fillStyle = OUT; c.fillRect(-4, -3.5, 11, 6);
-    switch (ch.shoes) {
-      case 'sandal': c.fillStyle = '#ffffff'; c.fillRect(-3, -2.5, 9, 4); c.fillStyle = '#8d6e63'; c.fillRect(-3, 0.5, 9, 1.5); c.fillRect(-1, -2.5, 1.5, 3); c.fillRect(3, -2.5, 1.5, 3); break;
-      case 'leather': c.fillStyle = '#3e2723'; c.fillRect(-3, -2.5, 9, 4); c.fillStyle = '#6d4c41'; c.fillRect(0, -2, 3, 1); break;
-      case 'flat': c.fillStyle = '#4e342e'; c.fillRect(-3, -1.5, 9, 3); break;
-      case 'bare': c.fillStyle = '#3e2723'; c.fillRect(-3, -2.5, 9, 4); c.fillStyle = ch.fur; c.fillRect(-3, -2.5, 9, 2); break;
-      default: c.fillStyle = ch.shoe; c.fillRect(-3, -2.5, 9, 4); c.fillStyle = ch.sole; c.fillRect(-3, 0.5, 9, 1.5);
-    }
+    SH0.zeichne(c, ch);   // Schuhe aus dem Kleiderschrank (inhalt/kleider/schuhe.js)
   };
   const leg = (ox, T, S, pc) => {
     const kx = ox + sin(T) * TH, ky = hipY + cos(T) * TH, fx = kx + sin(S) * SH, fy = ky + cos(S) * SH;
     const w = skirt ? 4 : 6;
     line(c, ox, hipY, kx, ky, w, pc); line(c, kx, ky, fx, fy, w - 0.5, pc);
-    if (ch.shoes === 'sandal') line(c, kx + sin(S) * SH * 0.45, ky + cos(S) * SH * 0.45, fx, fy, 4.5, '#ffffff');   // weiße Socken, Hochwasserhose
+    if (SH0.socke) line(c, kx + sin(S) * SH * 0.45, ky + cos(S) * SH * 0.45, fx, fy, 4.5, '#ffffff');   // weiße Socken, Hochwasserhose
     c.save(); c.translate(fx, fy); shoe(); c.restore();
   };
   const arm = (U, F, sleeve, fist, front) => {
     const a1 = U + P.lean, a2 = F + P.lean;
     const ex = sx + sin(a1) * 10, ey = sy + cos(a1) * 10, wx = ex + sin(a2) * 10, wy = ey + cos(a2) * 10;
-    line(c, sx, sy, ex, ey, of === 'gi' ? 6 : 5, sleeve);
-    line(c, ex, ey, wx, wy, of === 'gi' ? 5.5 : 4.5, of === 'nerd' ? ch.fur : sleeve);   // Streber: kurze Ärmel
+    line(c, sx, sy, ex, ey, OT.aermel === 'dick' ? 6 : 5, sleeve);
+    line(c, ex, ey, wx, wy, OT.aermel === 'dick' ? 5.5 : 4.5, OT.aermel === 'kurz' ? ch.fur : sleeve);   // kurze Ärmel: Fell sichtbar
     if (front && P.point) line(c, wx, wy, wx + sin(a2) * 6.5, wy + cos(a2) * 6.5, 1.9, ch.fur);   // Zeigefinger
     circ(c, wx, wy, fist && !P.point ? 3.6 : 2.8, ch.fur);
     if (!front && P.book === 'back') bookClosed(c, wx, wy - 2, 0.5);
@@ -165,41 +161,7 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
   leg(3, P.fT, P.fS, ch.pants);
   // Oberkörper je nach Kleidung
   const [ax, ay] = tp(0.1), [bx, by] = tp(0.9);
-  if (of === 'hoodie') {
-    line(c, 0, hipY - 2, sx, sy + 2, 14, ch.hoodie);
-    const [px, py] = tp(0.3); c.fillStyle = ch.hoodieDark; c.fillRect(px - 4, py - 3, 9, 4);
-    c.fillStyle = '#ffffff'; c.fillRect(sx + 1, sy + 3, 1, 4); c.fillRect(sx + 4, sy + 3, 1, 4);
-  } else if (of === 'nerd') {
-    line(c, 0, hipY - 2, sx, sy + 2, 14, ch.hoodie);                        // Hemd
-    const [mx, my] = tp(0.6); line(c, 0, hipY - 1, mx, my, 14.5, ch.pants);    // Hochwasserhose bis zur Brust
-    c.lineWidth = 1.5; c.strokeStyle = OUT; c.beginPath(); c.moveTo(mx - 7, my); c.lineTo(mx + 7, my); c.stroke();
-    const [qx, qy] = tp(0.78); c.fillStyle = '#ffffff'; c.fillRect(qx + 1, qy - 2, 4, 4);   // Kugelschreiber-Etui
-    c.fillStyle = '#1e88e5'; c.fillRect(qx + 1.5, qy - 4, 1, 3); c.fillStyle = '#e53935'; c.fillRect(qx + 3.5, qy - 4, 1, 3);
-    c.fillStyle = '#ffffff'; poly(c, [sx - 3, sy + 2, sx, sy + 5, sx + 3, sy + 2], '#ffffff');   // Kragen
-  } else if (of === 'suit') {
-    line(c, 0, hipY - 2, sx, sy + 2, 15, ch.hoodie);
-    poly(c, [sx - 2, sy + 1, sx + 4, sy + 1, sx + 1, sy + 9], ch.shirt);
-    line(c, sx + 1, sy + 3, sx + 1 + sin(P.lean) * 2, sy + 12, 1.6, ch.tie);
-  } else if (of === 'vest') {
-    line(c, 0, hipY - 2, sx, sy + 2, 14, ch.shirt);
-    line(c, ax, ay, bx, by, 12, ch.hoodie);
-    for (let k = 0.25; k < 0.85; k += 0.2) { const [vx, vy] = tp(k); c.fillStyle = ch.hoodieDark; c.fillRect(vx - 5, vy, 10, 1); }
-    line(c, sx + 1, sy + 3, sx + 1 + sin(P.lean) * 2, sy + 11, 1.6, ch.tie);
-  } else if (of === 'skirt') {
-    line(c, 0, hipY - 2, sx, sy + 2, 15, ch.hoodie);
-    line(c, ax + 1, ay, bx + 1, by, 4, ch.shirt);
-    for (let i = 0; i < 4; i++) { c.fillStyle = '#ffffff'; c.fillRect(sx - 3 + i * 2, sy + 3 + (i % 2), 1.4, 1.4); }   // Perlenkette
-    poly(c, [-8, hipY - 3, 8, hipY - 3, 12, hipY + 13, -12, hipY + 13], ch.skirt);
-  } else if (of === 'dress') {
-    line(c, 0, hipY - 2, sx, sy + 2, 14, ch.hoodie);
-    poly(c, [-8, hipY - 3, 8, hipY - 3, 13, hipY + 18, -13, hipY + 18], ch.skirt);
-    line(c, sx - 4, sy + 1, sx + 5, sy + 1, 3.5, ch.scarf); line(c, sx + 4, sy + 1, sx + 6, sy + 9, 3, ch.scarf);
-  } else if (of === 'gi') {
-    line(c, 0, hipY - 2, sx, sy + 2, 16, ch.hoodie);
-    c.strokeStyle = '#9e9e9e'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(sx - 4, sy + 2); c.lineTo(ax + 3, ay - 3); c.moveTo(sx + 5, sy + 2); c.lineTo(ax - 2, ay - 5); c.stroke();
-    const [gx, gy] = tp(0.12); line(c, gx - 7, gy, gx + 7, gy, 2.6, '#212121');   // schwarzer Gürtel
-    line(c, gx + 2, gy, gx + 5, gy + 6, 1.8, '#212121'); line(c, gx + 2, gy, gx - 1, gy + 6, 1.8, '#212121');
-  }
+  OT.oberteil(c, ch, { sx, sy, hipY, ax, ay, bx, by, tp, lean: P.lean }, KH);   // Oberteil aus dem Kleiderschrank (inhalt/kleider/)
   if (neck) { line(c, sx, sy, hx - sin(P.lean) * 4, hy + 5, 7, ch.fur); if (ch.scarf) line(c, sx - 4, sy - 1, sx + 5, sy - 1, 3.5, ch.scarf); }
   // Kopf (+ Brille)
   const E = drawHead(c, f.ch, ch, hx, hy, P.face, tick);
@@ -265,7 +227,8 @@ export function heart(c, x, y, s, col) {
   c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.6, y - s * 0.2, x - s * 0.6, y - s * 1.4, x, y - s * 0.4);
   c.bezierCurveTo(x + s * 0.6, y - s * 1.4, x + s * 1.6, y - s * 0.2, x, y + s); c.fill();
 }
-const HK = { circ, ell, poly, line, eyes, mouth, heart, OUT };   // Zeichenhelfer für die Tier-Steckbriefe
+const HK = { circ, ell, poly, line, eyes, mouth, heart, OUT };
+const KH = { line, poly, sin, OUT, star: (...a) => star(...a) };   // Zeichenhelfer für den Kleiderschrank   // Zeichenhelfer für die Tier-Steckbriefe
 export function drawHead(c, key, ch, x, y, face, tick) {
   const open = face === 'normal' || face === 'tense' || face === 'happy';
   const E = KOEPFE[key](c, ch, x, y, face, tick, open, HK);   // Kopf aus dem Steckbrief (inhalt/tiere/)

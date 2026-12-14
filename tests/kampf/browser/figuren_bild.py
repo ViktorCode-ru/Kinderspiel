@@ -17,6 +17,10 @@ JS = """(() => {
     for (const s of STATES) for (const t of [0, 20, 60]) out.push([`${ch}/${s}/${t}`, draw(ch, f => { f.state = s; f.t = t; f.y = s === 'jump' ? -20 : 0; }, t)]);
     for (const k of Object.keys(K.MOVES)) for (const t of [1, 6, 12, 20, 30]) out.push([`${ch}/${k}/${t}`, draw(ch, f => { f.state = 'attack'; f.move = K.MOVES[k]; f.moveKey = k; f.t = t; f.y = K.MOVES[k].air ? -20 : 0; f.gift = 'kiss'; }, t)]);
   }
+  // jedes Kleidungsstück mit festen Farben (Kleiderschrank)
+  const LOOK = { hoodie: '#1e88e5', hoodieDark: '#1565c0', pants: '#455a64', pantsDark: '#37474f', shirt: '#ffffff', tie: '#c62828', skirt: '#6a1b9a', scarf: '#fdd835', shoe: '#e53935', sole: '#ffffff' };
+  for (const of of ['hoodie', 'tshirt', 'pulli', 'nerd', 'suit', 'vest', 'skirt', 'dress', 'gi']) for (const s of ['idle', 'walk'])
+    out.push([`look/${of}/${s}`, draw('baer', f => { f.state = s; f.t = 10; f.look = { ...LOOK, outfit: of }; }, 10)]);
   return out;
 })()"""
 async def main():
