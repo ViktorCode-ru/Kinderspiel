@@ -152,3 +152,15 @@ p { font-size: 22px; margin: 0; }
 
 #scrBanner.top { justify-content: flex-start; padding-top: 14vh; }
 #scrBanner.top .banner { font-size: 56px; }
+
+#winInfo { max-width: 92vw; margin-left: auto; margin-right: auto; white-space: normal; line-height: 1.35; }
+#trickDemo { display: block; width: 280px; height: 154px; max-height: 32vh; object-fit: contain; margin: 4px auto 10px; image-rendering: pixelated; border-radius: 12px; background: linear-gradient(#bfe7ff, #e8f5ff 70%); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+/* Gewinn-Bildschirm mit Trick-Vorführung: auf niedrigen Bildschirmen (Handy quer) kompakter */
+@media (max-height: 520px) {
+  #scrWin.demo { gap: 6px; }
+  #scrWin.demo h1 { font-size: 26px; }
+  #scrWin.demo .stars { font-size: 34px; letter-spacing: 4px; }
+  #scrWin.demo #winInfo { font-size: 14px; margin: 2px auto; }
+  #scrWin.demo #trickDemo { height: 26vh; width: calc(26vh * 200 / 110); margin: 2px auto 6px; }
+  #scrWin.demo .btn { padding-top: 6px; padding-bottom: 6px; }
+}
