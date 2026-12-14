@@ -12,6 +12,8 @@ export function makeFighter(ch, x, dir, isCpu) {
 }
 export let G = null;   // laufendes Match
 export function setG(v) { G = v; }
+// Werkzeugkasten für Steckbriefe (landung(f, K) usw.), damit sie selbst nichts importieren müssen
+const K = { startMove: (f, k) => startMove(f, k), addWord: (...a) => addWord(...a), addBurst: b => addBurst(b), addPart: q => addPart(q), get G() { return G; }, get io() { return io; }, GROUND };
 // Verbindung zur Außenwelt: Bildschirm, Ton, Eingabe und Netz hängen sich hier ein (main.js).
 // Ohne sie läuft der Kampf genauso – z. B. in Node für die Kampf-Aufnahme.
 const nop = () => {};
@@ -89,9 +91,7 @@ export function updateFighter(f, inp, opp, frame) {
   } else if (f.state === 'attack') {
     const m = f.move;
     if (m.dash) f.vx = (f.t >= m.dash[0] && f.t < m.dash[1]) ? m.dash[2] * f.dir : f.vx * 0.7;
-    if (f.moveKey === 'hammer') { if (f.t === 1) f.vy = Math.min(f.vy, -1.5); if (f.t === 12) f.vy = 5; }
-    if (f.moveKey === 'salto' && f.t === 1) { f.vy = Math.min(f.vy, -3.6); f.vx = 1.8 * f.dir; }
-    if (f.moveKey === 'bombe') { if (f.t === 1) { f.vy = Math.min(f.vy, -2.2); f.vx = 0.5 * f.dir; } else if (f.t > 8) f.vy += 0.55; }
+    if (m.jedesBild) m.jedesBild(f);   // Sonderbewegung aus dem Steckbrief (höher springen, schneller fallen …)
     if (m.spawnAt && f.t === m.spawnAt) spawnProj(f);
     if (!m.air && !m.launch && grounded) f.vx *= 0.8;
     if (f.t >= m.total && grounded) {
@@ -113,7 +113,7 @@ export function updateFighter(f, inp, opp, frame) {
     f.vy += 0.32; f.y += f.vy;
     if (f.y >= 0) {
       f.y = 0; f.vy = 0; addDust(f.x);
-      if (f.state === 'attack' && f.moveKey === 'bombe') { startMove(f, 'bombeLand'); bombeFx(f); }
+      if (f.state === 'attack' && f.move.landung) f.move.landung(f, K);   // z. B. Popo-Bombe: Schockwelle
       else if (f.state === 'jump' || (f.state === 'attack' && (f.move.air || f.move.launch))) { f.state = 'idle'; f.t = 0; f.move = null; f.vx = 0; }
       if (f.state === 'hit') f.vx *= 0.5;
     }
@@ -121,12 +121,6 @@ export function updateFighter(f, inp, opp, frame) {
   f.x += f.vx;
   f.x = Math.max(16, Math.min(STAGE_W - 16, f.x));
   if (f.y >= 0 && ['idle', 'walk', 'crouch', 'block'].includes(f.state)) f.dir = opp.x >= f.x ? 1 : -1;
-}
-export function bombeFx(f) {   // Popo-Bombe schlägt auf: Schockwelle
-  addWord('@w.bumm', f.x, GROUND - 62 * f.sc, '#ff7043', 1.4, '#3e2723');
-  addBurst({ x: f.x, y: GROUND - 4, t: 0, life: 16, size: 26, col: '#ffcc80' });
-  for (let i = 0; i < 14; i++) addPart({ type: 'dust', x: f.x + (i - 6.5) * 4, y: GROUND - 1, vx: (i - 6.5) * 0.35, vy: -Math.random() * 1.4, life: 26 });
-  G.shake = 10; io.sfx.big();
 }
 export function box(f) {   // Trefferfläche des Verteidigers (relativ zum Boden)
   const top = (f.state === 'crouch' || f.state === 'giveup' ? -34 : -68) * f.sc;

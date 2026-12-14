@@ -1,3 +1,4 @@
+import { POSEN } from '../inhalt/angriffe/index.js';
 import { CHARS, GROUND } from '../daten/spiel.js';
 import { lerp } from '../kern/mathe.js';
 
@@ -46,6 +47,7 @@ export const PZ = {
   sit:    { fT: 90, fS: 90, bT: 84, bS: 86, lean: 6, fU: 15, fF: 25, bU: 10, bF: 20, head: 6, face: 'stop' },
 };
 export const GUARD = { lean: 0, fT: 12, fS: -4, bT: -14, bS: -22, fU: 38, fF: 150, bU: 22, bF: 140, head: 0, drop: 0, face: 'normal' };
+const H = { lerp, track, PZ, get GUARD() { return GUARD; }, smo, seg, mixP };   // Helfer für die Posen der Steckbriefe
 export function pose(f, tick) {
   const P = Object.assign({}, GUARD);
   const bob = Math.sin(tick * 0.12 + f.seed) * 1.2;
@@ -93,47 +95,8 @@ export function pose(f, tick) {
     }
     case 'attack': {
       const e = ext(f), m = f.move;
-      switch (m.anim) {
-        case 'punch': P.fU = lerp(38, 90, e); P.fF = lerp(150, 90, e); P.lean = 10 * e; P.fT = 18; P.bT = -22; break;
-        case 'kick': P.fT = lerp(12, 92, e); P.fS = lerp(-4, 96, e); P.bT = -12; P.bS = -14; P.lean = -16 * e; P.fU = 60; P.fF = 110; P.bU = -20; P.bF = 20; break;
-        case 'lowkick': Object.assign(P, { bT: 50, bS: -48, lean: 6, drop: 6 }); P.fT = lerp(70, 88, e); P.fS = lerp(-20, 90, e); break;
-        case 'airkick': Object.assign(P, { fT: 80, fS: 85, bT: 20, bS: -50, lean: -10, fU: 100, fF: 120 }); break;
-        case 'wirbel': {
-          const k = f.t < 10 ? 0 : f.t < 17 ? 1 : 2, local = f.t - [4, 11, 19][k], pe = local < 0 ? 0 : local < 5 ? 1 : Math.max(0, 1 - (local - 5) / 6);
-          if (k === 1) { P.bU = lerp(22, 90, pe); P.bF = lerp(140, 90, pe); P.fU = 40; P.fF = 150; }
-          else { P.fU = lerp(38, k === 2 ? 110 : 90, pe); P.fF = lerp(150, k === 2 ? 110 : 90, pe); }
-          P.lean = 12 * pe; P.fT = 20; P.bT = -24; break;
-        }
-        case 'rakete': Object.assign(P, { fT: 110, fS: 130, bT: -10, bS: -30, lean: -24, fU: 140, fF: 170, bU: -30, bF: 0 }); break;
-        case 'dash': { const head = ['bock', 'nashorn', 'rentier'].includes(f.ch);
-          Object.assign(P, { lean: head ? 48 : 32, fT: 40, fS: 0, bT: -40, bS: -60, fU: head ? -20 : 92, fF: head ? 0 : 92, bU: -30, bF: -10 }); break; }
-        case 'cast': P.fU = lerp(38, 90, e); P.fF = lerp(150, 90, e); P.bU = lerp(22, 85, e); P.bF = lerp(140, 85, e); P.lean = 8 * e;
-          if (f.ch === 'drache' || f.ch === 'lama' || f.ch === 'elefant') P.head = 12 * e; break;
-        case 'sturm': Object.assign(P, { lean: 34, fT: 45, fS: 5, bT: -45, bS: -65, fU: 92, fF: 92, bU: -40, bF: -20 }); break;
-        case 'feger': Object.assign(P, { bT: 55, bS: -50, lean: 12, drop: 8, fU: 60, fF: 30, bU: -10, bF: 10 });
-          P.fT = lerp(70, 96, e); P.fS = lerp(-20, 96, e); break;
-        case 'hammer': if (f.t < 12) Object.assign(P, { fU: 172, fF: 182, bU: 160, bF: 176, fT: 60, fS: -20, bT: 20, bS: -40, lean: -10 });
-          else Object.assign(P, { fU: 105, fF: 70, bU: 100, bF: 65, fT: 50, fS: 0, bT: 10, bS: -30, lean: 22 }); break;
-        case 'wurf': if (f.t < 18) Object.assign(P, { lean: 12, fU: 80, fF: 100, bU: 72, bF: 95, fT: 30, fS: -10, bT: -30, bS: -40, drop: 3, face: 'tense' });
-          else Object.assign(P, { lean: -26, fU: 175, fF: 200, bU: 165, bF: 190, fT: 20, fS: 0, bT: -25, bS: -35, face: 'happy' }); break;
-        case 'salto': { const t = f.t;   // Vorwärtssalto in der Luft, dann Fersen-Hammer bis zur Landung
-          track(P, t, [[0, PZ.tuck, 4], [18, PZ.heel, 5], [27, PZ.heelDn, 5]]); P.rot = 360 * smo(seg(t, 1, 19)); P.face = 'tense'; break; }
-        case 'rad': { const t = f.t;     // Radschlag nach vorn
-          track(P, t, [[0, PZ.radUp, 6], [6, PZ.rad, 5], [30, GUARD, 10]]);
-          P.rot = 360 * smo(seg(t, 6, 30)); P.dy = -9 * Math.sin(Math.PI * smo(seg(t, 6, 30))); P.face = 'tense'; break; }
-        case 'rolle': { const t = f.t;   // Purzelbaum + Aufwärtshaken
-          track(P, t, [[0, PZ.crouch, 6], [6, PZ.ball, 4], [28, PZ.crouch, 4], [31, PZ.upper, 4], [40, GUARD, 6]]);
-          P.rot = 360 * smo(seg(t, 7, 28)); P.dy = t >= 6 && t < 29 ? -4 : t >= 31 && t < 41 ? -14 * Math.sin(Math.PI * seg(t, 31, 41)) : 0; break; }
-        case 'muehle': { const t = f.t;  // Windmühle: Arme kreisen
-          const e2 = smo(seg(t, 0, 5)) * (1 - smo(seg(t, 40, 48))), ph = (t - 3) * 26, s = Math.sin(t * 0.45), c2 = Math.cos(t * 0.45);
-          mixP(P, { fU: 90 + ph, fF: 90 + ph, bU: 270 + ph, bF: 270 + ph, lean: 12, face: 'tense',
-            fT: 22 * s, fS: 22 * s - 8 - 14 * Math.max(0, -c2), bT: -22 * s, bS: -22 * s - 8 - 14 * Math.max(0, c2) }, e2); break; }
-        case 'bombe': track(P, f.t, [[0, PZ.sitAir, 5]]); break;   // Popo voraus nach unten
-        case 'bombeLand': { const t = f.t;
-          track(P, t, [[0, { ...PZ.sit, face: 'happy' }, 1], [14, GUARD, 12]]); P.dy = t < 10 ? -6 * Math.sin(Math.PI * seg(t, 0, 10)) : 0; break; }
-        case 'kiss': if (f.gift && f.gift !== 'kiss') { P.lean = 10 * e; P.fU = lerp(38, 85, e); P.fF = lerp(150, 80, e); P.face = 'happy'; break; }
-          P.lean = 26 * e; P.fU = -30; P.fF = -20; P.bU = -40; P.bF = -30; P.head = 8 * e; P.face = e > 0.8 ? 'kiss' : 'normal'; P.fT = 30; P.bT = -20; break;
-      }
+      const fn = POSEN[m.anim];   // Pose aus dem Steckbrief des Angriffs
+      if (fn) fn(P, f, e, H);
       break;
     }
   }

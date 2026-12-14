@@ -1,3 +1,6 @@
+import { KI } from '../inhalt/angriffe/index.js';
+// VORÜBERGEHEND alte Reihenfolge – nur für den Gleichheitsbeweis
+const NAH_ALT = ['wirbel', 'rakete', 'feger', 'special', 'wirbel', 'feger', 'sturm', 'rad', 'muehle', 'rolle'];
 import { CHARS } from '../daten/spiel.js';
 import { G, canAct, rnd, startMove } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
@@ -54,8 +57,8 @@ export function makeAI(me, opp, level, mode) {
     const proj = G.projs.find(p => p.owner === opp && !p.seen && Math.sign(me.x - p.x) === Math.sign(p.vx) && Math.abs(p.x - me.x) < 110);
     if (proj) {
       proj.seen = true;
-      if (rnd() < P.hop * 0.35 && canAct(me) && me.y >= 0) queue.push({ move: 'rolle', at: frame + Math.round(P.react * 0.3) });   // unten durchrollen
-      else if (rnd() < P.hop) { hold = { keys: ['u', 'F'], n: 4 }; if (rnd() < P.combo) queue.push({ move: pick(['hammer', 'hammer', 'salto', 'bombe']), at: frame + 10, air: true }); }
+      if (rnd() < P.hop * 0.35 && canAct(me) && me.y >= 0) queue.push({ move: KI.ausweichen[0], at: frame + Math.round(P.react * 0.3) });   // unten durchrollen
+      else if (rnd() < P.hop) { hold = { keys: ['u', 'F'], n: 4 }; if (rnd() < P.combo) queue.push({ move: pick(KI.luftKonter), at: frame + 10, air: true }); }
       else if (rnd() < P.block) blockPlan = { from: frame + Math.round(P.react * 0.4), until: frame + 45, low: false };
     }
     if (blockPlan) {
@@ -71,7 +74,7 @@ export function makeAI(me, opp, level, mode) {
       if (opp.t > last.at + last.len && d < 50 * SC) {
         punished = atkId;
         if (judo && d < 34 * SC && rnd() < P.grab) { queue.push({ move: 'wurf', at: frame }); return o; }   // Konter-Wurf
-        if (rnd() < P.punish * (me.t < 20 && me.state === 'block' ? 1.2 : 1)) { queue.push(rnd() < P.combo ? { move: pick(['wirbel', 'rakete', 'feger', 'rolle', 'muehle']), at: frame } : { b: 'p', at: frame }); return o; }
+        if (rnd() < P.punish * (me.t < 20 && me.state === 'block' ? 1.2 : 1)) { queue.push(rnd() < P.combo ? { move: pick(KI.bestrafen), at: frame } : { b: 'p', at: frame }); return o; }
       }
     }
     // 3) Gegner springt heran → Raketentritt als Abwehr
@@ -89,15 +92,15 @@ export function makeAI(me, opp, level, mode) {
     if (CHARS[me.ch].special.type === 'proj' && d > 110 && rnd() < P.special && !G.projs.some(p => p.owner === me)) { queue.push({ move: 'special', at: frame }); return o; }
     if (d > 46 * SC) {
       if (P.space && d < 120 && rnd() < P.combo * 0.6) { queue.push({ move: CHARS[me.ch].special.type === 'dash' && rnd() < 0.4 ? 'special' : 'sturm', at: frame }); return o; }
-      if (P.space && d < 110 && rnd() < P.combo * 0.25) { queue.push({ move: 'rad', at: frame }); return o; }
-      if (rnd() < 0.05 + 0.1 * t) { hold = { keys: ['u', 'F'], n: 4 }; if (rnd() < P.combo) queue.push({ move: pick(['hammer', 'salto', 'bombe']), at: frame + 12, air: true }); return o; }
+      if (P.space && d < 110 && rnd() < P.combo * 0.25) { queue.push({ move: KI.anlauf[0], at: frame }); return o; }
+      if (rnd() < 0.05 + 0.1 * t) { hold = { keys: ['u', 'F'], n: 4 }; if (rnd() < P.combo) queue.push({ move: pick(KI.luft), at: frame + 12, air: true }); return o; }
       hold = { keys: ['F'], n: 8 + rnd() * 16 }; return o;
     }
     // in Reichweite
     if (P.space && rnd() < 0.15 * t) { hold = { keys: ['B'], n: 10 }; return o; }   // zurückweichen, locken
     if (judo && d < 34 * SC && opp.y >= 0 && opp.state !== 'attack' && rnd() < P.grab * 0.6) { queue.push({ move: 'wurf', at: frame }); return o; }
     if (rnd() < P.agg) {
-      if (rnd() < P.combo) queue.push({ move: pick(['wirbel', 'rakete', 'feger', 'special', 'wirbel', 'feger', 'sturm', 'rad', 'muehle', 'rolle']), at: frame });
+      if (rnd() < P.combo) queue.push({ move: pick(NAH_ALT), at: frame });
       else if (rnd() < 0.2 + 0.25 * t) { hold = { keys: ['d'], n: 10 }; queue.push({ b: 'k', at: frame + 2 }); }   // tiefer Tritt
       else queue.push({ b: rnd() < 0.55 ? 'p' : 'k', at: frame });
     } else if (rnd() < 0.3) hold = { keys: ['B'], n: 12 };

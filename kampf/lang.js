@@ -10,9 +10,7 @@ const TEXTS = {
     'lose.info': '{n} hat gewonnen.', 'win.unlock': '🔓 {n} ist jetzt spielbar!', 'win.final': '🏆 Du hast die ganze Schule gerockt!',
     'camp.title': 'Lehrer-Kampagne', 'camp.final': '👑 Friedrich',
     'char.title': 'Dein Charakter', 'char.name': 'Dein Name', 'char.animal': 'Wähle dein Tier', 'char.new': 'Neu',
-    'char.needName': 'Bitte einen Namen eingeben ✏️', 'char.sure': 'Wirklich löschen? 🗑',
-    'c.wirbel': 'Wirbelfaust', 'c.rakete': 'Raketentritt', 'c.sturm': 'Sturmfaust', 'c.feger': 'Bodenfeger', 'c.hammer': 'Himmelshammer',
-    "c.salto": "Salto-Tritt", "c.rad": "Rad", "c.rolle": "Purzelbaum", "c.muehle": "Windmühle", "c.bombe": "Popo-Bombe", "w.bumm": "BUMM!", "in1": "Ich mach dich fertig!", "in2": "Ich bring dir was bei!", "inF1": "Jetzt kommt Friedrich!", "inF2": "Ich hab nur Sechser!", "tr.new": "🎉 Neuer Trick: {n}", "tr.newMany": "🎉 Neue Tricks: {n}", "tr.next": "Nächster Trick bei {n} ⭐",
+    'char.needName': 'Bitte einen Namen eingeben ✏️', 'char.sure': 'Wirklich löschen? 🗑', "in1": "Ich mach dich fertig!", "in2": "Ich bring dir was bei!", "inF1": "Jetzt kommt Friedrich!", "inF2": "Ich hab nur Sechser!", "tr.new": "🎉 Neuer Trick: {n}", "tr.newMany": "🎉 Neue Tricks: {n}", "tr.next": "Nächster Trick bei {n} ⭐",
     'c.block': '◀ zurück = Block (▼◀ tief)', 'c.giftKiss': '💋 wenn voll (🍎 bei Lehrern)', 'c.giftStar': '⭐ Fleißstern, wenn voll',
     'c.keys': '⌨️ Pfeile · A 👊 · S 🦶 · D 💋',
     'b.round': 'Runde {n}', 'b.go': 'LOS!', 'b.boss': '👑 BOSS!', 'b.teacher': '🎓 {n}!', 'b.final': '👑 FRIEDRICH!', 'b.draw': 'Unentschieden!',
@@ -52,9 +50,7 @@ const TEXTS = {
     'lose.info': '{n} won.', 'win.unlock': '🔓 {n} is now playable!', 'win.final': '🏆 You rocked the whole school!',
     'camp.title': 'Teacher Campaign', 'camp.final': '👑 Friedrich',
     'char.title': 'Your character', 'char.name': 'Your name', 'char.animal': 'Choose your animal', 'char.new': 'New',
-    'char.needName': 'Please enter a name ✏️', 'char.sure': 'Really delete? 🗑',
-    'c.wirbel': 'Whirl Fist', 'c.rakete': 'Rocket Kick', 'c.sturm': 'Storm Fist', 'c.feger': 'Floor Sweeper', 'c.hammer': 'Sky Hammer',
-    "c.salto": "Flip Kick", "c.rad": "Cartwheel", "c.rolle": "Roly-Poly", "c.muehle": "Windmill", "c.bombe": "Bum Bomb", "w.bumm": "BOOM!", "in1": "I'll finish you off!", "in2": "I'll teach you a lesson!", "inF1": "Here comes Friedrich!", "inF2": "I only get top marks!", "tr.new": "🎉 New trick: {n}", "tr.newMany": "🎉 New tricks: {n}", "tr.next": "Next trick at {n} ⭐",
+    'char.needName': 'Please enter a name ✏️', 'char.sure': 'Really delete? 🗑', "in1": "I'll finish you off!", "in2": "I'll teach you a lesson!", "inF1": "Here comes Friedrich!", "inF2": "I only get top marks!", "tr.new": "🎉 New trick: {n}", "tr.newMany": "🎉 New tricks: {n}", "tr.next": "Next trick at {n} ⭐",
     'c.block': '◀ back = block (▼◀ low)', 'c.giftKiss': '💋 when full (🍎 vs. teachers)', 'c.giftStar': '⭐ gold star when full',
     'c.keys': '⌨️ Arrows · A 👊 · S 🦶 · D 💋',
     'b.round': 'Round {n}', 'b.go': 'GO!', 'b.boss': '👑 BOSS!', 'b.teacher': '🎓 {n}!', 'b.final': '👑 FRIEDRICH!', 'b.draw': 'Draw!',
@@ -94,9 +90,7 @@ const TEXTS = {
     'lose.info': '{n} a gagné.', 'win.unlock': '🔓 {n} est maintenant jouable !', 'win.final': '🏆 Tu as conquis toute l\'école !',
     'camp.title': 'Campagne des profs', 'camp.final': '👑 Friedrich',
     'char.title': 'Ton personnage', 'char.name': 'Ton nom', 'char.animal': 'Choisis ton animal', 'char.new': 'Nouveau',
-    'char.needName': 'Entre un nom, s\'il te plaît ✏️', 'char.sure': 'Vraiment supprimer ? 🗑',
-    'c.wirbel': 'Poing tourbillon', 'c.rakete': 'Coup fusée', 'c.sturm': 'Poing tempête', 'c.feger': 'Balayette', 'c.hammer': 'Marteau céleste',
-    "c.salto": "Salto frappé", "c.rad": "La roue", "c.rolle": "Roulade", "c.muehle": "Moulin à vent", "c.bombe": "Bombe-fesses", "w.bumm": "BOUM !", "in1": "Je vais te battre !", "in2": "Je vais te donner une leçon !", "inF1": "Voici Friedrich !", "inF2": "Je n'ai que des 20 sur 20 !", "tr.new": "🎉 Nouvelle figure : {n}", "tr.newMany": "🎉 Nouvelles figures : {n}", "tr.next": "Prochaine figure à {n} ⭐",
+    'char.needName': 'Entre un nom, s\'il te plaît ✏️', 'char.sure': 'Vraiment supprimer ? 🗑', "in1": "Je vais te battre !", "in2": "Je vais te donner une leçon !", "inF1": "Voici Friedrich !", "inF2": "Je n'ai que des 20 sur 20 !", "tr.new": "🎉 Nouvelle figure : {n}", "tr.newMany": "🎉 Nouvelles figures : {n}", "tr.next": "Prochaine figure à {n} ⭐",
     'c.block': '◀ arrière = parade (▼◀ basse)', 'c.giftKiss': '💋 quand plein (🍎 contre les profs)', 'c.giftStar': '⭐ bon point quand plein',
     'c.keys': '⌨️ Flèches · A 👊 · S 🦶 · D 💋',
     'b.round': 'Manche {n}', 'b.go': 'GO !', 'b.boss': '👑 BOSS !', 'b.teacher': '🎓 {n} !', 'b.final': '👑 FRIEDRICH !', 'b.draw': 'Égalité !',
@@ -136,9 +130,7 @@ const TEXTS = {
     'lose.info': '{n} ha vinto.', 'win.unlock': '🔓 {n} ora è giocabile!', 'win.final': '🏆 Hai conquistato tutta la scuola!',
     'camp.title': 'Campagna dei prof', 'camp.final': '👑 Friedrich',
     'char.title': 'Il tuo personaggio', 'char.name': 'Il tuo nome', 'char.animal': 'Scegli il tuo animale', 'char.new': 'Nuovo',
-    'char.needName': 'Inserisci un nome ✏️', 'char.sure': 'Eliminare davvero? 🗑',
-    'c.wirbel': 'Pugno vortice', 'c.rakete': 'Calcio razzo', 'c.sturm': 'Pugno tempesta', 'c.feger': 'Spazzata', 'c.hammer': 'Martello celeste',
-    "c.salto": "Calcio salto", "c.rad": "La ruota", "c.rolle": "Capriola", "c.muehle": "Mulino a vento", "c.bombe": "Bomba-sedere", "w.bumm": "BUM!", "in1": "Ti faccio vedere io!", "in2": "Ti do una lezione!", "inF1": "Ecco Friedrich!", "inF2": "Ho solo dieci!", "tr.new": "🎉 Nuovo trucco: {n}", "tr.newMany": "🎉 Nuovi trucchi: {n}", "tr.next": "Prossimo trucco a {n} ⭐",
+    'char.needName': 'Inserisci un nome ✏️', 'char.sure': 'Eliminare davvero? 🗑', "in1": "Ti faccio vedere io!", "in2": "Ti do una lezione!", "inF1": "Ecco Friedrich!", "inF2": "Ho solo dieci!", "tr.new": "🎉 Nuovo trucco: {n}", "tr.newMany": "🎉 Nuovi trucchi: {n}", "tr.next": "Prossimo trucco a {n} ⭐",
     'c.block': '◀ indietro = parata (▼◀ bassa)', 'c.giftKiss': '💋 quando pieno (🍎 contro i prof)', 'c.giftStar': '⭐ stellina quando pieno',
     'c.keys': '⌨️ Frecce · A 👊 · S 🦶 · D 💋',
     'b.round': 'Round {n}', 'b.go': 'VIA!', 'b.boss': '👑 BOSS!', 'b.teacher': '🎓 {n}!', 'b.final': '👑 FRIEDRICH!', 'b.draw': 'Pareggio!',
@@ -178,9 +170,7 @@ const TEXTS = {
     'lose.info': '{n} победил.', 'win.unlock': '🔓 {n} теперь можно выбрать!', 'win.final': '🏆 Ты покорил всю школу!',
     'camp.title': 'Битва с учителями', 'camp.final': '👑 Фридрих',
     'char.title': 'Твой персонаж', 'char.name': 'Твоё имя', 'char.animal': 'Выбери животное', 'char.new': 'Новый',
-    'char.needName': 'Введи имя ✏️', 'char.sure': 'Точно удалить? 🗑',
-    'c.wirbel': 'Кулак-вихрь', 'c.rakete': 'Удар-ракета', 'c.sturm': 'Кулак-буря', 'c.feger': 'Подсечка', 'c.hammer': 'Небесный молот',
-    "c.salto": "Сальто-удар", "c.rad": "Колесо", "c.rolle": "Кувырок", "c.muehle": "Мельница", "c.bombe": "Попа-бомба", "w.bumm": "БУМ!", "in1": "Я тебя одолею!", "in2": "Я тебя проучу!", "inF1": "А вот и Фридрих!", "inF2": "У меня одни пятёрки!", "tr.new": "🎉 Новый приём: {n}", "tr.newMany": "🎉 Новые приёмы: {n}", "tr.next": "Следующий приём: {n} ⭐",
+    'char.needName': 'Введи имя ✏️', 'char.sure': 'Точно удалить? 🗑', "in1": "Я тебя одолею!", "in2": "Я тебя проучу!", "inF1": "А вот и Фридрих!", "inF2": "У меня одни пятёрки!", "tr.new": "🎉 Новый приём: {n}", "tr.newMany": "🎉 Новые приёмы: {n}", "tr.next": "Следующий приём: {n} ⭐",
     'c.block': '◀ назад = блок (▼◀ нижний)', 'c.giftKiss': '💋 когда полно (🍎 против учителей)', 'c.giftStar': '⭐ звёздочка, когда полно',
     'c.keys': '⌨️ Стрелки · A 👊 · S 🦶 · D 💋',
     'b.round': 'Раунд {n}', 'b.go': 'В БОЙ!', 'b.boss': '👑 БОСС!', 'b.teacher': '🎓 {n}!', 'b.final': '👑 ФРИДРИХ!', 'b.draw': 'Ничья!',
@@ -227,6 +217,8 @@ export const LANG = detect();
 export const SPEECH_LANG = SPEECH[LANG];
 export const LANGS = Object.keys(TEXTS);
 export const ALL_TEXTS = TEXTS;
+// Steckbriefe (Angriffe, Tiere, Sprüche) bringen ihre Texte selbst mit: { schlüssel: { de, en, fr, it, ru } }
+export function addTexts(map) { for (const [k, v] of Object.entries(map)) for (const l in TEXTS) TEXTS[l][k] = v[l]; }
 export function T(key, args) {
   let s = TEXTS[LANG][key] ?? TEXTS.en[key] ?? TEXTS.de[key] ?? key;
   if (args) for (const k in args) {

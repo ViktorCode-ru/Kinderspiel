@@ -62,51 +62,10 @@ export const CAMPAIGN = (() => {
   a.push({ opp: 'rentier', final: true });
   return a;
 })();
-// Angriffe: hits = Trefferfenster (Frame ab Start, Dauer)
-export const MOVES = {
-  punch:  { total: 16, reach: 30, zone: 'high', anim: 'punch', hits: [{ at: 4, len: 3, dmg: 5, knock: 2 }] },
-  kick:   { total: 24, reach: 38, zone: 'mid',  anim: 'kick',  hits: [{ at: 7, len: 4, dmg: 8, knock: 3.5 }] },
-  lowkick:{ total: 22, reach: 36, zone: 'low',  anim: 'lowkick', crouch: true, hits: [{ at: 6, len: 4, dmg: 6, knock: 2.5 }] },
-  airkick:{ total: 999, reach: 30, zone: 'air', anim: 'airkick', air: true, hits: [{ at: 3, len: 40, dmg: 8, knock: 3 }] },
-  wirbel: { total: 34, reach: 33, zone: 'mid', anim: 'wirbel', name: 'Wirbelfaust',
-            hits: [{ at: 4, len: 3, dmg: 5, knock: 1 }, { at: 11, len: 3, dmg: 5, knock: 1 }, { at: 19, len: 4, dmg: 10, knock: 6 }] },
-  rakete: { total: 38, reach: 34, zone: 'rise', anim: 'rakete', name: 'Raketentritt', launch: { vy: -5.4, vx: 1.6 },
-            hits: [{ at: 5, len: 12, dmg: 14, knock: 7 }] },
-  dash:   { total: 34, reach: 30, zone: 'mid', anim: 'dash', dash: [6, 20, 4.3], hits: [{ at: 6, len: 14, dmg: 14, knock: 8 }] },
-  proj:   { total: 30, reach: 0, zone: 'mid', anim: 'cast', spawnAt: 10, hits: [] },
-  sturm:  { total: 32, reach: 30, zone: 'mid', anim: 'sturm', name: 'Sturmfaust', dash: [3, 15, 5.2],
-            hits: [{ at: 5, len: 11, dmg: 13, knock: 7 }] },
-  feger:  { total: 34, reach: 44, zone: 'low', anim: 'feger', name: 'Bodenfeger', crouch: true,
-            hits: [{ at: 7, len: 8, dmg: 12, knock: 3, trip: true }] },
-  hammer: { total: 999, reach: 30, zone: 'over', anim: 'hammer', name: 'Himmelshammer', air: true,
-            hits: [{ at: 3, len: 6, dmg: 7, knock: 2 }, { at: 12, len: 30, dmg: 10, knock: 5 }] },
-  kiss:   { total: 36, reach: 30, zone: 'mid', anim: 'kiss', hits: [{ at: 8, len: 5, kiss: true }] },
-  wurf:   { total: 50, reach: 24, zone: 'mid', anim: 'wurf', grab: true, hits: [{ at: 18, len: 4, grab: true, dmg: 22 }] },
-  // Tricks (werden nach Sternen freigeschaltet): je 16 Schaden = doppelt so viel wie ein Tritt
-  salto:  { total: 999, reach: 30, zone: 'over', anim: 'salto', air: true, inv: [2, 18], hits: [{ at: 18, len: 60, dmg: 16, knock: 6 }] },
-  rad:    { total: 40, reach: 34, zone: 'mid', anim: 'rad', dash: [5, 30, 2.2], hits: [{ at: 11, len: 5, dmg: 8, knock: 2 }, { at: 21, len: 6, dmg: 8, knock: 6 }] },
-  rolle:  { total: 46, reach: 30, zone: 'rise', anim: 'rolle', crouch: true, dash: [5, 28, 2.3], inv: [5, 28], hits: [{ at: 31, len: 5, dmg: 16, knock: 7 }] },
-  muehle: { total: 48, reach: 32, zone: 'mid', anim: 'muehle', dash: [3, 40, 1.0],
-            hits: [{ at: 8, len: 3, dmg: 4, knock: 1 }, { at: 16, len: 3, dmg: 4, knock: 1 }, { at: 24, len: 3, dmg: 4, knock: 1 }, { at: 32, len: 4, dmg: 4, knock: 6 }] },
-  bombe:  { total: 999, reach: 0, zone: 'low', anim: 'bombe', air: true, hits: [] },
-  bombeLand: { total: 30, reach: 36, zone: 'low', anim: 'bombeLand', both: true, hits: [{ at: 1, len: 4, dmg: 16, knock: 6, trip: true }] },
-};
+// Angriffe, Kombos, Tricks: aus den Steckbriefen in inhalt/angriffe/
+export { MOVES, COMBOS, TRICKS, TRICK_KEYS } from '../inhalt/angriffe/index.js';
 // Namen in der Gerätesprache
 for (const k in CHARS) { CHARS[k].name = T('ch.' + k); CHARS[k].special.name = T('sp.' + k); }
-for (const k of ['wirbel', 'rakete', 'sturm', 'feger', 'hammer', 'salto', 'rad', 'rolle', 'muehle', 'bombe']) MOVES[k].name = T('c.' + k);
 export const ZONES = { high: [-62, -36], mid: [-54, -12], low: [-20, 0], air: [-44, -4], rise: [-84, -18], over: [-40, 12] };
-export const COMBOS = {
-  // F = nach vorn tippen, D = ducken, U = springen (Himmelshammer in der Luft)
-  normal: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'ppk', move: 'rakete' }, { seq: 'kkp', move: 'special' },
-           { seq: 'FFp', move: 'sturm' }, { seq: 'Dkk', move: 'feger' }, { seq: 'Upp', move: 'hammer', air: true }],
-  leicht: [{ seq: 'ppp', move: 'wirbel' }, { seq: 'kkk', move: 'special' }, { seq: 'pk', move: 'rakete' },
-           { seq: 'FFp', move: 'sturm' }, { seq: 'Dk', move: 'feger' }, { seq: 'Up', move: 'hammer', air: true }],
-};
-// Neue Tricks: Regel „Richtung = wie, Taste = womit“ – jeder ist das Gegenstück zu einer bekannten Kombo
-COMBOS.normal.push({ seq: 'Ukk', move: 'salto', air: true }, { seq: 'FFk', move: 'rad' }, { seq: 'Dpp', move: 'rolle' }, { seq: 'kpk', move: 'muehle' }, { seq: 'Dk', move: 'bombe', air: true });
-COMBOS.leicht.push({ seq: 'Uk', move: 'salto', air: true }, { seq: 'FFk', move: 'rad' }, { seq: 'Dp', move: 'rolle' }, { seq: 'kpk', move: 'muehle' }, { seq: 'Dk', move: 'bombe', air: true });
-export const TRICKS = [{ k: 'salto', at: 3 }, { k: 'rad', at: 8 }, { k: 'rolle', at: 14 }, { k: 'muehle', at: 20 }, { k: 'bombe', at: 27 }];   // ab so vielen ⭐
-export const TRICK_KEYS = { normal: { salto: '▲🦶🦶', rad: '▶▶🦶', rolle: '▼👊👊', muehle: '🦶👊🦶', bombe: '▲ ▼🦶' },
-                     leicht: { salto: '▲🦶', rad: '▶▶🦶', rolle: '▼👊', muehle: '🦶👊🦶', bombe: '▲ ▼🦶' } };
 export const STILL = ['giveup', 'victory', 'dance', 'read', 'intro_point', 'intro_wag', 'scared'];   // Zustände ohne Steuerung
 export const GIFT_ICON = { kiss: '💋', apple: '🍎', star: '⭐' };
