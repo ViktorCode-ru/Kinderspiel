@@ -135,15 +135,20 @@
 <div id="scrStages" class="screen hidden">
   <h2 id="stagesTitle"></h2>
   <div id="stageGrid"></div>
-  <div id="comboInfo"></div>
+  <button class="btnTricks" data-t="c.tricksBtn">📜 Tricks</button>
   <button class="round back" data-back="mode">⬅️</button>
 </div>
 
 <div id="scrCamp" class="screen hidden">
   <h2 id="campTitle"></h2>
   <div id="campGrid"></div>
-  <div id="comboInfo2" class="comboInfo"></div>
+  <button class="btnTricks" data-t="c.tricksBtn">📜 Tricks</button>
   <button class="round back" data-back="mode">⬅️</button>
+</div>
+
+<!-- Trick-Liste als eigenes Fenster (darf lang werden, scrollt), über Level- und Kampagnen-Karte -->
+<div id="trickPanel" class="hidden">
+  <div class="trickBox"><button class="round trickZu">✖</button><h2 data-t="c.tricksTitel">Deine Tricks</h2><div id="comboInfo" class="comboInfo"></div></div>
 </div>
 
 <div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>

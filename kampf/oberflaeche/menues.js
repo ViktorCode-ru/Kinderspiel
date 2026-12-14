@@ -78,7 +78,7 @@ export function trickDemo(cv, list) {
 // ============================================================
 export const screens = ['scrProfile', 'scrChar', 'scrPlay', 'scrCamp', 'scrNet', 'scrHost', 'scrJoin', 'scrWait', 'scrNetMsg', 'scrNetEnd', 'scrFighter', 'scrMode', 'scrStages', 'scrBanner', 'scrWin', 'scrLose'];
 export function hideAll() { screens.forEach(s => document.getElementById(s).classList.add('hidden')); }
-export function show(id) { hideAll(); document.getElementById(id).classList.remove('hidden'); }
+export function show(id) { hideAll(); document.getElementById('trickPanel').classList.add('hidden'); document.getElementById(id).classList.remove('hidden'); }
 export let bannerTimer = null;
 export function banner(text, args, top) {
   emit({ k: 'b', text, args, top });
@@ -207,9 +207,13 @@ export function showCamp() {
     } else b.textContent = n.final ? '👑' : n.teacher ? '🎓' : '🔒';
     grid.appendChild(b);
   });
-  document.getElementById('comboInfo2').innerHTML = comboText();
+  document.getElementById('comboInfo').innerHTML = comboText();
   show('scrCamp');
 }
+// Trick-Liste öffnen/schließen (Knopf 📜 auf Level- und Kampagnen-Karte; Tippen daneben oder ✖ schließt)
+const trickPanel = document.getElementById('trickPanel');
+document.querySelectorAll('.btnTricks').forEach(b => b.onclick = () => { sfx.click(); trickPanel.classList.remove('hidden'); });
+trickPanel.onclick = e => { if (e.target === trickPanel || e.target.classList.contains('trickZu')) { sfx.click(); trickPanel.classList.add('hidden'); } };
 export function showStages() {
   leaveMatch();
   const pr = prog(S.profile, S.ch, S.mode);
