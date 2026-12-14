@@ -3,8 +3,8 @@ import { drawFighter } from '../grafik/figur.js';
 import { drawBg } from '../grafik/hintergrund.js';
 import { STIL, setStil } from '../grafik/stil.js';
 import { drawFace, portrait } from '../grafik/szene.js';
-import { MOVES, TRICKS, TRICK_KEYS } from '../inhalt/angriffe/index.js';
-import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
+import { LISTE as ANGRIFFE, MOVES, TRICKS, TRICK_KEYS, griffText, zeichen } from '../inhalt/angriffe/index.js';
+import { CHARS, LISTE, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
 import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
@@ -178,11 +178,12 @@ document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx
 export function comboText() {
   const sp = CHARS[S.ch].special.name;
   const n = k => T('c.' + k);
-  const c = S.mode !== 'monster'
-    ? ['👊👊👊 ' + n('wirbel'), '👊🦶 ' + n('rakete'), '🦶🦶🦶 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶 ' + n('feger'), '▲👊 ' + n('hammer')]
-    : ['👊👊👊 ' + n('wirbel'), '👊👊🦶 ' + n('rakete'), '🦶🦶👊 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶🦶 ' + n('feger'), '▲👊👊 ' + n('hammer')];
-  const tk = TRICK_KEYS[S.mode === 'monster' ? 'normal' : 'leicht'], own = S.vs ? tricksFor(null) : tricksFor(S.profile);
-  for (const t of TRICKS) if (own.includes(t.k)) c.push(tk[t.k] + ' ' + n(t.k));
+  const lk = S.mode === 'monster' ? 'normal' : 'leicht', own = S.vs ? tricksFor(null) : tricksFor(S.profile), c = [];
+  for (const d of ANGRIFFE) {   // Tricks mit Richtung + Knopf zeigen das, die übrigen ihre Tastenfolge
+    if (!d.kombo || (TRICKS.some(t => t.k === d.id) && !own.includes(d.id))) continue;
+    c.push((d.griff ? griffText(d.griff, d.kombo.luft) : zeichen(d.kombo[lk])) + ' ' + (d.id === 'special' ? sp : n(d.id)));
+  }
+  c.unshift(T('c.griff'));
   const next = S.vs ? null : TRICKS.find(t => !own.includes(t.k));
   if (next) c.push('🔒 ' + T('tr.next', { n: next.at }));
   c.push(T('c.block'), T(CHARS[S.ch].kind === 'teacher' ? 'c.giftStar' : 'c.giftKiss'));

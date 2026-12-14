@@ -4,7 +4,7 @@ import { zufallsKleidung } from '../inhalt/kleider/index.js';
 import { keys } from '../inhalt/sprueche.js';
 import { CHARS, ORDER } from '../inhalt/tiere/index.js';
 import { lerp } from './mathe.js';
-import { combosFor, giftType } from './speicher.js';
+import { combosFor, giftType, griffeFor } from './speicher.js';
 import { diffT, makeAI } from '../ki/ki.js';
 
 // ============================================================
@@ -12,7 +12,7 @@ import { diffT, makeAI } from '../ki/ki.js';
 // ============================================================
 export function makeFighter(ch, x, dir, isCpu) {
   return { ch, sc: SCL(ch), kind: CHARS[ch].kind || 'kid', gift: 'kiss', x, y: 0, vx: 0, vy: 0, dir, state: 'idle', t: 0, move: null, moveKey: '', done: [], hp: HP, maxHp: HP, meter: 0,
-    stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, dmgMul: 1, projCool: 0 };
+    stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, griffe: [], dmgMul: 1, projCool: 0 };
 }
 export let G = null;   // laufendes Match
 export function setG(v) { G = v; }
@@ -62,6 +62,8 @@ export function onPress(f, b, frame) {
       let ok = true; for (let i = 1; i < n; i++) if (last[i].frame - last[i - 1].frame > 22) ok = false;
       if (ok) { f.buffer = []; startMove(f, cb.move); return; }
     }
+    const g = griffFuer(f, b, frame, grounded);
+    if (g) { f.buffer = []; startMove(f, g); return; }
   }
   if (canAct(f)) {
     if (!grounded) return;
@@ -71,12 +73,24 @@ export function onPress(f, b, frame) {
     startMove(f, 'airkick');
   } else if (f.state === 'attack') f.queued = b;
 }
+const FRISCH = 20;   // ▶/◀ gelten als „angetippt“, wenn sie höchstens so viele Bilder vor der Taste gedrückt wurden
+function griffFuer(f, b, frame, grounded) {
+  for (const g of f.griffe) {
+    if (g.b !== b || g.air === grounded) continue;
+    if (grounded ? !canAct(f) : f.state !== 'jump') continue;
+    const d = g.dir, ok = !d || (d === 'D' ? f.hD : d === 'U' ? f.hU || frame - f.tU <= FRISCH : d === 'F' ? f.hF && frame - f.tF <= FRISCH : f.hB && frame - f.tB <= FRISCH);
+    if (ok) return g.move;
+  }
+  return null;
+}
 export function pushDir(f, b, frame) { if (f.state === 'hit' || STILL.includes(f.state)) return; f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift(); }
 export function updateFighter(f, inp, opp, frame) {
   {  // Richtungs-Tipper für Kombos merken (nur beim Drücken, nicht beim Halten)
     const fw = !!(f.dir === 1 ? inp.r : inp.l), dn = !!inp.d, up = !!inp.u;
     if (fw && !f.pF) pushDir(f, 'F', frame); if (dn && !f.pD) pushDir(f, 'D', frame); if (up && !f.pU) pushDir(f, 'U', frame);
-    f.pF = fw; f.pD = dn; f.pU = up;
+    const bk = !!(f.dir === 1 ? inp.l : inp.r);   // für Richtung + Knopf: gehalten und wann zuletzt angetippt
+    if (fw && !f.pF) f.tF = frame; if (bk && !f.hB) f.tB = frame; if (up && !f.pU) f.tU = frame;
+    f.pF = fw; f.pD = dn; f.pU = up; f.hF = fw; f.hB = bk; f.hD = dn; f.hU = up;
   }
   if (inp.pP) onPress(f, 'p', frame);
   if (inp.kP) onPress(f, 'k', frame);
@@ -235,7 +249,7 @@ export function startFight(o) {
   const mode = S.mode;
   const p = makeFighter(S.ch, 260, 1, false), c = makeFighter(o.opp, 380, -1, true);
   c.look = zufallsKleidung(CHARS[o.opp]);   // Gegner vor jedem Kampf zufällig eingekleidet (nur Aussehen)
-  p.combos = combosFor(mode, S.profile);
+  p.combos = combosFor(mode, S.profile); p.griffe = griffeFor(S.profile);
   p.dmgMul = { leicht: 1.8, mittel: 1.5 }[mode] || 1;
   const t = diffT(o.level, mode), over = mode === 'monster' ? (o.level - 1) / 19 : 0;
   c.dmgMul = (mode === 'leicht' ? lerp(0.4, 0.55, t) : mode === 'mittel' ? lerp(0.55, 0.95, t) : lerp(0.8, 1.4, t)) * (1 + 0.25 * over);
@@ -249,7 +263,7 @@ export function startFight(o) {
   if (o.tag) {   // Tag-Team: je ein Partner auf der Bank, ein einziger Durchgang
     const p2 = makeFighter(o.tag.partner, 200, 1, false), c2 = makeFighter(o.tag.gegnerPartner, 440, -1, true);
     c2.look = zufallsKleidung(CHARS[c2.ch]);
-    Object.assign(p2, { combos: p.combos, dmgMul: p.dmgMul, dname: '@ch.' + p2.ch }); Object.assign(c2, { dmgMul: c.dmgMul, dname: '@ch.' + c2.ch });
+    Object.assign(p2, { combos: p.combos, griffe: p.griffe, dmgMul: p.dmgMul, dname: '@ch.' + p2.ch }); Object.assign(c2, { dmgMul: c.dmgMul, dname: '@ch.' + c2.ch });
     p.dname = S.pname; p2.gift = giftType(p2, c); c2.gift = giftType(c2, p);
     G.tag = true; G.bank = [p2, c2]; G.siegeNoetig = 1; G.aiMaker = () => makeAI(G.f[1], G.f[0], o.level, mode);
     G.ai = G.aiMaker();

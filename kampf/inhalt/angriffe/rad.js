@@ -5,6 +5,7 @@ export default [
   id: 'rad',
   name: {"de": "Rad", "en": "Cartwheel", "fr": "La roue", "it": "La ruota", "ru": "Колесо"},
   kombo: { normal: 'FFk', leicht: 'FFk' },
+  griff: 'F+k',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   trick: { ab: 8, tasten: { normal: '▶▶🦶', leicht: '▶▶🦶' } },
   ki: { nah: 1, anlauf: 1 },
   total: 40, reach: 34, zone: 'mid', anim: 'rad', dash: [5, 30, 2.2], hits: [{ at: 11, len: 5, dmg: 8, knock: 2 }, { at: 21, len: 6, dmg: 8, knock: 6 }],

@@ -5,6 +5,7 @@ export default [
   id: 'rakete',
   name: {"de": "Raketentritt", "en": "Rocket Kick", "fr": "Coup fusée", "it": "Calcio razzo", "ru": "Удар-ракета"},
   kombo: { normal: 'ppk', leicht: 'pk' },
+  griff: 'B+k',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   ki: { nah: 1, bestrafen: 1 },
   total: 38, reach: 34, zone: 'rise', anim: 'rakete', launch: { vy: -5.4, vx: 1.6 },
             hits: [{ at: 5, len: 12, dmg: 14, knock: 7 }],

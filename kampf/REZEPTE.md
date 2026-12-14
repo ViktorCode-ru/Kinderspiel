@@ -44,3 +44,10 @@
 2. In `oberflaeche/modi/index.js` in `MODUS_LISTE` eintragen.
 3. Braucht der Modus neue Kampfregeln (z. B. Tag-Team), gehören sie in den Kern (`kern/kampf.js`, Agent „kern“).
 4. Prüfen: `--nur modi_knoepfe` + eigener Ablauf-Test.
+
+## Richtung + Knopf (griff)
+- Im Angriffs-Steckbrief `griff: 'D+p'` = ▼ halten + 👊. Richtungen: F vor, B zurück, D runter, U hoch; `'+p'` = ohne Richtung (nur sinnvoll mit `kombo.luft`).
+- F und B zählen nur, wenn sie frisch angetippt wurden (≤ 20 Bilder vor der Taste) – sonst würde jeder Schlag beim Laufen/Blocken zum Trick.
+- Jede Kombination (Richtung + Knopf + Luft/Boden) darf nur einmal vorkommen; `tests/kampf/griffe_node.mjs` prüft das und jede Zuordnung automatisch.
+- Nur Menschen nutzen Griffe (`griffeFor`), der Computer wählt seine Angriffe weiter selbst. Die alten Tastenfolgen (`kombo`) funktionieren weiterhin.
+- Belegt: ▶👊 Sturm, ▶🦶 Rad, ◀👊 eigener Spezialangriff, ◀🦶 Rakete, ▼👊 Purzelbaum, ▼🦶 Feger, Luft: 👊 Hammer, ▲🦶 Salto, ▼🦶 Popo-Bombe. Frei: Kuss-Knopf mit Richtung.

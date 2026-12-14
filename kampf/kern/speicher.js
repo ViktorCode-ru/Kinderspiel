@@ -1,4 +1,4 @@
-import { COMBOS, TRICKS } from '../inhalt/angriffe/index.js';
+import { COMBOS, GRIFFE, TRICKS } from '../inhalt/angriffe/index.js';
 import { CHARS } from '../inhalt/tiere/index.js';
 
 export function tricksFor(name) { if (name == null) return TRICKS.map(t => t.k); const st = totalStars(name); return TRICKS.filter(t => st >= t.at).map(t => t.k); }
@@ -7,6 +7,9 @@ export function combosFor(mode, name) {
   const list = mode === 'monster' || mode === 'normal' ? COMBOS.normal : COMBOS.leicht, ok = tricksFor(name);
   return list.filter(cb => !TRICKS.some(t => t.k === cb.move) || ok.includes(cb.move)).sort((a, b) => b.seq.length - a.seq.length);
 }
+// Richtung + Knopf eines Spielers (nur Menschen; der Computer nutzt sie nicht)
+export function griffeFor(name) { if (globalThis.__ohneGriffe) return [];   // Test: Bildvergleich mit älteren Versionen ohne Griffe
+  const ok = tricksFor(name); return GRIFFE.filter(g => !TRICKS.some(t => t.k === g.move) || ok.includes(g.move)); }
 // ============================================================
 //  Speicher
 // ============================================================

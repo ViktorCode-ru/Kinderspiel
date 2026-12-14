@@ -5,6 +5,7 @@ export default [
   id: 'hammer',
   name: {"de": "Himmelshammer", "en": "Sky Hammer", "fr": "Marteau céleste", "it": "Martello celeste", "ru": "Небесный молот"},
   kombo: { normal: 'Upp', leicht: 'Up', luft: true },
+  griff: '+p',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   ki: { luft: 1, luftKonter: 2 },
   total: 999, reach: 30, zone: 'over', anim: 'hammer', air: true,
             hits: [{ at: 3, len: 6, dmg: 7, knock: 2 }, { at: 12, len: 30, dmg: 10, knock: 5 }],

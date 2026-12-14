@@ -5,6 +5,7 @@ export default [
   id: 'bombe',
   name: {"de": "Popo-Bombe", "en": "Bum Bomb", "fr": "Bombe-fesses", "it": "Bomba-sedere", "ru": "Попа-бомба"},
   kombo: { normal: 'Dk', leicht: 'Dk', luft: true },
+  griff: 'D+k',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   trick: { ab: 27, tasten: { normal: '▲ ▼🦶', leicht: '▲ ▼🦶' } },
   ki: { luft: 1, luftKonter: 1 },
   total: 999, reach: 0, zone: 'low', anim: 'bombe', air: true, hits: [],

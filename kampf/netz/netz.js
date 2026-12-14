@@ -5,7 +5,7 @@ import { ORDER } from '../inhalt/tiere/index.js';
 import { readHuman } from '../kern/eingabe.js';
 import { G, S, ageFx, makeFighter, setG, startRound } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
-import { combosFor, giftType, persist, save } from '../kern/speicher.js';
+import { combosFor, giftType, griffeFor, persist, save } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
 import { banner, hideAll, leaveMatch, show, showMode, teamWechsel } from '../oberflaeche/menues.js';
 import { say, sfx } from '../oberflaeche/ton.js';
@@ -343,7 +343,7 @@ export function startGuestMatch(m) { N.again = { me: false, other: false }; star
 export function startVs(me, them, role) {
   const p = makeFighter(me.ch, 260, 1, false), c = makeFighter(them.ch, 380, -1, true);
   const cmb = m => m === 'monster' || m === 'normal' ? COMBOS.normal : COMBOS.leicht, dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1);
-  p.combos = combosFor(me.mode, null); c.combos = combosFor(them.mode, null);   // im Mehrspieler sind alle Tricks frei p.dmgMul = dmg(me.mode); c.dmgMul = dmg(them.mode);
+  p.combos = combosFor(me.mode, null); c.combos = combosFor(them.mode, null); p.griffe = c.griffe = griffeFor(null);   // im Mehrspieler sind alle Tricks frei p.dmgMul = dmg(me.mode); c.dmgMul = dmg(them.mode);
   p.gift = giftType(p, c); c.gift = giftType(c, p);
   p.dname = me.name; c.dname = them.name;
   setG({ f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
@@ -353,7 +353,7 @@ export function startVs(me, them, role) {
   const tag = !!(me.partner && them.partner);
   if (tag) {   // Tag-Team: gleiche Regeln wie gegen den Computer (kern/kampf.js), der Gast spiegelt nur
     const p2 = makeFighter(me.partner, 200, 1, false), c2 = makeFighter(them.partner, 440, -1, true);
-    Object.assign(p2, { combos: p.combos, dmgMul: p.dmgMul, dname: me.name }); Object.assign(c2, { combos: c.combos, dmgMul: c.dmgMul, dname: them.name });
+    Object.assign(p2, { combos: p.combos, griffe: p.griffe, dmgMul: p.dmgMul, dname: me.name }); Object.assign(c2, { combos: c.combos, griffe: c.griffe, dmgMul: c.dmgMul, dname: them.name });
     p2.gift = giftType(p2, c); c2.gift = giftType(c2, p);
     Object.assign(G, { tag: true, bank: [p2, c2], siegeNoetig: 1, aiMaker: () => readRemote });
     drawFace('bf0', p2.ch); drawFace('bf1', c2.ch);

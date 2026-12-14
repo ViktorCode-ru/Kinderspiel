@@ -5,6 +5,7 @@ export default [
   id: 'feger',
   name: {"de": "Bodenfeger", "en": "Floor Sweeper", "fr": "Balayette", "it": "Spazzata", "ru": "Подсечка"},
   kombo: { normal: 'Dkk', leicht: 'Dk' },
+  griff: 'D+k',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   ki: { nah: 2, bestrafen: 1 },
   total: 34, reach: 44, zone: 'low', anim: 'feger', crouch: true,
             hits: [{ at: 7, len: 8, dmg: 12, knock: 3, trip: true }],

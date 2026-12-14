@@ -5,6 +5,7 @@ export default [
   id: 'salto',
   name: {"de": "Salto-Tritt", "en": "Flip Kick", "fr": "Salto frappé", "it": "Calcio salto", "ru": "Сальто-удар"},
   kombo: { normal: 'Ukk', leicht: 'Uk', luft: true },
+  griff: 'U+k',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   trick: { ab: 3, tasten: { normal: '▲🦶🦶', leicht: '▲🦶' } },
   ki: { luft: 1, luftKonter: 1 },
   total: 999, reach: 30, zone: 'over', anim: 'salto', air: true, inv: [2, 18], hits: [{ at: 18, len: 60, dmg: 16, knock: 6 }],

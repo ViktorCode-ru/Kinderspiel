@@ -5,6 +5,7 @@ export default [
   id: 'rolle',
   name: {"de": "Purzelbaum", "en": "Roly-Poly", "fr": "Roulade", "it": "Capriola", "ru": "Кувырок"},
   kombo: { normal: 'Dpp', leicht: 'Dp' },
+  griff: 'D+p',   // Richtung + Knopf (Tablet-einfach): halten/antippen + Taste
   trick: { ab: 14, tasten: { normal: '▼👊👊', leicht: '▼👊' } },
   ki: { nah: 1, bestrafen: 1, ausweichen: 1 },
   total: 46, reach: 30, zone: 'rise', anim: 'rolle', crouch: true, dash: [5, 28, 2.3], inv: [5, 28], hits: [{ at: 31, len: 5, dmg: 16, knock: 7 }],
