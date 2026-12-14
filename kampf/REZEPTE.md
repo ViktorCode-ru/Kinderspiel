@@ -26,6 +26,7 @@
    Felder: `id`, `name` + `spezialName` (5 Sprachen), `kind` (leer = Kind, `nerd`, `teacher`, `boss`), Fell-/Kleiderfarben, `outfit`,
    `shoes`, `tail` (bushy, rat, thin, curl, fluffy, stub, small), `special` (`dash` oder `proj` + `fx`), optional `scale`, `glasses`,
    `kopfvoran` (Spezialangriff mit dem Kopf), `kopfZaubern`, `tailTip`. `kopf(…)` zeichnet den Kopf (Vorlage anpassen), optional `hinten(…)`.
+   Comic-Stil kommt automatisch (runde Grundformen); optional `kopfComic(…)` für einen detaillierteren Comic-Kopf (Vorlage `baer.js`).
 2. In `inhalt/tiere/index.js` importieren und in `LISTE` eintragen (Kinder sind dann wählbar, Streber/Lehrer kommen in die Kampagne).
 3. Prüfen: `pruefen.py --bis 2`, Bilder ansehen und `figuren_bild.py --speichern` (neue Bilder), Referenzkämpfe nur bei geänderter Kampagne neu.
 
@@ -33,4 +34,5 @@
 1. `inhalt/kleider/kleidung.js`: Eintrag mit `fuer`, optional `aermel` ('kurz'/'dick') und `rock`, und `oberteil(c, ch, g, H)` (Vorlage: `pulli`).
    Schuhe: `inhalt/kleider/schuhe.js`.
 2. Für Zufallskleidung der Gegner: in `zufallsKleidung()` (`inhalt/kleider/index.js`) in die passende Auswahl aufnehmen, Farben in `FARBEN`.
-3. Prüfen: `figuren_bild.py` (neue Bilder speichern) + Übersicht ansehen.
+   Optional `oberteilComic(…)` für mehr Details im Comic-Stil (Vorlage `hoodie`).
+3. Prüfen: `figuren_bild.py` (neue Bilder speichern, beide Stile) + `pose_streifen.py` bzw. Übersicht ansehen.

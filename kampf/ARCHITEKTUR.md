@@ -15,6 +15,8 @@ Statische Web-App (GitHub Pages, kein Build). Einstieg `index.html` → `main.js
 | `kern/mathe.js` | kleine Helfer | – |
 | `ki/ki.js` | Computergegner (`makeAI`, Schwierigkeit `diffT`) | daten, kern |
 | `grafik/figur.js` | Posen (`pose`) und Zeichnen der Figuren (`drawFighter`, Köpfe) | daten, kern/mathe |
+| `grafik/stil.js` | Grafikstil `pixel`/`comic` (gespeichert, Schalter 👾/🎨 auf dem Startbildschirm), automatische Leistungsstufe (Auflösung 2 → 1,5 → 1) | hintergrund, speicher |
+| `grafik/comic.js` | Comic-HD: runde schattierte Grundformen (ersetzen line/circ/ell/poly/eyes im Comic-Stil), vorgezeichnete Schuhe/Fäuste, Helfer `HC` für `kopfComic`/`oberteilComic` | – |
 | `grafik/szene.js` | Bild zusammensetzen: Kamera, Zuschauer, Effekte, Sprechblasen, Anzeige | alles außer netz |
 | `grafik/hintergrund.js` | Schulhof | daten, speicher |
 | `oberflaeche/menues.js` | Bildschirme, Profile, Editor, Gewinn/Verlust (`matchOver`), Trick-Vorführung | alles |
@@ -30,6 +32,9 @@ Statische Web-App (GitHub Pages, kein Build). Einstieg `index.html` → `main.js
 - Zufall, der den Kampf beeinflusst: `rnd()` (festlegbar für die Kampf-Aufnahme). Optischer Zufall: `Math.random()`.
 - Netz-Ereignisse tragen Textschlüssel (`'@w.bumm'`), nie fertige Texte – jedes Gerät zeigt seine Sprache.
 - Neue Zustände ohne Steuerung (Tanz, Lesen …) in `STILL` eintragen.
+
+## Grafikstile
+Alle Zeichnungen laufen über die Grundformen in `grafik/figur.js` (`line`, `circ`, `ell`, `poly`, `eyes`). Im Comic-Stil leiten diese auf `grafik/comic.js` um – neue Tiere/Kleider erscheinen dadurch automatisch in beiden Stilen. Optional detaillierter: `kopfComic` (Tier-Steckbrief), `oberteilComic` (Kleiderschrank). Die Spielwelt rechnet immer in 400×225; `RES` skaliert nur das Bild.
 
 ## Prüfen
 `python3 tests/kampf/pruefen.py` (Stufen 1–3) · `--bis 2` (2 s, ohne Browser) · `--netz` · `--alles` · `--nur <name>`.
