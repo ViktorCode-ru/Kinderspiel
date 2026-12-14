@@ -1,5 +1,5 @@
 import { KI } from '../inhalt/angriffe/index.js';
-import { CHARS } from '../daten/spiel.js';
+import { CHARS } from '../inhalt/tiere/index.js';
 import { G, canAct, rnd, startMove } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
 

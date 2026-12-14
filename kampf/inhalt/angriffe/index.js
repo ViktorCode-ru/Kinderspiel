@@ -1,6 +1,7 @@
+import { T, addTexts } from '../../lang.js';
+
 // Alle Angriffe des Spiels. Neuer Trick = neue Datei in diesem Ordner + hier eine Zeile (siehe kampf/REZEPTE.md).
 // Aus den Steckbriefen entstehen MOVES (Trefferdaten), COMBOS (Tasten), TRICKS (Freischalten), KI-Listen und Posen.
-import { addTexts, T } from '../../lang.js';
 import grund from './grund.js';
 import wirbel from './wirbel.js';
 import rakete from './rakete.js';

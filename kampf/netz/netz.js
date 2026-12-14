@@ -1,5 +1,6 @@
-import { COMBOS, MOVES, ROUND_TIME, STAGE_W, VW } from '../daten/spiel.js';
+import { ROUND_TIME, STAGE_W, VW } from '../daten/spiel.js';
 import { crowdReact, drawFace } from '../grafik/szene.js';
+import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
 import { readHuman } from '../kern/eingabe.js';
 import { G, S, ageFx, makeFighter, setG, startRound } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';

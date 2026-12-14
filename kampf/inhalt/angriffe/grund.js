@@ -32,17 +32,18 @@ export default [
 {
   id: 'dash',
   total: 34, reach: 30, zone: 'mid', anim: 'dash', dash: [6, 20, 4.3], hits: [{ at: 6, len: 14, dmg: 14, knock: 8 }],
-  pose(P, f, e, { lerp, track, PZ, GUARD, smo, seg, mixP }) {
-    const head = ['bock', 'nashorn', 'rentier'].includes(f.ch);
+  pose(P, f, e, H) {
+    const head = !!H.tier(f).kopfvoran;   // mit Kopf/Hörnern voran
     Object.assign(P, { lean: head ? 48 : 32, fT: 40, fS: 0, bT: -40, bS: -60, fU: head ? -20 : 92, fF: head ? 0 : 92, bU: -30, bF: -10 });
   },
 },
 {
   id: 'proj',
   total: 30, reach: 0, zone: 'mid', anim: 'cast', spawnAt: 10, hits: [],
-  pose(P, f, e, { lerp, track, PZ, GUARD, smo, seg, mixP }) {
+  pose(P, f, e, H) {
+    const { lerp } = H;
     P.fU = lerp(38, 90, e); P.fF = lerp(150, 90, e); P.bU = lerp(22, 85, e); P.bF = lerp(140, 85, e); P.lean = 8 * e;
-    if (f.ch === 'drache' || f.ch === 'lama' || f.ch === 'elefant') P.head = 12 * e;
+    if (H.tier(f).kopfZaubern) P.head = 12 * e;
   },
 },
 {

@@ -1,7 +1,8 @@
-import { CHARS, COMBOS, MOVES, TRICKS } from './daten/spiel.js';
 import { drawFighter, pose } from './grafik/figur.js';
 import { drawBg } from './grafik/hintergrund.js';
 import { CROWD, crowdReact, render, resize } from './grafik/szene.js';
+import { COMBOS, MOVES, TRICKS } from './inhalt/angriffe/index.js';
+import { CHARS } from './inhalt/tiere/index.js';
 import { human, readHuman } from './kern/eingabe.js';
 import { G, S, io, makeFighter, seedRnd, simStep, startCamp, startMatch, startMove } from './kern/kampf.js';
 import { combosFor, save, tricksFor } from './kern/speicher.js';

@@ -1,4 +1,5 @@
-import { CHARS, COMBOS, TRICKS } from '../daten/spiel.js';
+import { COMBOS, TRICKS } from '../inhalt/angriffe/index.js';
+import { CHARS } from '../inhalt/tiere/index.js';
 
 export function tricksFor(name) { if (name == null) return TRICKS.map(t => t.k); const st = totalStars(name); return TRICKS.filter(t => st >= t.at).map(t => t.k); }
 // Kombos eines Spielers: gesperrte Tricks weglassen, längere Folgen zuerst prüfen (🦶👊🦶 vor 👊🦶)

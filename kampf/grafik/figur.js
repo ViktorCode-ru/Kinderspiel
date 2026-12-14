@@ -1,5 +1,6 @@
+import { GROUND } from '../daten/spiel.js';
 import { POSEN } from '../inhalt/angriffe/index.js';
-import { CHARS, GROUND } from '../daten/spiel.js';
+import { CHARS, HINTEN, KOEPFE } from '../inhalt/tiere/index.js';
 import { lerp } from '../kern/mathe.js';
 
 // ============================================================
@@ -47,7 +48,7 @@ export const PZ = {
   sit:    { fT: 90, fS: 90, bT: 84, bS: 86, lean: 6, fU: 15, fF: 25, bU: 10, bF: 20, head: 6, face: 'stop' },
 };
 export const GUARD = { lean: 0, fT: 12, fS: -4, bT: -14, bS: -22, fU: 38, fF: 150, bU: 22, bF: 140, head: 0, drop: 0, face: 'normal' };
-const H = { lerp, track, PZ, get GUARD() { return GUARD; }, smo, seg, mixP };   // Helfer für die Posen der Steckbriefe
+const H = { lerp, track, PZ, get GUARD() { return GUARD; }, smo, seg, mixP, tier: f => CHARS[f.ch] };   // Helfer für die Posen der Steckbriefe
 export function pose(f, tick) {
   const P = Object.assign({}, GUARD);
   const bob = Math.sin(tick * 0.12 + f.seed) * 1.2;
@@ -146,19 +147,10 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
     if (f.moveKey === 'dash' && f.ch === 'fuchs') { line(c, wx, wy, wx + 16, wy - 2, 2.5, '#ffeb3b'); }   // Lineal
   };
   // hinter der Figur: Schwanz / Flügel
-  if (f.ch === 'drache') {
-    c.lineWidth = 7; c.strokeStyle = OUT; c.beginPath(); c.moveTo(-3, hipY - 2); c.quadraticCurveTo(-18, hipY - 12, -26, hipY + 4 + Math.sin(tick * 0.1) * 2); c.stroke();
-    c.lineWidth = 5; c.strokeStyle = ch.fur; c.stroke();
-    for (let i = 0; i < 3; i++) poly(c, [-10 - i * 6, hipY - 8 + i * 2, -13 - i * 6, hipY - 14 + i * 3, -16 - i * 6, hipY - 6 + i * 3], '#26a69a');
-  } else if (f.ch === 'gargol') {
-    const fl = Math.sin(tick * 0.18) * 3;
-    poly(c, [sx - 2, sy + 2, sx - 20, sy - 14 - fl, sx - 15, sy - 5, sx - 23, sy + 1 - fl * 0.5, sx - 13, sy + 4, sx - 18, sy + 11, sx - 5, sy + 9], ch.furDark);
-    c.strokeStyle = OUT; c.lineWidth = 1; c.beginPath(); c.moveTo(sx - 2, sy + 2); c.lineTo(sx - 15, sy - 5); c.moveTo(sx - 2, sy + 2); c.lineTo(sx - 13, sy + 4); c.stroke();
-  } else if (f.ch === 'bock') {
-    poly(c, [-5, hipY - 4, -11, hipY - 12, -8, hipY - 2], ch.fur);
-  } else if (ch.tail === 'bushy') {
+  if (HINTEN[f.ch]) HINTEN[f.ch](c, ch, { sx, sy, hipY, tick }, HK);   // Flügel, Drachen- oder Ziegenschwanz aus dem Steckbrief
+  else if (ch.tail === 'bushy') {
     const w = Math.sin(tick * 0.12) * 2;
-    ell(c, -13, hipY - 1 + w, 9, 4.5, ch.fur, -0.4); ell(c, -20, hipY - 4 + w, 3.5, 3, f.ch === 'fuchs' ? '#ffffff' : ch.light, -0.4);
+    ell(c, -13, hipY - 1 + w, 9, 4.5, ch.fur, -0.4); ell(c, -20, hipY - 4 + w, 3.5, 3, ch.tailTip || ch.light, -0.4);
   } else if (ch.tail === 'rat' || ch.tail === 'thin') {
     c.lineWidth = 2.2; c.strokeStyle = ch.tail === 'rat' ? '#f48fb1' : ch.furDark; c.beginPath(); c.moveTo(-4, hipY - 2);
     c.quadraticCurveTo(-16, hipY + 2, -22, hipY - 8 + Math.sin(tick * 0.15) * 2); c.stroke();
@@ -273,137 +265,10 @@ export function heart(c, x, y, s, col) {
   c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.6, y - s * 0.2, x - s * 0.6, y - s * 1.4, x, y - s * 0.4);
   c.bezierCurveTo(x + s * 0.6, y - s * 1.4, x + s * 1.6, y - s * 0.2, x, y + s); c.fill();
 }
+const HK = { circ, ell, poly, line, eyes, mouth, heart, OUT };   // Zeichenhelfer für die Tier-Steckbriefe
 export function drawHead(c, key, ch, x, y, face, tick) {
-  let E = null;
   const open = face === 'normal' || face === 'tense' || face === 'happy';
-  if (key === 'baer') {
-    circ(c, x - 6, y - 9, 4.2, ch.fur); circ(c, x - 6, y - 9, 2, ch.light, false);
-    circ(c, x + 4, y - 10, 4.2, ch.fur); circ(c, x + 4, y - 10, 2, ch.light, false);
-    circ(c, x, y, 11, ch.fur);
-    ell(c, x + 6, y + 3, 5.5, 4, ch.light);
-    circ(c, x + 10.5, y + 1, 2, '#111', false);
-    eyes(c, x + 3, y - 3, face); mouth(c, x + 7, y + 5.5, face);
-  } else if (key === 'gargol') {
-    poly(c, [x - 3, y - 8, x - 8, y - 18, x + 1, y - 10], '#5d6672');
-    poly(c, [x + 3, y - 9, x + 3, y - 19, x + 7, y - 8], '#5d6672');
-    poly(c, [x - 8, y - 3, x - 17, y - 10, x - 7, y - 7], ch.fur);
-    circ(c, x, y, 10, ch.fur);
-    c.strokeStyle = ch.furDark; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 6, y + 4); c.lineTo(x - 3, y + 1); c.lineTo(x - 4, y - 2); c.stroke();
-    ell(c, x + 7, y + 3, 5.5, 4, ch.light);
-    poly(c, [x + 6, y + 6, x + 7, y + 9, x + 8, y + 6], '#fff', false);
-    c.fillStyle = OUT; c.fillRect(x, y - 6, 8, 1.6);
-    if (face === 'normal' || face === 'tense' || face === 'happy') { circ(c, x + 4, y - 2, 2.4, '#ffeb3b', false); circ(c, x + 4.5, y - 2, 1, '#ff6f00', false); }
-    else eyes(c, x + 4, y - 2, face);
-    mouth(c, x + 9, y + 4, face === 'normal' ? 'none' : face);
-  } else if (key === 'drache') {
-    for (let i = 0; i < 4; i++) poly(c, [x - 6, y - 8 + i * 5, x - 16 - (i % 2) * 3, y - 6 + i * 5, x - 7, y - 4 + i * 5], '#26a69a');
-    c.lineWidth = 4; c.strokeStyle = OUT; c.beginPath(); c.moveTo(x - 1, y - 8); c.quadraticCurveTo(x - 6, y - 18, x - 14, y - 17); c.stroke();
-    c.lineWidth = 2.4; c.strokeStyle = '#ffca28'; c.stroke();
-    circ(c, x, y, 10, ch.fur);
-    c.fillStyle = OUT; c.beginPath(); c.roundRect(x + 1, y - 3, 15, 10, 3); c.fill();
-    c.fillStyle = ch.fur; c.beginPath(); c.roundRect(x + 2, y - 2, 13, 8, 3); c.fill();
-    c.fillStyle = '#fff'; for (let i = 0; i < 4; i++) c.fillRect(x + 5 + i * 3, y + 4, 2, 2);
-    c.fillStyle = OUT; c.fillRect(x + 13, y - 1, 1.5, 1.5);
-    c.strokeStyle = '#ffca28'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 14, y + 1); c.quadraticCurveTo(x + 20, y + 2, x + 21, y + 8 + Math.sin(tick * 0.2)); c.stroke();
-    if (face === 'normal' || face === 'tense' || face === 'happy') { circ(c, x + 2, y - 4, 3, '#fff'); circ(c, x + 3, y - 4, 1.5, '#111', false); }
-    else eyes(c, x + 2, y - 4, face);
-    if (face === 'kiss') heart(c, x + 18, y + 2, 3.2, '#ec407a');
-    if (face === 'stop' || face === 'hurt') { c.fillStyle = '#3e0000'; c.fillRect(x + 6, y + 3, 6, 2); }
-  } else if (key === 'bock') {
-    c.lineWidth = 4.5; c.strokeStyle = OUT; c.beginPath(); c.moveTo(x - 1, y - 7); c.quadraticCurveTo(x - 6, y - 18, x - 14, y - 9); c.stroke();
-    c.lineWidth = 3; c.strokeStyle = '#c8a165'; c.stroke();
-    ell(c, x - 7, y - 1, 5.5, 2.2, ch.furDark, -0.3);
-    circ(c, x, y, 9, ch.fur);
-    ell(c, x + 7, y + 3, 7, 4.8, ch.fur);
-    circ(c, x + 13, y + 2, 1.8, '#f48fb1', false);
-    poly(c, [x + 3, y + 7, x + 7, y + 16, x + 10, y + 7], '#d7d2c3');
-    if (face === 'normal' || face === 'tense' || face === 'happy') { circ(c, x + 2, y - 2, 2.4, '#fdd835'); c.fillStyle = '#111'; c.fillRect(x + 0.6, y - 2.6, 3, 1.2); }
-    else eyes(c, x + 2, y - 2, face);
-    mouth(c, x + 9, y + 6, face);
-  } else if (key === 'wolf') {
-    poly(c, [x - 6, y - 6, x - 9, y - 18, x - 1, y - 9], ch.fur); poly(c, [x + 1, y - 8, x + 2, y - 18, x + 6, y - 7], ch.fur);
-    circ(c, x, y, 9.5, ch.fur);
-    ell(c, x + 8, y + 3, 8, 4.2, ch.fur); ell(c, x + 8, y + 5.5, 6, 2, ch.light, 0, false);
-    poly(c, [x - 8, y + 3, x - 3, y + 9, x + 1, y + 5], ch.light, false);
-    circ(c, x + 15.5, y + 1.5, 2, '#111', false);
-    E = [x + 3, y - 3]; eyes(c, E[0], E[1], face); mouth(c, x + 10, y + 6, face);
-  } else if (key === 'luchs') {
-    poly(c, [x - 5, y - 7, x - 7, y - 17, x - 1, y - 9], ch.fur); line(c, x - 7, y - 17, x - 7, y - 21, 1, '#111');
-    poly(c, [x + 1, y - 8, x + 3, y - 18, x + 6, y - 7], ch.fur); line(c, x + 3, y - 18, x + 3, y - 22, 1, '#111');
-    poly(c, [x - 9, y, x - 13, y + 7, x - 6, y + 5, x - 7, y + 10, x - 1, y + 7], ch.light);
-    circ(c, x, y, 10, ch.fur);
-    c.fillStyle = ch.furDark; for (const [dx, dy] of [[-5, -4], [-3, 3], [-6, 1], [1, -6]]) c.fillRect(x + dx, y + dy, 1.6, 1.6);
-    ell(c, x + 6, y + 3, 5, 3.8, ch.light); circ(c, x + 10.5, y + 1.5, 1.6, '#e57373', false);
-    c.strokeStyle = '#555'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x + 8, y + 4); c.lineTo(x + 15, y + 3); c.moveTo(x + 8, y + 5); c.lineTo(x + 15, y + 6); c.stroke();
-    E = [x + 3, y - 3]; eyes(c, E[0], E[1], face); mouth(c, x + 7, y + 6, face);
-  } else if (key === 'erdmann') {
-    ell(c, x, y, 8, 9.5, ch.fur); circ(c, x - 5, y - 3, 2.5, ch.furDark);
-    poly(c, [x + 4, y - 2, x + 14, y + 3, x + 4, y + 6], ch.fur);
-    circ(c, x + 13.5, y + 3, 1.6, '#3e2723', false);
-    ell(c, x + 3, y - 2, 3.8, 3.2, '#5d4037', 0, false);
-    E = [x + 3, y - 2]; eyes(c, E[0], E[1], face, open ? '#000' : '#111'); mouth(c, x + 8, y + 5, face);
-  } else if (key === 'fuchs') {
-    poly(c, [x - 5, y - 6, x - 9, y - 19, x - 1, y - 9], ch.fur); poly(c, [x - 8, y - 16, x - 9, y - 19, x - 6, y - 15], '#111', false);
-    poly(c, [x + 1, y - 8, x + 3, y - 19, x + 6, y - 7], ch.fur); poly(c, [x + 2.5, y - 16, x + 3, y - 19, x + 4.5, y - 16], '#111', false);
-    circ(c, x, y, 9.5, ch.fur);
-    poly(c, [x - 6, y + 2, x + 2, y + 9, x + 7, y + 3], '#ffffff', false);
-    ell(c, x + 8, y + 3, 7.5, 4, ch.fur); ell(c, x + 8, y + 5.5, 5.5, 1.8, '#ffffff', 0, false);
-    circ(c, x + 15, y + 1.5, 1.9, '#111', false);
-    E = [x + 3, y - 3]; eyes(c, E[0], E[1], face); mouth(c, x + 10, y + 6, face);
-  } else if (key === 'ratte') {
-    circ(c, x - 4, y - 9, 5.5, ch.fur); circ(c, x - 4, y - 9, 3.3, '#f8bbd0', false);
-    ell(c, x, y, 9, 8.5, ch.fur);
-    poly(c, [x + 3, y - 3, x + 16, y + 3, x + 3, y + 7], ch.fur);
-    circ(c, x + 16, y + 3, 1.9, '#f06292', false);
-    c.fillStyle = '#ffffff'; c.fillRect(x + 9, y + 5.5, 2, 3); c.strokeStyle = OUT; c.lineWidth = 0.6; c.strokeRect(x + 9, y + 5.5, 2, 3);
-    c.strokeStyle = '#555'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x + 12, y + 3); c.lineTo(x + 20, y + 1); c.moveTo(x + 12, y + 4); c.lineTo(x + 20, y + 6); c.stroke();
-    E = [x + 3, y - 2]; eyes(c, E[0], E[1], face);
-  } else if (key === 'nashorn') {
-    poly(c, [x - 5, y - 7, x - 8, y - 14, x - 2, y - 9], ch.fur);
-    ell(c, x + 1, y, 11, 9.5, ch.fur); ell(c, x + 10, y + 3, 8, 6, ch.fur);
-    poly(c, [x + 11, y - 3, x + 19, y - 15, x + 17, y - 1], '#efebe9'); poly(c, [x + 7, y - 6, x + 10, y - 11, x + 10, y - 5], '#efebe9');
-    c.fillStyle = '#3e2723'; c.fillRect(x + 6, y + 6, 9, 1.6);   // Schnurrbart
-    c.strokeStyle = ch.furDark; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x - 6, y + 3); c.lineTo(x - 2, y + 5); c.moveTo(x - 7, y); c.lineTo(x - 3, y + 1); c.stroke();
-    circ(c, x + 16, y + 3, 0.9, '#111', false);
-    E = [x + 2, y - 3]; eyes(c, E[0], E[1], face); mouth(c, x + 11, y + 8, face);
-  } else if (key === 'elefant') {
-    ell(c, x - 6, y + 1, 7.5, 10, ch.fur); ell(c, x - 6, y + 1, 4.5, 7, '#f8bbd0', 0, false);
-    circ(c, x, y, 10, ch.fur);
-    c.lineWidth = 7; c.strokeStyle = OUT; c.beginPath(); c.moveTo(x + 8, y + 1); c.quadraticCurveTo(x + 17, y + 4, x + 14, y + 15); c.stroke();
-    c.lineWidth = 5; c.strokeStyle = ch.fur; c.stroke();
-    E = [x + 3, y - 3]; eyes(c, E[0], E[1], face);
-    if (open) { c.strokeStyle = '#111'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 2, y - 6); c.lineTo(x + 1, y - 8); c.moveTo(x + 4, y - 6); c.lineTo(x + 4, y - 8.5); c.stroke(); }
-    poly(c, [x + 6, y + 6, x + 9, y + 9, x + 7, y + 5], '#ffffff', false);
-  } else if (key === 'wildschwein') {
-    for (let i = 0; i < 5; i++) poly(c, [x - 8 + i * 3, y - 7, x - 9 + i * 3, y - 13 - (i % 2) * 2, x - 5 + i * 3, y - 8], ch.furDark);
-    poly(c, [x - 6, y - 5, x - 10, y - 12, x - 2, y - 8], ch.fur);
-    ell(c, x + 1, y, 10, 9, ch.fur);
-    ell(c, x + 10, y + 3, 6, 5, ch.light); c.fillStyle = '#3e2723'; c.fillRect(x + 13, y + 1, 1.5, 2); c.fillRect(x + 13, y + 4, 1.5, 2);
-    poly(c, [x + 6, y + 6, x + 9, y + 1, x + 9, y + 7], '#fffde7');
-    E = [x + 2, y - 3]; eyes(c, E[0], E[1], face); mouth(c, x + 9, y + 8, face);
-  } else if (key === 'lama') {
-    ell(c, x - 3, y - 10, 2.2, 6, ch.fur, -0.25); ell(c, x + 2, y - 11, 2.2, 6, ch.fur, 0.15);
-    for (let i = 0; i < 4; i++) circ(c, x - 4 + i * 3, y - 6 - (i % 2), 3, ch.light, false);
-    ell(c, x + 2, y, 8, 7.5, ch.fur); ell(c, x + 8, y + 3, 5.5, 4, ch.light);
-    c.strokeStyle = '#6d4c41'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(x + 11, y + 1); c.lineTo(x + 11, y + 4); c.lineTo(x + 9, y + 5); c.stroke();
-    E = [x + 3, y - 2]; eyes(c, E[0], E[1], face);
-    if (open) { c.strokeStyle = '#111'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 2, y - 5); c.lineTo(x + 1, y - 7); c.moveTo(x + 4, y - 5); c.lineTo(x + 5, y - 7); c.stroke(); }
-    if (face === 'stop' || face === 'hurt') mouth(c, x + 9, y + 5, face);
-  } else if (key === 'rentier') {
-    const ant = (dir) => {   // großes Geweih
-      c.lineWidth = 3.4; c.strokeStyle = OUT; c.beginPath();
-      c.moveTo(x - 2 + dir * 2, y - 7); c.quadraticCurveTo(x - 6 + dir * 4, y - 22, x - 16 + dir * 6, y - 24);
-      c.moveTo(x - 4 + dir * 3, y - 15); c.lineTo(x - 2 + dir * 6, y - 23);
-      c.moveTo(x - 9 + dir * 4, y - 20); c.lineTo(x - 10 + dir * 5, y - 28);
-      c.stroke(); c.lineWidth = 2; c.strokeStyle = '#d7b98e'; c.stroke();
-    };
-    ant(0); ant(1.6);
-    ell(c, x - 7, y - 3, 5, 2.2, ch.fur, -0.4);
-    ell(c, x + 2, y, 9.5, 8.5, ch.fur); ell(c, x + 9, y + 3, 6.5, 4.5, ch.light);
-    circ(c, x + 15, y + 2, 2.3, '#3e2723', false);
-    line(c, x - 8, y - 5, x + 9, y - 7, 2.2, '#e53935');   // rotes Stirnband
-    E = [x + 3, y - 2]; eyes(c, E[0], E[1], face); mouth(c, x + 10, y + 6, face);
-  }
+  const E = KOEPFE[key](c, ch, x, y, face, tick, open, HK);   // Kopf aus dem Steckbrief (inhalt/tiere/)
   if (face === 'stop') { c.fillStyle = '#4fc3f7'; c.beginPath(); c.arc(x - 7, y - 4, 1.8, 0, 7); c.fill(); }
   return E;
 }

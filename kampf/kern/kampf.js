@@ -1,5 +1,7 @@
+import { CAMPAIGN, GROUND, HP, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
+import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
 import { keys } from '../inhalt/sprueche.js';
-import { CAMPAIGN, CHARS, COMBOS, GROUND, HP, MOVES, ORDER, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
+import { CHARS, ORDER } from '../inhalt/tiere/index.js';
 import { lerp } from './mathe.js';
 import { combosFor, giftType } from './speicher.js';
 import { diffT, makeAI } from '../ki/ki.js';

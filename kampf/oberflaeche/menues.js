@@ -1,7 +1,9 @@
-import { CAMPAIGN, CHARS, MOVES, ORDER, STAGES, TEACHERS, TRICKS, TRICK_KEYS } from '../daten/spiel.js';
+import { CAMPAIGN, STAGES } from '../daten/spiel.js';
 import { drawFighter } from '../grafik/figur.js';
 import { drawBg } from '../grafik/hintergrund.js';
 import { drawFace, portrait } from '../grafik/szene.js';
+import { MOVES, TRICKS, TRICK_KEYS } from '../inhalt/angriffe/index.js';
+import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
 import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';

@@ -1,6 +1,7 @@
+import { addTexts } from '../lang.js';
+
 // Sprüche nach Situation – jede Zeile ein Spruch in allen 5 Sprachen. Neuer Spruch = neue Zeile (key eindeutig, z. B. tg9).
 // Reihenfolge in einer Liste = Reihenfolge bei der Zufallswahl.
-import { addTexts } from '../lang.js';
 export const SPRUECHE = {
   // Wer gewinnt, sagt einen davon (gegen den Computer nur, wenn der Computer gewinnt)
   gewinner: [
