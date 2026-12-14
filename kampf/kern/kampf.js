@@ -368,6 +368,8 @@ function tagStep(fighting, ip, ic) {
   if (G.einwechseln && G.frame >= G.einwechseln.at) { const s = G.einwechseln.side; G.einwechseln = null; wechsel(s, true); return; }
   if (!fighting || G.einwechseln) return;
   if (ip.tP) wechsel(0);
+  if (ic.tP) { wechsel(1); return; }   // Mitspieler über das Netz
+  if (G.net) return;
   const c = G.f[1], b = G.bank[1];   // Computer wechselt, wenn er schwach ist und der Partner fitter
   if (b && b.hp > c.hp * 1.6 && c.hp < c.maxHp * 0.35 && canAct(c) && c.y >= 0 && rnd() < 0.02) wechsel(1);
 }

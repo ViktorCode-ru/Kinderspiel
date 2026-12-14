@@ -30,9 +30,9 @@ async def main():
         await B.screenshot(path='/tmp/m2_join.png')
         await B.wait_for_timeout(1200)
         # Kämpfer wählen: A Drache normal, B Bär leicht
-        await A.click('[data-mode=monster]'); await A.wait_for_timeout(200)
+        await A.click('[data-mode=monster]'); await A.click('#btnAllein'); await A.wait_for_timeout(200)
         await A.screenshot(path='/tmp/m3_wait.png')
-        await B.click('[data-mode=leicht]')
+        await B.click('[data-mode=leicht]'); await B.click('#btnAllein')
         await A.wait_for_timeout(2500)
         # B läuft nach rechts (auf seinem Bildschirm = zum Gegner) und schlägt
         await B.keyboard.down('ArrowRight'); await B.wait_for_timeout(600); await B.keyboard.up('ArrowRight')

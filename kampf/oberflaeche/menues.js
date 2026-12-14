@@ -154,10 +154,14 @@ document.getElementById('btnCharDel').onclick = () => {
 { const inp = document.getElementById('charName');
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') document.getElementById('btnCharOk').click(); }); }
 export const MODE_ICON = { leicht: '🐢', mittel: '🐇', monster: '👹' };
-export function showFighters(waehle, titel, ohne) {   // ohne Rückruf: eigene Figur wählen; sonst z. B. Tag-Team-Partner
+export function showFighters(waehle, titel, ohne, allein) {   // allein: zusätzliche Karte „👤 ohne Partner“   // ohne Rückruf: eigene Figur wählen; sonst z. B. Tag-Team-Partner
   const row = document.getElementById('fighterRow'); row.innerHTML = '';
   document.querySelector('#scrFighter h2').textContent = T(titel || 'pick.fighter');
   const u = unlocked(S.profile);
+  if (allein) {
+    const b = document.createElement('button'); b.className = 'card small'; b.id = 'btnAllein';
+    b.innerHTML = `<span class="big">👤</span><span>${T('tag.allein')}</span>`; b.onclick = () => { sfx.click(); allein(); }; row.appendChild(b);
+  }
   for (const ch of [...ORDER, ...TEACHERS, 'rentier']) {
     if (ch === ohne) continue;
     const open = ORDER.includes(ch) || u[ch];
@@ -170,7 +174,7 @@ export function showFighters(waehle, titel, ohne) {   // ohne Rückruf: eigene F
   show('scrFighter');
 }
 export function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
-document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? netPick() : modus().waehlen(U); });
+document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? showFighters(ch => netPick(ch), 'tag.partnerNet', S.ch, () => netPick(null)) : modus().waehlen(U); });
 export function comboText() {
   const sp = CHARS[S.ch].special.name;
   const n = k => T('c.' + k);
@@ -287,7 +291,7 @@ export function matchOver(won) {   // Kampf vorbei: Anzeige und Fortschritt übe
 export function teamWechsel() {   // Tag-Team: Anzeige nach einem Wechsel
   const [p, c] = G.f;
   drawFace('face0', p.ch); drawFace('face1', c.ch);
-  document.getElementById('name0').textContent = TX(p.dname); document.getElementById('name1').textContent = CHARS[c.ch].name;
+  if (!G.net) { document.getElementById('name0').textContent = TX(p.dname); document.getElementById('name1').textContent = CHARS[c.ch].name; }
   if (G.bank[0]) drawFace('bf0', G.bank[0].ch); if (G.bank[1]) drawFace('bf1', G.bank[1].ch);
 }
 export function fightStarted(p, c) {   // Anzeige zu Kampfbeginn

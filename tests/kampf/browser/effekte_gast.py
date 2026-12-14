@@ -17,8 +17,8 @@ async def main():
         syms = await B.evaluate("[...document.querySelectorAll('#symPad button')].map(s=>s.textContent)")
         for s in code: await B.click(f'#symPad button >> nth={syms.index(s)}')
         await A.wait_for_timeout(1600)
-        await A.click('[data-mode=monster]')
-        await B.click('[data-mode=monster]')
+        await A.click('[data-mode=monster]'); await A.click('#btnAllein')
+        await B.click('[data-mode=monster]'); await B.click('#btnAllein')
         await A.wait_for_function('__K.G && __K.G.phase==="fight"', timeout=20000)
         await B.evaluate("""(() => { window.__fx = {words:0, bursts:0, maxWords:0, seen: new Set()}; setInterval(() => { const G = __K.G; if (!G) return;
           for (const w of G.words) if (!window.__fx.seen.has(w)) { window.__fx.seen.add(w); window.__fx.words++; }

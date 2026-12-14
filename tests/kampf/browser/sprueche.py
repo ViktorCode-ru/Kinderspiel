@@ -52,7 +52,7 @@ async def main():
         for s in code: await B.click(f'#symPad button >> nth={syms.index(s)}')
         await A.wait_for_timeout(1500)
         print('Gast sieht:', await B.evaluate("document.getElementById('joinMsg').textContent"), '| Gastgeber sieht:', await A.evaluate("document.getElementById('hostMsg').textContent"))
-        await A.click('[data-mode=monster]'); await B.click('[data-mode=leicht]')
+        await A.click('[data-mode=monster]'); await A.click('#btnAllein'); await B.click('[data-mode=leicht]'); await B.click('#btnAllein')
         await A.wait_for_timeout(600)
         print('Banner Gastgeber:', await A.evaluate("document.getElementById('banner').textContent"), '| Banner Gast:', await B.evaluate("document.getElementById('banner').textContent"))
         print('HUD Gast:', await B.evaluate("[document.getElementById('name0').textContent, document.getElementById('name1').textContent]"))

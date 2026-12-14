@@ -47,3 +47,4 @@ Kampf-Aufnahme: `tests/kampf/referenz/*.json.gz`. Bewusste Spieländerung → ne
 - `tagStep`: Bank erholt sich (0.035 LP/Bild), Mensch wechselt mit 🔁 / Taste F (nur wenn er handeln kann und am Boden steht), Computer wechselt bei wenig Leben, wenn der Partner fitter ist.
 - K.o. (auch Kuss) mit fittem Partner: kein Rundenende, „RAUS!“, Partner springt nach 70 Bildern ein. Zeit um: Team-Summe entscheidet.
 - Normale Kämpfe berühren diese Wege nicht (Referenzkämpfe bleiben gleich).
+- Mehrspieler: nach der Schwierigkeit wählt jeder einen Partner oder „Allein“. Wählt mindestens einer einen Partner, wird es ein Tag-Team (fehlender Partner = Zufall). Der Gastgeber rechnet alles; der Spielstand trägt die aktive Figur (`pack()[10]`) und das Bank-Leben (`bk`); der Gast tauscht seine Figuren mit `tagSync`. Gast-Wechsel kommt als `in` mit `w: 1`.

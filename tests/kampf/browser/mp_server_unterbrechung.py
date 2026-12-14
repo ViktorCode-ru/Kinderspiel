@@ -19,9 +19,9 @@ async def main():
         await A.wait_for_timeout(1500)
         # Funkloch in der Kämpfer-Auswahl, Gast wählt währenddessen
         await B.evaluate("__K.netDrop(7000)")
-        await B.click('[data-mode=leicht]')
+        await B.click('[data-mode=leicht]'); await B.click('#btnAllein')
         await A.wait_for_timeout(1000)
-        await A.click('[data-mode=monster]')
+        await A.click('[data-mode=monster]'); await A.click('#btnAllein')
         await A.wait_for_timeout(9000)
         print('NACH LOCH IM MENÜ: host', await A.evaluate("__K.N.state"), 'guest', await B.evaluate("__K.N.state"), '| Kampf läuft:', await A.evaluate("!!(__K.G && __K.G.net)"), await B.evaluate("!!(__K.G && __K.G.net)"))
         # App-Wechsel simulieren: Gast meldet "away"

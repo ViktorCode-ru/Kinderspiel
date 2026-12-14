@@ -1,12 +1,13 @@
 import { ROUND_TIME, STAGE_W, VW } from '../daten/spiel.js';
 import { crowdReact, drawFace } from '../grafik/szene.js';
 import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
+import { ORDER } from '../inhalt/tiere/index.js';
 import { readHuman } from '../kern/eingabe.js';
 import { G, S, ageFx, makeFighter, setG, startRound } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
 import { combosFor, giftType, persist, save } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
-import { banner, hideAll, leaveMatch, show, showMode } from '../oberflaeche/menues.js';
+import { banner, hideAll, leaveMatch, show, showMode, teamWechsel } from '../oberflaeche/menues.js';
 import { say, sfx } from '../oberflaeche/ton.js';
 
 // ============================================================
@@ -290,13 +291,13 @@ export function onNet(m) {
     case 'welcome':  // nur beim Gast
       if (N.role !== 'guest') return;
       if (!N.session) { N.session = m.session; N.other = m.name; resumed(); connected(); }
-      else if (m.session === N.session) { resumed(); if (N.myPick && !(G && G.net)) netSend({ t: 'pick', ch: N.myPick.ch, mode: N.myPick.mode }); }
+      else if (m.session === N.session) { resumed(); if (N.myPick && !(G && G.net)) netSend({ t: 'pick', ch: N.myPick.ch, mode: N.myPick.mode, partner: N.myPick.partner }); }
       break;
     case 'ping': netSend({ t: 'pong', ts: m.ts }); if (N.role === 'host' && typeof m.b === 'number') N.rin.b = m.b; break;
     case 'pong': N.rtt = N.rtt ? N.rtt * 0.7 + (now() - m.ts) * 0.3 : now() - m.ts; break;
-    case 'pick': N.otherPick = { ch: m.ch, mode: m.mode, name: N.other }; updateWait(); tryStart(); break;
+    case 'pick': N.otherPick = { ch: m.ch, mode: m.mode, name: N.other, partner: m.partner || null }; updateWait(); tryStart(); break;
     case 'start': if (N.role === 'guest' && !(G && G.net)) startGuestMatch(m); break;
-    case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; N.urgent = true; } break;
+    case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; N.rin.t += m.w || 0; N.urgent = true; } break;
     case 'st': if (N.role === 'guest' && G && G.net === 'guest') applySnap(m); break;
     case 'end': if (N.role === 'guest' && G && G.net) netEnd(m.w === 1); break;
     case 'again': N.again.other = true; updateAgain(); break;
@@ -321,9 +322,9 @@ document.addEventListener('visibilitychange', () => {
   else { netSend({ t: 'back' }); wakeOn(); N.last = Math.max(N.last, now() - 1000); if (N.state === 'reconnecting' && N.role === 'guest') guestDial(); }
 });
 // ---------- Auswahl & Start ----------
-export function netPick() {
-  N.myPick = { ch: S.ch, mode: S.mode, name: S.pname };
-  netSend({ t: 'pick', ch: S.ch, mode: S.mode });
+export function netPick(partner) {   // partner: Tag-Team-Partner oder null (allein)
+  N.myPick = { ch: S.ch, mode: S.mode, name: S.pname, partner: partner || null };
+  netSend({ t: 'pick', ch: S.ch, mode: S.mode, partner: partner || null });
   updateWait(); show('scrWait'); tryStart();
 }
 export function updateWait() {
@@ -331,7 +332,10 @@ export function updateWait() {
 }
 export function tryStart() {
   if (N.role !== 'host' || !N.myPick || !N.otherPick || (G && G.net)) return;
-  const m = { t: 'start', host: N.myPick, guest: N.otherPick };
+  const m = { t: 'start', host: { ...N.myPick }, guest: { ...N.otherPick } };
+  if (m.host.partner || m.guest.partner) for (const w of [m.host, m.guest]) if (!w.partner) {   // Tag-Team, sobald einer einen Partner wählt; sonst Zufallspartner
+    const frei = ORDER.filter(k => ![m.host.ch, m.guest.ch, m.host.partner, m.guest.partner].includes(k)); w.partner = frei[Math.floor(Math.random() * frei.length)];
+  }
   N.lastStart = m; N.lastEnd = null; netSend(m); N.again = { me: false, other: false };
   startVs(m.host, m.guest, 'host');
 }
@@ -344,8 +348,17 @@ export function startVs(me, them, role) {
   p.dname = me.name; c.dname = them.name;
   setG({ f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, net: role, events: [] });
-  N.rin = { b: 0, p: 0, k: 0, x: 0 }; N.last = now(); N.lastBits = -1;
+  N.rin = { b: 0, p: 0, k: 0, x: 0, t: 0 }; N.last = now(); N.lastBits = -1;
   G.ai = readRemote;
+  const tag = !!(me.partner && them.partner);
+  if (tag) {   // Tag-Team: gleiche Regeln wie gegen den Computer (kern/kampf.js), der Gast spiegelt nur
+    const p2 = makeFighter(me.partner, 200, 1, false), c2 = makeFighter(them.partner, 440, -1, true);
+    Object.assign(p2, { combos: p.combos, dmgMul: p.dmgMul, dname: me.name }); Object.assign(c2, { combos: c.combos, dmgMul: c.dmgMul, dname: them.name });
+    p2.gift = giftType(p2, c); c2.gift = giftType(c2, p);
+    Object.assign(G, { tag: true, bank: [p2, c2], siegeNoetig: 1, aiMaker: () => readRemote });
+    drawFace('bf0', p2.ch); drawFace('bf1', c2.ch);
+  }
+  document.body.classList.toggle('tag', tag);
   drawFace('face0', p.ch); drawFace('face1', c.ch);
   document.getElementById('name0').textContent = me.name;
   document.getElementById('name1').textContent = them.name;
@@ -354,18 +367,18 @@ export function startVs(me, them, role) {
   if (role === 'host') startRound();
 }
 export function readRemote() {
-  const b = N.rin.b, o = { l: b & 1, r: b & 2, u: b & 4, d: b & 8, pP: N.rin.p > 0, kP: N.rin.k > 0, xP: N.rin.x > 0 };
-  N.rin.p = N.rin.k = N.rin.x = 0; return o;
+  const b = N.rin.b, o = { l: b & 1, r: b & 2, u: b & 4, d: b & 8, pP: N.rin.p > 0, kP: N.rin.k > 0, xP: N.rin.x > 0, tP: N.rin.t > 0 };
+  N.rin.p = N.rin.k = N.rin.x = N.rin.t = 0; return o;
 }
 // Gastgeber → Gast: Spielstand 30× pro Sekunde (Effekte gehen nie verloren)
 export const r1 = v => Math.round(v * 10) / 10;
-export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp];
+export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch];
 export function sendSnapshot() {
   if (N.state !== 'ok') return;
   const since = G.frame - (G.lastSnap ?? -999), rate = G.phase === 'fight' ? NET.snapFight : NET.snapIdle;
   if (since < rate && !((G.events.length || N.urgent) && since >= 1)) return;   // Treffer, Effekte & Antwort auf Gast-Eingaben sofort, sonst im Takt
   const ok = netSend({ t: 'st', fr: G.frame, ph: G.phase, pt: G.phaseT, tm: G.timer, w: G.wins, sh: G.shake, lo: G.loser ? G.f.indexOf(G.loser) : -1,
-    f: [pack(G.f[0]), pack(G.f[1])], pj: G.projs.map(p => [r1(p.x), r1(p.y), p.vx, p.kind, p.t, p.r]), ev: G.events });
+    f: [pack(G.f[0]), pack(G.f[1])], bk: G.tag ? G.bank.map(b => b ? r1(b.hp) : 0) : undefined, pj: G.projs.map(p => [r1(p.x), r1(p.y), p.vx, p.kind, p.t, p.r]), ev: G.events });
   if (ok) { G.events = []; G.lastSnap = G.frame; N.urgent = false; }
   else if (G.events.length > 200) G.events.splice(0, G.events.length - 200);
 }
@@ -395,9 +408,17 @@ export function setFighter(f, A, B, a, since) {
   f.x = mir(x); f.y = y; f.dir = -A[2]; f.state = A[3]; f.t = Math.round(t);
   f.moveKey = A[5]; f.move = A[5] ? MOVES[A[5]] : null; f.hp = A[6]; f.meter = A[7]; f.walk = walk; if (A[9]) f.maxHp = A[9];
 }
-export function applyState(m, n, a, since) {
+// Tag-Team beim Gast: steht laut Spielstand die andere Figur im Ring, die eigenen Objekte tauschen
+export function tagSync(side, ch) {
+  if (!G.tag || !ch || G.f[side].ch === ch || !G.bank[side] || G.bank[side].ch !== ch) return;
+  const out = G.f[side]; G.f[side] = G.bank[side]; G.bank[side] = out; teamWechsel();
+}
+export function applyState(m, n, a, since, ohneMich) {
+  tagSync(1, m.f[0][10]); if (!ohneMich) tagSync(0, m.f[1][10]);
+  if (G.tag && m.bk) { G.bank[0].hp = m.bk[1]; G.bank[1].hp = m.bk[0]; }
   const [me, them] = G.f;
-  setFighter(me, m.f[1], n && n.f[1], a, since); setFighter(them, m.f[0], n && n.f[0], a, since);
+  if (!ohneMich) setFighter(me, m.f[1], n && n.f[1], a, since);
+  setFighter(them, m.f[0], n && n.f[0], a, since);
   G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[1], m.w[0]];
   if (G.shownSnap !== m) { G.shake = m.sh; G.shownSnap = m; }
   G.loser = m.lo === 1 ? me : m.lo === 0 ? them : null;
@@ -447,9 +468,9 @@ export function guestInterp() {
   // eigene Figur: so aktuell wie möglich (neuester Stand + höchstens 2 Bilder Vorausberechnung)
   G.oclock = Math.min(Math.max(G.rclock, est), last.fr + 2);
   const o = frameAt(G.rclock, 0, NET.oppAhead), me = frameAt(G.oclock, 1, 2);
-  const [meF, themF] = G.f;
-  applyState(o.m, o.n, o.a, o.since);
-  setFighter(meF, me.A, me.B, me.a, me.since);
+  applyState(o.m, o.n, o.a, o.since, true);
+  tagSync(0, me.A[10]);   // eigene Figur nach dem neuesten Stand
+  setFighter(G.f[0], me.A, me.B, me.a, me.since);
   let i = S2.length - 1; while (i > 0 && S2[i].fr > G.rclock) i--;
   if (i > 1) S2.splice(0, i - 1);
   if (G.evq && G.evq.length) { const due = G.evq.filter(q => q.fr <= G.rclock + 0.5); if (due.length) { G.evq = G.evq.filter(q => q.fr > G.rclock + 0.5); due.forEach(q => playEvent(q.e)); } }
@@ -458,8 +479,8 @@ export function guestStep() {
   G.frame++;
   const i = readHuman();
   const b = (i.r ? 1 : 0) | (i.l ? 2 : 0) | (i.u ? 4 : 0) | (i.d ? 8 : 0);   // links/rechts getauscht (gespiegelt)
-  const p = i.pP ? 1 : 0, k = i.kP ? 1 : 0, x = i.xP ? 1 : 0;
-  if (N.state === 'ok' && (b !== N.lastBits || p || k || x)) { if (netSend({ t: 'in', b, p, k, x })) N.lastBits = b; }
+  const p = i.pP ? 1 : 0, k = i.kP ? 1 : 0, x = i.xP ? 1 : 0, t = i.tP ? 1 : 0;
+  if (N.state === 'ok' && (b !== N.lastBits || p || k || x || t)) { if (netSend(t ? { t: 'in', b, p, k, x, w: 1 } : { t: 'in', b, p, k, x })) N.lastBits = b; }
   if (NET.interp) guestInterp();
   if (NET.trace && G.f) (window.__trG ||= []).push([performance.timeOrigin + now(), mir(G.f[1].x), mir(G.f[0].x), G.rclock ?? -1]);
   const [a, c] = G.f, mid = (a.x + c.x) / 2;
