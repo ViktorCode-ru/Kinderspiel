@@ -1,6 +1,6 @@
 import { GIFT_ICON, GROUND, SCL, VH, VW } from '../daten/spiel.js';
 import { OUT, drawFighter, heart, poly } from './figur.js';
-import { bg, lc, low } from './hintergrund.js';
+import { RES, bg, lc, low } from './hintergrund.js';
 import { G, makeFighter } from '../kern/kampf.js';
 import { T, TX } from '../lang.js';
 
@@ -20,23 +20,23 @@ export const CROWD = [['wolf', 42], ['baer', 92], ['ratte', 146], ['bock', 204],
   .map(([ch, x], i) => ({ ch, x, phase: i * 17, cheer: 0, sprites: null }));
 export function crowdSprites(c) {
   const mk = (state, tick) => {
-    const cv = document.createElement('canvas'); cv.width = 48; cv.height = 64; const g = cv.getContext('2d');
+    const cv = document.createElement('canvas'); cv.width = 48 * RES; cv.height = 64 * RES; const g = cv.getContext('2d'); g.scale(RES, RES);
     g.filter = 'saturate(0.7) brightness(0.93)';
     const f = makeFighter(c.ch, 0, c.x < 320 ? 1 : -1, false); f.state = state; f.seed = 0;
     g.save(); g.translate(24, 62); const k = 0.58 / SCL(c.ch); g.scale(k, k); drawFighter(g, f, 0, 0, tick); g.restore();
     return cv;
   };
-  return [mk('idle', 0), mk('victory', 0), mk('victory', 10)];
+  const s = [mk('idle', 0), mk('victory', 0), mk('victory', 10)]; s.res = RES; return s;
 }
 export function drawCrowd(camX, tick) {
   if (!CROWD_ON) return;
   for (const c of CROWD) {
     const sx = c.x - camX; if (sx < -30 || sx > VW + 30) continue;
-    c.sprites ||= crowdSprites(c);
+    if (!c.sprites || c.sprites.res !== RES) c.sprites = crowdSprites(c);
     if (c.cheer > 0) c.cheer--; else if (Math.random() < 0.002) c.cheer = 25;   // ab und zu ein kleiner Hüpfer
     let img = c.sprites[0], dy = Math.sin((tick + c.phase) * 0.05) * 0.8;
     if (c.cheer > 0) { img = c.sprites[1 + (Math.floor((tick + c.phase) / 6) % 2)]; dy = -Math.abs(Math.sin((tick + c.phase) * 0.25)) * 4; }
-    lc.drawImage(img, Math.round(sx - 24), Math.round(104 + dy));
+    lc.drawImage(img, Math.round(sx - 24), Math.round(104 + dy), 48, 64);
   }
 }
 export function crowdReact(x, all) { for (const c of CROWD) if (all || Math.abs(c.x - x) < 220) c.cheer = Math.max(c.cheer, 35 + (Math.random() * 25 | 0)); }
@@ -49,8 +49,9 @@ export function render() {
   const tick = G ? G.frame : ++menuTick;
   const camX = G ? G.camX : 120;
   const shX = G && G.shake ? (Math.random() - 0.5) * 4 : 0, shY = G && G.shake ? (Math.random() - 0.5) * 3 : 0;
-  lc.setTransform(1, 0, 0, 1, Math.round(shX), Math.round(shY));
-  lc.drawImage(bg, -Math.round(camX), 0);
+  lc.setTransform(1, 0, 0, 1, Math.round(shX * RES), Math.round(shY * RES));
+  lc.drawImage(bg, -Math.round(camX * RES), 0);
+  lc.setTransform(RES, 0, 0, RES, Math.round(shX * RES), Math.round(shY * RES));   // ab hier in Spielwelt-Koordinaten
   drawCrowd(camX, tick);
   if (G) {
     // Schatten

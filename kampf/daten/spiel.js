@@ -1,4 +1,5 @@
 import { CHARS, NERDS, TEACHERS } from '../inhalt/tiere/index.js';
+
 // ============================================================
 //  Pausenhof-Champions – 2D-Kampfspiel im 16-Bit-Stil
 // ============================================================

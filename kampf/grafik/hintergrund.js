@@ -8,9 +8,12 @@ import { T } from '../lang.js';
 export const low = document.createElement('canvas'); 
 low.width = VW; low.height = VH;
 export const lc = low.getContext('2d');
-export const bg = document.createElement('canvas'); bg.width = STAGE_W; bg.height = VH; 
+export const bg = document.createElement('canvas'); bg.width = STAGE_W; bg.height = VH;
+// Auflösung des Spielbilds: 1 = Pixel-Stil (400×225), 2 = Comic-HD (800×450). Die Spielwelt rechnet immer in 400×225.
+export let RES = 1;
+export function setRes(r) { RES = r; low.width = VW * r; low.height = VH * r; bg.width = STAGE_W * r; bg.height = VH * r; drawBg(); }
 export function drawBg() {
-  const g = bg.getContext('2d');
+  const g = bg.getContext('2d'); g.setTransform(RES, 0, 0, RES, 0, 0);
   const sky = g.createLinearGradient(0, 0, 0, 150); sky.addColorStop(0, '#6ec3f4'); sky.addColorStop(1, '#d4f1ff');
   g.fillStyle = sky; g.fillRect(0, 0, STAGE_W, 160);
   g.fillStyle = '#ffffff';

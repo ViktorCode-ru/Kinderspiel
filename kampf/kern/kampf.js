@@ -1,6 +1,6 @@
-import { zufallsKleidung } from '../inhalt/kleider/index.js';
 import { CAMPAIGN, GROUND, HP, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
 import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
+import { zufallsKleidung } from '../inhalt/kleider/index.js';
 import { keys } from '../inhalt/sprueche.js';
 import { CHARS, ORDER } from '../inhalt/tiere/index.js';
 import { lerp } from './mathe.js';

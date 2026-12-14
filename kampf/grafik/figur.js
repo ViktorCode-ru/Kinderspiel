@@ -1,6 +1,6 @@
-import { KLEIDUNG, SCHUHE } from '../inhalt/kleider/index.js';
 import { GROUND } from '../daten/spiel.js';
 import { POSEN } from '../inhalt/angriffe/index.js';
+import { KLEIDUNG, SCHUHE } from '../inhalt/kleider/index.js';
 import { CHARS, HINTEN, KOEPFE } from '../inhalt/tiere/index.js';
 import { lerp } from '../kern/mathe.js';
 

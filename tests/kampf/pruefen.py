@@ -19,7 +19,7 @@ B = lambda n: ['python3', os.path.join(HERE, 'browser', n + '.py')]
 STUFEN = [
     ('Daten', [('daten', ['node', os.path.join(HERE, 'daten_pruefen.mjs')])]),
     ('Kern', [('aufnahme_node', ['node', os.path.join(HERE, 'aufnahme_node.mjs')]), ('steckbriefe', ['node', os.path.join(HERE, 'steckbriefe_node.mjs')])]),
-    ('Browser', [('aufnahme_browser', ['python3', os.path.join(HERE, 'aufnahme_browser.py')]), ('figuren_bild', B('figuren_bild'))] +
+    ('Browser', [('aufnahme_browser', ['python3', os.path.join(HERE, 'aufnahme_browser.py')]), ('figuren_bild', B('figuren_bild')), ('szene_ab', B('szene_ab'))] +
                 [(n, B(n)) for n in ['tricks', 'auftritt_ende', 'kombos_block', 'kampagne', 'sprachen_profile', 'sprueche', 'ki_stufen']]),
     ('Netz', [(n, B(n)) for n in ['mp_lokal', 'mp_unterbrechung', 'effekte_gast', 'mp_server', 'mp_server_unterbrechung']]),
     ('Leistung', [('leistung', B('leistung'))]),
