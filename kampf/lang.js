@@ -215,7 +215,7 @@ const TEXTS = {
 const SPEECH = { de: 'de-DE', en: 'en-US', fr: 'fr-FR', it: 'it-IT', ru: 'ru-RU' };
 
 function detect() {
-  const forced = new URLSearchParams(location.search).get('lang');
+  const forced = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null);
   if (forced && TEXTS[forced]) return forced;
   for (const l of navigator.languages || [navigator.language || 'en']) {
     const k = String(l).slice(0, 2).toLowerCase();

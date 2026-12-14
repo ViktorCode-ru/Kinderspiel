@@ -1,0 +1,388 @@
+import { CAMPAIGN, CHARS, COMBOS, GROUND, HP, MOVES, ORDER, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
+import { lerp } from './mathe.js';
+import { combosFor, giftType } from './speicher.js';
+import { diffT, makeAI } from '../ki/ki.js';
+
+// ============================================================
+//  Kämpfer-Logik
+// ============================================================
+export function makeFighter(ch, x, dir, isCpu) {
+  return { ch, sc: SCL(ch), kind: CHARS[ch].kind || 'kid', gift: 'kiss', x, y: 0, vx: 0, vy: 0, dir, state: 'idle', t: 0, move: null, moveKey: '', done: [], hp: HP, maxHp: HP, meter: 0,
+    stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, dmgMul: 1, projCool: 0 };
+}
+export let G = null;   // laufendes Match
+export function setG(v) { G = v; }
+// Verbindung zur Außenwelt: Bildschirm, Ton, Eingabe und Netz hängen sich hier ein (main.js).
+// Ohne sie läuft der Kampf genauso – z. B. in Node für die Kampf-Aufnahme.
+const nop = () => {};
+export const io = {
+  say: nop, banner: nop, hideAll: nop, crowdReact: nop, vibrate: nop, stopSpeech: nop, resetRemote: nop,
+  fightStarted: nop, matchOver: nop,
+  readHuman: () => ({ l: 0, r: 0, u: 0, d: 0, pP: 0, kP: 0, xP: 0 }),
+  sfx: new Proxy({}, { get: () => nop }),
+};
+// Spiel-Zufall (Computergegner, Sprüche) getrennt vom optischen Zufall (Funken, Staub, Zuschauer):
+// so lässt sich ein Kampf für die Kampf-Aufnahme mit festem Startwert exakt wiederholen
+export let rnd = Math.random;
+export function seedRnd(n) {
+  let a = n >>> 0;
+  rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+export function startMove(f, key) {
+  let m = MOVES[key];
+  if (key === 'special') { key = CHARS[f.ch].special.type === 'dash' ? 'dash' : 'proj'; m = MOVES[key]; f.special = true; }
+  else f.special = false;
+  if (key === 'kiss') { if (f.meter < 100) return; f.meter = 0; f.kissHit = false; }
+  if (key === 'proj' && G.projs.some(p => p.owner === f)) { key = 'kick'; m = MOVES.kick; f.special = false; }
+  f.state = 'attack'; f.move = m; f.moveKey = key; f.t = 0; f.done = []; f.queued = null;
+  if (!m.air) f.vx = 0;
+  if (m.launch) { f.vy = m.launch.vy; f.vx = m.launch.vx * f.dir; f.y = -1; }
+  if (key === 'wurf') { f.grabFrom = G.frame; addWord('@w.hajime', f.x, GROUND + f.y - 82 * f.sc, '#ffeb3b', 1.2, '#b71c1c'); }
+  const label = f.special ? '@sp.' + f.ch : (m.name ? '@c.' + key : null);
+  if (label) addWord(label, f.x, GROUND + f.y - 82 * f.sc, '#ffffff', 1.1, '#5e35b1');
+  io.sfx.whoosh();
+}
+export function canAct(f) { return ['idle', 'walk', 'crouch', 'block'].includes(f.state); }
+export function onPress(f, b, frame) {
+  if (b === 'p') f.lastP = G ? G.frame : frame;   // für das Befreien aus dem Judo-Wurf
+  if (f.state === 'hit' || STILL.includes(f.state)) return;
+  f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift();
+  const grounded = f.y >= 0;
+  if (!(f.state === 'attack' && (['kiss', 'hammer', 'salto', 'bombe', 'bombeLand'].includes(f.moveKey) || f.move?.launch))) {
+    for (const cb of f.combos) {
+      if (!!cb.air === grounded) continue;
+      const n = cb.seq.length, last = f.buffer.slice(-n);
+      if (last.length < n || last.map(x => x.b).join('') !== cb.seq) continue;
+      let ok = true; for (let i = 1; i < n; i++) if (last[i].frame - last[i - 1].frame > 22) ok = false;
+      if (ok) { f.buffer = []; startMove(f, cb.move); return; }
+    }
+  }
+  if (canAct(f)) {
+    if (!grounded) return;
+    if (b === 'k' && f.state === 'crouch') startMove(f, 'lowkick');
+    else startMove(f, b === 'p' ? 'punch' : 'kick');
+  } else if (f.state === 'jump') {
+    startMove(f, 'airkick');
+  } else if (f.state === 'attack') f.queued = b;
+}
+export function pushDir(f, b, frame) { if (f.state === 'hit' || STILL.includes(f.state)) return; f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift(); }
+export function updateFighter(f, inp, opp, frame) {
+  {  // Richtungs-Tipper für Kombos merken (nur beim Drücken, nicht beim Halten)
+    const fw = !!(f.dir === 1 ? inp.r : inp.l), dn = !!inp.d, up = !!inp.u;
+    if (fw && !f.pF) pushDir(f, 'F', frame); if (dn && !f.pD) pushDir(f, 'D', frame); if (up && !f.pU) pushDir(f, 'U', frame);
+    f.pF = fw; f.pD = dn; f.pU = up;
+  }
+  if (inp.pP) onPress(f, 'p', frame);
+  if (inp.kP) onPress(f, 'k', frame);
+  if (inp.xP) f.kissBuf = 24;   // Kuss-Druck kurz merken, falls die Figur gerade beschäftigt ist
+  if (f.kissBuf > 0) { f.kissBuf--; if (f.meter >= 100 && canAct(f) && f.y >= 0) { f.kissBuf = 0; startMove(f, 'kiss'); } }
+  const grounded = f.y >= 0;
+  const fwd = f.dir === 1 ? inp.r : inp.l, back = f.dir === 1 ? inp.l : inp.r;
+  f.t++;
+  f.inv = f.state === 'attack' && !!f.move?.inv && f.t >= f.move.inv[0] && f.t < f.move.inv[1];   // Purzelbaum/Salto: nicht treffbar
+
+  if (STILL.includes(f.state)) { f.vx = 0; }
+  else if (f.state === 'hit') {
+    f.stun--; f.vx *= 0.85;
+    if (f.stun <= 0 && grounded) { f.state = 'idle'; f.t = 0; }
+  } else if (f.state === 'attack' && !f.move) { f.state = 'idle'; f.t = 0;   // Schutz: ungültiger Zustand darf die Spielschleife nie anhalten
+  } else if (f.state === 'attack') {
+    const m = f.move;
+    if (m.dash) f.vx = (f.t >= m.dash[0] && f.t < m.dash[1]) ? m.dash[2] * f.dir : f.vx * 0.7;
+    if (f.moveKey === 'hammer') { if (f.t === 1) f.vy = Math.min(f.vy, -1.5); if (f.t === 12) f.vy = 5; }
+    if (f.moveKey === 'salto' && f.t === 1) { f.vy = Math.min(f.vy, -3.6); f.vx = 1.8 * f.dir; }
+    if (f.moveKey === 'bombe') { if (f.t === 1) { f.vy = Math.min(f.vy, -2.2); f.vx = 0.5 * f.dir; } else if (f.t > 8) f.vy += 0.55; }
+    if (m.spawnAt && f.t === m.spawnAt) spawnProj(f);
+    if (!m.air && !m.launch && grounded) f.vx *= 0.8;
+    if (f.t >= m.total && grounded) {
+      if (f.moveKey === 'kiss' && !f.kissHit) { f.meter = 50; addWord('@w.miss', f.x, GROUND - 80 * f.sc, '#f48fb1', 0.9); }
+      f.state = 'idle'; f.t = 0; f.move = null;
+      if (f.queued) { const q = f.queued; f.queued = null; startMove(f, q === 'p' ? 'punch' : 'kick'); }
+    }
+  } else if (grounded) {
+    f.blocking = false;
+    if (inp.u) { f.state = 'jump'; f.t = 0; f.vy = -6.4; f.y = -1; f.vx = fwd ? 2.2 * f.dir : back ? -2 * f.dir : 0; io.sfx.jump(); }
+    else if (inp.d) { f.state = 'crouch'; f.vx = 0; f.blocking = back; }
+    else if (fwd) { f.state = 'walk'; f.vx = 1.7 * f.dir; f.walk += 0.22; }
+    else if (back) { f.state = 'walk'; f.vx = -1.35 * f.dir; f.walk -= 0.18; f.blocking = true; }
+    else { f.state = 'idle'; f.vx = 0; }
+    if (f.blocking && opp.state === 'attack' && Math.abs(opp.x - f.x) < 70 && f.state !== 'crouch') f.state = 'block';
+  }
+  // Physik
+  if (!grounded || f.vy < 0) {
+    f.vy += 0.32; f.y += f.vy;
+    if (f.y >= 0) {
+      f.y = 0; f.vy = 0; addDust(f.x);
+      if (f.state === 'attack' && f.moveKey === 'bombe') { startMove(f, 'bombeLand'); bombeFx(f); }
+      else if (f.state === 'jump' || (f.state === 'attack' && (f.move.air || f.move.launch))) { f.state = 'idle'; f.t = 0; f.move = null; f.vx = 0; }
+      if (f.state === 'hit') f.vx *= 0.5;
+    }
+  }
+  f.x += f.vx;
+  f.x = Math.max(16, Math.min(STAGE_W - 16, f.x));
+  if (f.y >= 0 && ['idle', 'walk', 'crouch', 'block'].includes(f.state)) f.dir = opp.x >= f.x ? 1 : -1;
+}
+export function bombeFx(f) {   // Popo-Bombe schlägt auf: Schockwelle
+  addWord('@w.bumm', f.x, GROUND - 62 * f.sc, '#ff7043', 1.4, '#3e2723');
+  addBurst({ x: f.x, y: GROUND - 4, t: 0, life: 16, size: 26, col: '#ffcc80' });
+  for (let i = 0; i < 14; i++) addPart({ type: 'dust', x: f.x + (i - 6.5) * 4, y: GROUND - 1, vx: (i - 6.5) * 0.35, vy: -Math.random() * 1.4, life: 26 });
+  G.shake = 10; io.sfx.big();
+}
+export function box(f) {   // Trefferfläche des Verteidigers (relativ zum Boden)
+  const top = (f.state === 'crouch' || f.state === 'giveup' ? -34 : -68) * f.sc;
+  return { x0: f.x - 11 * f.sc, x1: f.x + 11 * f.sc, y0: GROUND + f.y + top, y1: GROUND + f.y };
+}
+export function checkHits(a, d) {
+  if (a.state !== 'attack' || d.inv) return;
+  const m = a.move;
+  m.hits.forEach((h, i) => {
+    if (a.done.includes(i) || a.t < h.at || a.t >= h.at + h.len) return;
+    if (d.state === 'giveup' || d.state === 'victory') return;
+    const xa = m.both ? a.x - m.reach * a.sc : a.x + a.dir * 6 * a.sc, xb = a.x + (m.both ? 1 : a.dir) * m.reach * a.sc;   // Schockwelle trifft beidseitig
+    const z = ZONES[m.zone], y0 = GROUND + a.y + z[0] * a.sc, y1 = GROUND + a.y + z[1] * a.sc;
+    const b = box(d);
+    if (Math.max(Math.min(xa, xb), b.x0) > Math.min(Math.max(xa, xb), b.x1)) return;
+    if (Math.max(y0, b.y0) > Math.min(y1, b.y1)) return;
+    a.done.push(i);
+    applyHit(a, d, h, d.x - a.dir * 8, Math.max(y0, b.y0) + 8);
+  });
+}
+export const WORDS = ['@hit0', '@hit1', '@hit2', '@hit3', '@hit4', '@hit5', '@hit6'];
+export function applyHit(a, d, h, hx, hy) {
+  if (h.grab) {   // Judo-Wurf: nicht blockbar, aber mit 👊 im richtigen Moment befreien
+    if (d.y < 0 || d.state === 'giveup') return;
+    if ((d.lastP ?? -999) >= a.grabFrom) {
+      addWord('@w.free', d.x, hy - 14, '#80deea', 1.2); d.vx = 3.5 * a.dir; a.vx = -2 * a.dir; d.state = 'idle'; io.sfx.block(); return;
+    }
+    d.hp -= h.dmg * a.dmgMul; d.state = 'hit'; d.t = 0; d.move = null; d.stun = 46; d.y = -1; d.vy = -6.5; d.vx = -a.dir * 2.6;
+    addWord('@w.ippon', d.x, hy - 20, '#ffeb3b', 1.5, '#b71c1c'); addBurst({ x: hx, y: hy, t: 0, life: 16, size: 20, col: '#ff5722' });
+    io.sfx.big(); G.shake = 12; G.hitstop = 6; a.meter = Math.min(100, a.meter + 12); d.meter = Math.min(100, d.meter + 5);
+    if (d.hp <= 0) { d.hp = 0; roundEnd(a, 'hp'); }
+    return;
+  }
+  if (h.kiss) {
+    if (d.blocking && d.y >= 0) { addWord('@w.no', d.x, hy - 10, '#ffffff', 1); a.meter = 50; a.kissHit = true; io.sfx.block(); return; }
+    a.kissHit = true;
+    if (a.gift === 'apple') { io.sfx.win(); addWord('@w.apple', d.x, hy - 16, '#ff5252', 1.4); }
+    else if (a.gift === 'star') { io.sfx.win(); addWord('@w.star', d.x, hy - 16, '#ffd600', 1.3); }
+    else { io.sfx.kiss(); addWord('@w.kiss', d.x, hy - 16, '#ff4081', 1.4); }
+    for (let i = 0; i < 12; i++) addPart({ type: 'heart', x: hx, y: hy - 6, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5 - 0.5, life: 60 });
+    roundEnd(a, 'kiss'); return;
+  }
+  const dmg = h.dmg * a.dmgMul, zone = h.zone || (a.move ? a.move.zone : 'mid'), anim = a.move ? a.move.anim : 'punch';
+  const kd = a.move?.both ? (Math.sign(d.x - a.x) || a.dir) : a.dir;   // Stoßrichtung
+  const crouching = d.state === 'crouch' || (d.state === 'block' && d.pD);
+  if (d.blocking && d.y >= 0 && d.state !== 'hit' && !(zone === 'low' && !crouching) && !(zone === 'over' && crouching)) {
+    d.hp -= dmg * 0.15; d.vx = 2.5 * kd; d.state = 'block'; d.t = 0;
+    addWord('@w.block', d.x, hy - 8, '#90caf9', 0.8); addBurst({ x: hx, y: hy, t: 0, life: 8, size: 7, col: '#90caf9' });
+    io.sfx.block(); G.hitstop = 2;
+  } else {
+    d.hp -= dmg; d.state = 'hit'; d.t = 0; d.move = null; d.stun = 14 + (h.knock > 5 ? 10 : 0);
+    d.vx = h.knock * kd * 0.7; if (d.y < 0 || h.knock > 5) { d.vy = Math.min(d.vy, -2.8); if (d.y >= 0) d.y = -1; }
+    const big = h.dmg >= 10;
+    addBurst({ x: hx, y: hy, t: 0, life: big ? 14 : 10, size: big ? 18 : 12, col: big ? '#ff5722' : '#ffeb3b' });
+    for (let i = 0; i < (big ? 10 : 5); i++) addPart({ type: 'spark', x: hx, y: hy, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.7) * 4, life: 16 });
+    addWord(WORDS[Math.floor(Math.random() * WORDS.length)], hx, hy - 6, big ? '#ff7043' : '#ffeb3b', big ? 1.3 : 1);
+    big ? io.sfx.big() : (anim === 'kick' || anim === 'lowkick' ? io.sfx.kick() : io.sfx.punch());
+    if (h.trip) { d.vy = -3.6; d.y = -1; d.stun = 34; addWord('@w.rums', d.x, GROUND - 30 * d.sc, '#ffab40', 1.1); }
+    G.hitstop = big ? 7 : 3; G.shake = big ? 10 : 4;
+    a.meter = Math.min(100, a.meter + 12); d.meter = Math.min(100, d.meter + 5);
+    if (!d.cpu) io.vibrate(big ? 60 : 25);
+  }
+  if (d.hp <= 0) { d.hp = 0; roundEnd(a, 'hp'); }
+}
+export function spawnProj(f) {
+  const fx = CHARS[f.ch].special.fx;
+  const R = { fire: 9, gust: 15, water: 12, mud: 11, spit: 9, plane: 9, book: 9, calc: 9, eraser: 10 }[fx] || 10;
+  G.projs.push({ owner: f, kind: fx, x: f.x + f.dir * 22 * f.sc, y: GROUND + f.y - 42 * f.sc, vx: (fx === 'fire' ? 3.8 : 3.2) * f.dir,
+    dmg: fx === 'fire' ? 12 : f.kind === 'teacher' ? 13 : 11, r: R * (f.kind === 'teacher' ? 1.2 : 1), t: 0 });
+  io.sfx.fire();
+}
+export function updateProjs() {
+  for (let i = G.projs.length - 1; i >= 0; i--) {
+    const p = G.projs[i]; p.x += p.vx; p.t++;
+    const d = p.owner === G.f[0] ? G.f[1] : G.f[0];
+    const b = box(d);
+    let gone = p.x < -20 || p.x > STAGE_W + 20;
+    if (!gone && G.phase === 'fight' && p.x + p.r > b.x0 && p.x - p.r < b.x1 && p.y + p.r > b.y0 && p.y - p.r < b.y1 && d.state !== 'giveup' && !d.inv) {
+      applyHit(p.owner, d, { dmg: p.dmg, knock: 6, zone: 'mid' }, p.x, p.y); gone = true;
+    }
+    for (const q of G.projs) if (q !== p && q.owner !== p.owner && Math.abs(q.x - p.x) < p.r + q.r) {
+      addWord('@w.puff', p.x, p.y - 10, '#ffffff', 1); q.x = -999; gone = true;
+    }
+    if (gone) G.projs.splice(i, 1);
+  }
+}
+// ============================================================
+//  Effekte
+// ============================================================
+export function emit(ev) { if (G && G.net === 'host') G.events.push(ev); }
+export function addWord(text, x, y, col, scale = 1, stroke = '#000', args) {
+  if (!G) return;
+  G.words.push({ text, args, x, y, col, scale, stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 });
+  emit({ k: 'w', text, args, x, y, col, scale, stroke });
+  io.crowdReact(x);
+}
+export function addBurst(b) { G.bursts.push(b); emit(Object.assign({ k: 'u' }, b)); }
+export function addPart(q) { G.parts.push(q); emit(Object.assign({ k: 'q' }, q)); }
+export function addDust(x) { if (G) for (let i = 0; i < 6; i++) addPart({ type: 'dust', x: x + (Math.random() - 0.5) * 14, y: GROUND - 1, vx: (Math.random() - 0.5) * 1.5, vy: -Math.random() * 0.8, life: 22 }); }
+// ============================================================
+//  Match- und Runden-Ablauf
+// ============================================================
+export const S = { profile: null, ch: null, mode: 'leicht', stage: 1 };
+export function opponentFor(ch, stage) { const others = ORDER.filter(c => c !== ch); return others[(stage - 1) % others.length]; }
+export function startFight(o) {
+  const mode = S.mode;
+  const p = makeFighter(S.ch, 260, 1, false), c = makeFighter(o.opp, 380, -1, true);
+  p.combos = combosFor(mode, S.profile);
+  p.dmgMul = { leicht: 1.8, mittel: 1.5 }[mode] || 1;
+  const t = diffT(o.level, mode), over = mode === 'monster' ? (o.level - 1) / 19 : 0;
+  c.dmgMul = (mode === 'leicht' ? lerp(0.4, 0.55, t) : mode === 'mittel' ? lerp(0.55, 0.95, t) : lerp(0.8, 1.4, t)) * (1 + 0.25 * over);
+  c.boss = !!o.boss; c.title = o.title || null;
+  c.maxHp = c.hp = Math.round(HP * (o.hpMul || 1) * (1 + 0.3 * over));
+  p.gift = giftType(p, c); c.gift = giftType(c, p);
+  p.dname = S.pname; c.dname = '@ch.' + c.ch;
+  G = { f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
+    projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, lost: 0 };
+  G.ai = makeAI(c, p, o.level, mode);
+  io.fightStarted(p, c);
+  startRound();
+}
+export function startMatch(stage) {
+  S.camp = false; S.stage = stage;
+  startFight({ opp: opponentFor(S.ch, stage), level: stage, boss: stage % 5 === 0, hpMul: stage % 5 === 0 ? 1.2 : 1 });
+}
+export function startCamp(i) {
+  S.camp = true; S.node = i;
+  const n = CAMPAIGN[i], level = n.final ? 20 : 1 + Math.round(i * 19 / 20);
+  startFight({ opp: n.opp, level, boss: n.teacher || n.final, hpMul: n.final ? 1.6 : n.teacher ? 1.3 : 1, title: n.final ? 'final' : n.teacher ? 'teacher' : null });
+}
+export function startRound() {
+  const [p, c] = G.f;
+  Object.assign(p, { x: 260, y: 0, vx: 0, vy: 0, dir: 1, state: 'idle', t: 0, move: null, hp: p.maxHp, stun: 0, buffer: [], queued: null });
+  Object.assign(c, { x: 380, y: 0, vx: 0, vy: 0, dir: -1, state: 'idle', t: 0, move: null, hp: c.maxHp, stun: 0, buffer: [], queued: null });
+  G.projs = []; G.timer = ROUND_TIME * 60; G.phase = 'intro'; G.phaseT = 0; G.camX = 120;
+  if (G.net) io.resetRemote();
+  const c1 = G.f[1], first = G.round === 1;
+  let b = '@b.round', sp = '@s.r' + Math.min(5, G.round), a = { n: G.round };
+  if (first && c1.title === 'teacher') { b = '@b.teacher'; sp = '@s.teacher'; a = { n: '@ch.' + c1.ch }; }
+  else if (first && c1.title === 'final') { b = '@b.final'; sp = '@s.final'; }
+  else if (first && c1.boss) { b = '@b.boss'; sp = '@s.boss'; }
+  G.taunt = null; G.bubble = null;
+  G.tIntro = first && !G.net && (c1.title === 'teacher' || c1.title === 'final');   // Lehrer/Friedrich treten auf
+  io.banner(b, a); io.say(sp, 1.4, a);
+}
+export function roundEnd(winner, kind) {
+  if (G.phase !== 'fight') return;
+  G.phase = 'end'; G.phaseT = 0;
+  const loser = winner === G.f[0] ? G.f[1] : G.f[0];
+  loser.state = 'giveup'; loser.t = 0; loser.vx = 0; loser.move = null;
+  if (winner.state !== 'attack') { winner.state = 'idle'; }
+  G.winner = winner; G.loser = loser; G.endKind = kind;
+  if (winner) G.wins[winner === G.f[0] ? 0 : 1]++;
+  G.final = G.wins[0] >= 2 || G.wins[1] >= 2;   // letzte Runde → Tanz + Buch
+  setTimeout(() => io.say('@s.stop', 1.8), kind === 'kiss' ? 500 : 150);
+  io.crowdReact(0, true);
+  taunt(winner, kind);
+}
+// Wer gewinnt, sagt einen Spruch (gegen den Computer nur, wenn der Spieler verliert; im Mehrspieler ohne "Looooser")
+export let lastTaunt = null;
+export function taunt(winner, kind) {
+  if (!winner || (!G.net && winner !== G.f[1])) return;
+  const pool = ['tg0', 'tg1', 'tg3', 'tg4', 'tg5', 'tg6', 'tg7', 'tg8'];
+  if (!G.net) pool.push('tg2');
+  const extra = winner.kind === 'nerd' ? 'tgNerd' : winner.kind === 'teacher' ? 'tgTeacher' : winner.kind === 'boss' ? 'tgBoss' : null;
+  if (extra) pool.push(extra, extra);
+  const opts = pool.filter(k => k !== lastTaunt);
+  const key = opts[Math.floor(rnd() * opts.length)];
+  lastTaunt = key;
+  G.taunt = { key, w: G.f.indexOf(winner) }; G.lastTaunt = key;
+  emit({ k: 'tn', key, w: G.taunt.w });
+  setTimeout(() => { if (G && G.taunt && G.taunt.key === key) io.say('@' + key, 1.3); }, kind === 'kiss' ? 1700 : 1300);
+}
+export function roundTimeout() {
+  const [p, c] = G.f;
+  if (Math.abs(p.hp - c.hp) < 0.5) { G.phase = 'end'; G.phaseT = 0; G.winner = null; G.loser = null; io.banner('@b.draw'); return; }
+  roundEnd(p.hp > c.hp ? p : c, 'time');
+}
+export function afterRound() {
+  if (G.wins[0] >= 2 || G.wins[1] >= 2) { endMatch(G.wins[0] >= 2); return; }
+  G.round++; startRound();
+}
+export function endMatch(won) {   // Anzeige, Fortschritt und Netz übernimmt die Oberfläche (io.matchOver)
+  G.phase = 'over';
+  io.matchOver(won);
+}
+export function ageFx() {
+  G.words.forEach(w => w.t++); G.words = G.words.filter(w => w.t < 45);
+  G.bursts.forEach(b => b.t++); G.bursts = G.bursts.filter(b => b.t < b.life);
+  for (const q of G.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.type === 'heart' ? -0.02 : 0.15; q.life--; }
+  G.parts = G.parts.filter(q => q.life > 0);
+  if (G.shake > 0) G.shake--;
+}
+// Auftritt vor Lehrer-Kämpfen: Lehrer zeigt mit dem Finger, dann erhobener Zeigefinger; Tippen überspringt
+export function introStep(p, c, tap) {
+  const L = c.ch === 'rentier' ? ['inF1', 'inF2'] : ['in1', 'in2'];
+  if (G.phaseT > 12 && G.phaseT < 225 && tap) { G.phaseT = 225; io.stopSpeech(); }
+  const t = G.phaseT;
+  if (t === 55) { io.hideAll(); c.state = 'intro_point'; c.t = 0; G.bubble = { key: L[0], w: 1 }; io.say('@' + L[0], 0.7); }
+  if (t === 62) { p.state = 'scared'; p.t = 0; }
+  if (t === 140) { c.state = 'intro_wag'; c.t = 0; G.bubble = { key: L[1], w: 1 }; io.say('@' + L[1], 0.7); }
+  if (t === 225) { c.state = 'idle'; c.t = 0; p.state = 'idle'; p.t = 0; G.bubble = null; }
+}
+export function simStep() {
+  if (!G || G.phase === 'over') return;
+  G.frame++;
+  const [p, c] = G.f;
+  if (G.hitstop > 0) { G.hitstop--; return; }
+  G.phaseT++;
+  const raw = io.readHuman(), tap = raw.pP || raw.kP || raw.xP;
+  if (G.phase === 'intro') {
+    const TI = G.tIntro, goAt = TI ? (c.ch === 'rentier' ? 270 : 230) : 80, hintAt = TI ? 225 : 40;
+    if (TI) introStep(p, c, tap);
+    if (G.phaseT === hintAt && G.round === 1 && c.ch === 'rentier' && !G.net) io.banner('@b.grabHint');
+    if (G.phaseT === goAt) { io.banner('@b.go'); io.say('@s.go', 1.6); }
+    if (G.phaseT >= goAt + 30) { G.phase = 'fight'; io.hideAll(); G.bubble = null; }
+  }
+  const fighting = G.phase === 'fight';
+  const none = { l: 0, r: 0, u: 0, d: 0, pP: 0, kP: 0, xP: 0 };
+  const ip = fighting ? raw : none;
+  const ic = fighting ? G.ai(G.frame) : none;
+  updateFighter(p, ip, c, G.frame); updateFighter(c, ic, p, G.frame);
+  // nicht ineinander laufen, max. Abstand
+  if (p.y >= -20 && c.y >= -20) {
+    const dx = c.x - p.x, min = 12 * (p.sc + c.sc);
+    if (Math.abs(dx) < min) { const push = (min - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1); p.x -= push; c.x += push; }
+  }
+  const maxD = 300;
+  if (c.x - p.x > maxD) { const m = (c.x + p.x) / 2; p.x = m - maxD / 2; c.x = m + maxD / 2; }
+  if (p.x - c.x > maxD) { const m = (c.x + p.x) / 2; c.x = m - maxD / 2; p.x = m + maxD / 2; }
+  for (const f of G.f) f.x = Math.max(16, Math.min(STAGE_W - 16, f.x));
+  if (fighting) { checkHits(p, c); checkHits(c, p); }
+  updateProjs();
+  if (fighting) { G.timer--; if (G.timer <= 0) roundTimeout(); }
+  if (G.phase === 'end') {
+    const fin = G.final && G.winner, endAt = fin ? 330 : 190;
+    if (G.phaseT === 45 && G.winner) { G.winner.state = fin ? 'dance' : 'victory'; G.winner.t = 0; }
+    if (fin && G.loser && G.loser.state === 'giveup' && G.loser.y >= 0 && G.phaseT >= (G.endKind === 'kiss' ? 80 : 50)) { G.loser.state = 'read'; G.loser.t = 0; }
+    if (fin && G.loser && G.phaseT > 20) {   // Platz schaffen, damit Tanz und Buch nicht übereinander liegen
+      const Wn = G.winner, L = G.loser, gap = 36 * (Wn.sc + L.sc), dx = L.x - Wn.x, need = gap - Math.abs(dx);
+      if (need > 0) {
+        const dir = dx >= 0 ? 1 : -1, nx = Math.max(16, Math.min(STAGE_W - 16, L.x + dir * Math.min(2, need)));
+        if (nx === L.x) Wn.x = Math.max(16, Math.min(STAGE_W - 16, Wn.x - dir * Math.min(2, need))); else L.x = nx;
+      }
+    }
+    if (G.phaseT === 60 && G.winner) io.banner('@b.winner', { n: G.winner.dname }, true);
+    if (fin && !G.net && G.phaseT > 100 && tap) G.phaseT = endAt;   // Tippen = weiter
+    if (G.phaseT >= endAt) { afterRound(); if (!G || G.phase === 'over') return; }
+  }
+  // Kamera
+  const mid = (p.x + c.x) / 2;
+  G.camX += (Math.max(0, Math.min(STAGE_W - VW, mid - VW / 2)) - G.camX) * 0.12;
+  // Effekte altern
+  G.words.forEach(w => w.t++); G.words = G.words.filter(w => w.t < 45);
+  G.bursts.forEach(b => b.t++); G.bursts = G.bursts.filter(b => b.t < b.life);
+  for (const q of G.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.type === 'heart' ? -0.02 : 0.15; q.life--; }
+  G.parts = G.parts.filter(q => q.life > 0);
+  if (G.shake > 0) G.shake--;
+}

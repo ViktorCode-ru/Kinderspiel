@@ -1,0 +1,288 @@
+import { CAMPAIGN, CHARS, MOVES, ORDER, STAGES, TEACHERS, TRICKS, TRICK_KEYS } from '../daten/spiel.js';
+import { drawFighter } from '../grafik/figur.js';
+import { drawBg } from '../grafik/hintergrund.js';
+import { drawFace, portrait } from '../grafik/szene.js';
+import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startMatch } from '../kern/kampf.js';
+import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
+import { T, TX } from '../lang.js';
+import { netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
+import { hasTouch } from './steuerung.js';
+import { actx, initAudio, master, say, sfx } from './ton.js';
+
+export function newTricks() {   // noch nicht vorgestellte, aber freigeschaltete Tricks
+  save.tricksSeen ??= {};
+  const own = tricksFor(S.profile), seen = save.tricksSeen[S.profile] || 0;
+  if (own.length <= seen) return [];
+  save.tricksSeen[S.profile] = own.length; persist();
+  return own.slice(seen);
+}
+export function announceTricks() {
+  const list = newTricks(), info = document.getElementById('winInfo'), cv = document.getElementById('trickDemo');
+  document.getElementById('scrWin').classList.toggle('demo', list.length > 0);
+  if (!list.length) { cv.classList.add('hidden'); return; }
+  const tk = TRICK_KEYS[S.mode === 'monster' ? 'normal' : 'leicht'];
+  const txt = T(list.length > 1 ? 'tr.newMany' : 'tr.new', { n: list.map(k => T('c.' + k) + ' ' + tk[k]).join(' · ') });
+  info.textContent = (info.textContent ? info.textContent + '  ' : '') + txt;
+  cv.classList.remove('hidden'); trickDemo(cv, list);
+}
+// Kleine Vorführung der neuen Tricks mit der eigenen Figur
+export let demoRun = 0;
+export function trickDemo(cv, list) {
+  const run = ++demoRun, g = cv.getContext('2d'), Wd = cv.width, Hd = cv.height, GY = Hd - 10;
+  const f = makeFighter(S.ch, 0, 1, false), k0 = 0.8 / f.sc;
+  let i = -1, D = null, tick = 0;
+  const next = () => {
+    i = (i + 1) % list.length; const k = list[i], air = MOVES[k].air;
+    D = { k, at: 0, rest: 0, x: 34, y: 0, vy: air ? -6.4 : 0, ph: air ? 'jump' : 'atk' };
+  };
+  next();
+  const frame = () => {
+    if (run !== demoRun || cv.classList.contains('hidden') || document.getElementById('scrWin').classList.contains('hidden')) return;
+    tick++;
+    const m = MOVES[D.k];
+    if (D.ph === 'jump') { f.state = 'jump'; f.t = D.at; D.y += D.vy; D.vy += 0.32; if (++D.at >= 8) { D.ph = 'atk'; D.at = 0; } }
+    else if (D.ph === 'atk') {
+      D.at++; f.state = 'attack'; f.move = m; f.moveKey = D.k; f.t = D.at;
+      if (m.air) {
+        if (D.k === 'salto') { if (D.at === 1) D.vy = Math.min(D.vy, -3.6); D.x += 1.8; }
+        if (D.k === 'bombe') { if (D.at === 1) D.vy = Math.min(D.vy, -2.2); else if (D.at > 8) D.vy += 0.55; D.x += 0.5; }
+        D.vy += 0.32; D.y += D.vy;
+        if (D.y >= 0) { D.y = 0; if (D.k === 'bombe') { D.ph = 'land'; D.at = 0; } else D.ph = 'rest'; }
+      } else {
+        if (m.dash && D.at >= m.dash[0] && D.at < m.dash[1]) D.x += m.dash[2] * 0.8;
+        if (D.at >= m.total) D.ph = 'rest';
+      }
+    } else if (D.ph === 'land') { D.at++; f.state = 'attack'; f.move = MOVES.bombeLand; f.moveKey = 'bombeLand'; f.t = D.at; if (D.at >= 30) D.ph = 'rest'; }
+    else { f.state = 'idle'; f.move = null; f.t = D.rest; if (++D.rest > 40) next(); }
+    f.x = D.x; f.y = D.y;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, Wd, Hd);
+    const K2 = k0 * f.sc, camY = Math.max(0, -D.y * K2 - 18);   // Kamera geht bei Sprüngen mit
+    g.setTransform(1, 0, 0, 1, 0, camY);
+    g.fillStyle = '#9e9e9e'; g.fillRect(0, GY, Wd, Hd); g.fillStyle = '#bdbdbd'; g.fillRect(0, GY, Wd, 1.5);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(f.x * K2 + 6, GY + 1, 12, 2.6, 0, 0, 7); g.fill();
+    g.setTransform(K2, 0, 0, K2, 6, camY);
+    drawFighter(g, f, 0, GY / (k0 * f.sc), tick);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.font = 'bold 9px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2.5; g.textAlign = 'left';
+    const label = T('c.' + D.k); g.strokeText(label, 4, 11); g.fillText(label, 4, 11);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+export function campEnd(won) {
+  if (!won) { document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : ''); show('scrLose'); return; }
+  sfx.win();
+  const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
+  const cp = campProg(S.profile, S.mode), n = CAMPAIGN[S.node];
+  cp.stars[S.node] = Math.max(cp.stars[S.node] || 0, stars); cp.done = Math.max(cp.done, S.node + 1);
+  let info = '';
+  if (n.teacher || n.final) { const u = unlocked(S.profile); if (!u[n.opp]) { u[n.opp] = true; info = T('win.unlock', { n: '@ch.' + n.opp }); } }
+  if (n.final) { info = T('win.final') + ' ' + info; say('@s.rocked', 1.4); }
+  else say('@s.won', 1.5);
+  persist();
+  document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
+  document.getElementById('winInfo').textContent = info;
+  document.getElementById('btnNext').classList.toggle('hidden', !!n.final);
+  show('scrWin'); announceTricks();
+}
+// ============================================================
+//  Menüs
+// ============================================================
+export const screens = ['scrProfile', 'scrChar', 'scrPlay', 'scrCamp', 'scrNet', 'scrHost', 'scrJoin', 'scrWait', 'scrNetMsg', 'scrNetEnd', 'scrFighter', 'scrMode', 'scrStages', 'scrBanner', 'scrWin', 'scrLose'];
+export function hideAll() { screens.forEach(s => document.getElementById(s).classList.add('hidden')); }
+export function show(id) { hideAll(); document.getElementById(id).classList.remove('hidden'); }
+export let bannerTimer = null;
+export function banner(text, args, top) {
+  emit({ k: 'b', text, args, top });
+  const b = document.getElementById('banner'); b.textContent = TX(text, args);
+  document.getElementById('scrBanner').classList.toggle('top', !!top);   // Sieger-Banner oben, damit die Sprechblasen frei bleiben
+  b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  show('scrBanner'); clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { if (!document.getElementById('scrBanner').classList.contains('hidden')) hideAll(); }, 1300);
+}
+export function leaveMatch() { setG(null); document.getElementById('hud').classList.add('hidden'); document.body.classList.remove('fighting'); }
+export function showProfiles() {
+  netClose(true); leaveMatch();
+  const row = document.getElementById('profileRow'); row.innerHTML = '';
+  for (const c of save.chars) {
+    const b = document.createElement('button'); b.className = 'card small prof';
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, c.ch); b.appendChild(cv);
+    const n = document.createElement('span'); n.textContent = c.name; b.appendChild(n);
+    const st = document.createElement('small'); st.textContent = '⭐ ' + totalStars(c.id); b.appendChild(st);
+    const ed = document.createElement('span'); ed.className = 'edit'; ed.textContent = '✏️';
+    ed.onclick = e => { e.stopPropagation(); sfx.click(); showChar(c.id); };
+    b.appendChild(ed);
+    b.onclick = () => { initAudio(); sfx.click(); S.profile = c.id; S.pname = c.name; S.ch = c.ch; showPlay(); };
+    row.appendChild(b);
+  }
+  if (save.chars.length < 6) {
+    const b = document.createElement('button'); b.className = 'card small add';
+    b.innerHTML = `<span class="big">➕</span><span>${T('char.new')}</span>`;
+    b.onclick = () => { initAudio(); sfx.click(); showChar(null); };
+    row.appendChild(b);
+  }
+  show('scrProfile');
+}
+// Charakter anlegen / ändern
+export let editId = null, editCh = 'baer', delArmed = false;
+export function showChar(id) {
+  editId = id; delArmed = false;
+  const c = id ? save.chars.find(x => x.id === id) : null;
+  editCh = c ? c.ch : 'baer';
+  document.getElementById('charName').value = c ? c.name : '';
+  document.getElementById('charMsg').textContent = '';
+  const del = document.getElementById('btnCharDel'); del.textContent = '🗑';
+  del.classList.toggle('hidden', !c || save.chars.length <= 1);
+  renderAnimals(); show('scrChar');
+}
+export function renderAnimals() {
+  const row = document.getElementById('animalRow'); row.innerHTML = '';
+  const u = editId ? unlocked(editId) : {};
+  for (const ch of [...ORDER, ...TEACHERS, 'rentier']) {
+    const open = ORDER.includes(ch) || u[ch];
+    const b = document.createElement('button'); b.className = 'card tiny' + (open ? '' : ' locked') + (ch === editCh ? ' sel' : '');
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, ch); b.appendChild(cv);
+    const s2 = document.createElement('span'); s2.textContent = open ? CHARS[ch].name : '🔒'; b.appendChild(s2);
+    if (open) b.onclick = () => { sfx.click(); editCh = ch; renderAnimals(); };
+    row.appendChild(b);
+  }
+}
+document.getElementById('btnCharOk').onclick = () => {
+  const name = cleanName(document.getElementById('charName').value);
+  if (!name) { document.getElementById('charMsg').textContent = T('char.needName'); return; }
+  sfx.click();
+  const c = editId ? save.chars.find(x => x.id === editId) : null;
+  if (c) { c.name = name; c.ch = editCh; }
+  else save.chars.push({ id: 'c' + Date.now().toString(36), name, ch: editCh });
+  persist(); showProfiles();
+};
+document.getElementById('btnCharDel').onclick = () => {
+  const btn = document.getElementById('btnCharDel');
+  if (!delArmed) { delArmed = true; btn.textContent = T('char.sure'); return; }
+  save.chars = save.chars.filter(x => x.id !== editId);
+  delete save.p[editId]; delete save.camp[editId]; delete save.unlock[editId];
+  persist(); showProfiles();
+};
+{ const inp = document.getElementById('charName');
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') document.getElementById('btnCharOk').click(); }); }
+export const MODE_ICON = { leicht: '🐢', mittel: '🐇', monster: '👹' };
+export function showFighters() {
+  const row = document.getElementById('fighterRow'); row.innerHTML = '';
+  const u = unlocked(S.profile);
+  for (const ch of [...ORDER, ...TEACHERS, 'rentier']) {
+    const open = ORDER.includes(ch) || u[ch];
+    const b = document.createElement('button'); b.className = 'card small' + (open ? '' : ' locked');
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80; portrait(cv, ch);
+    b.appendChild(cv); const s = document.createElement('span'); s.textContent = open ? CHARS[ch].name : '🔒'; b.appendChild(s);
+    if (open) b.onclick = () => { sfx.click(); S.ch = ch; showMode(); };
+    row.appendChild(b);
+  }
+  show('scrFighter');
+}
+export function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
+document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? netPick() : S.camp ? showCamp() : showStages(); });
+export function comboText() {
+  const sp = CHARS[S.ch].special.name;
+  const n = k => T('c.' + k);
+  const c = S.mode !== 'monster'
+    ? ['👊👊👊 ' + n('wirbel'), '👊🦶 ' + n('rakete'), '🦶🦶🦶 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶 ' + n('feger'), '▲👊 ' + n('hammer')]
+    : ['👊👊👊 ' + n('wirbel'), '👊👊🦶 ' + n('rakete'), '🦶🦶👊 ' + sp, '▶▶👊 ' + n('sturm'), '▼🦶🦶 ' + n('feger'), '▲👊👊 ' + n('hammer')];
+  const tk = TRICK_KEYS[S.mode === 'monster' ? 'normal' : 'leicht'], own = S.vs ? tricksFor(null) : tricksFor(S.profile);
+  for (const t of TRICKS) if (own.includes(t.k)) c.push(tk[t.k] + ' ' + n(t.k));
+  const next = S.vs ? null : TRICKS.find(t => !own.includes(t.k));
+  if (next) c.push('🔒 ' + T('tr.next', { n: next.at }));
+  c.push(T('c.block'), T(CHARS[S.ch].kind === 'teacher' ? 'c.giftStar' : 'c.giftKiss'));
+  if (!hasTouch) c.push(T('c.keys'));
+  return c.map(x => `<span>${x}</span>`).join('');
+}
+export function showCamp() {
+  leaveMatch(); S.camp = true;
+  const cp = campProg(S.profile, S.mode);
+  document.getElementById('campTitle').textContent = '🏫 ' + ((save.school || '').trim() || T('camp.title')) + '  ' + MODE_ICON[S.mode];
+  const grid = document.getElementById('campGrid'); grid.innerHTML = '';
+  CAMPAIGN.forEach((n, i) => {
+    const b = document.createElement('button'), open = i <= cp.done, st = cp.stars[i] || 0;
+    b.className = 'st' + (n.teacher ? ' boss' : '') + (n.final ? ' boss final' : '') + (open ? '' : ' locked');
+    if (open) {
+      const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; portrait(cv, n.opp, true); b.appendChild(cv);
+      const t = document.createElement('span');
+      t.innerHTML = (n.final ? T('camp.final') : n.teacher ? CHARS[n.opp].name : String(i + 1)) + '<br>' + '⭐'.repeat(st) + '☆'.repeat(3 - st);
+      b.appendChild(t);
+      b.onclick = () => { initAudio(); sfx.click(); startCamp(i); };
+    } else b.textContent = n.final ? '👑' : n.teacher ? '🎓' : '🔒';
+    grid.appendChild(b);
+  });
+  document.getElementById('comboInfo2').innerHTML = comboText();
+  show('scrCamp');
+}
+export function showStages() {
+  leaveMatch();
+  const pr = prog(S.profile, S.ch, S.mode);
+  S.camp = false;
+  document.getElementById('stagesTitle').textContent = CHARS[S.ch].name + '  ' + MODE_ICON[S.mode];
+  const grid = document.getElementById('stageGrid'); grid.innerHTML = '';
+  for (let s = 1; s <= STAGES; s++) {
+    const b = document.createElement('button'), open = s <= pr.unlocked, st = pr.stars[s] || 0;
+    b.className = 'st' + (open ? '' : ' locked') + (s % 5 === 0 ? ' boss' : '');
+    if (open) {
+      const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; portrait(cv, opponentFor(S.ch, s), true);
+      b.appendChild(cv);
+      const t = document.createElement('span'); t.innerHTML = (s % 5 === 0 ? '👑' : '') + s + '<br>' + '⭐'.repeat(st) + '☆'.repeat(3 - st); b.appendChild(t);
+      b.onclick = () => { initAudio(); sfx.click(); startMatch(s); };
+    } else b.textContent = s % 5 === 0 ? '👑' : '🔒';
+    grid.appendChild(b);
+  }
+  document.getElementById('comboInfo').innerHTML = comboText();
+  show('scrStages');
+}
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
+  sfx.click(); const to = b.dataset.back;
+  if (to === 'profile') showProfiles(); else if (to === 'fighter') showFighters(); else if (to === 'char') showChar(editId); else if (to === 'mode') showMode(); else if (to === 'camp') showCamp();
+  else if (to === 'play') showPlay(); else if (to === 'netcancel') { netClose(); showPlay(); }
+});
+export const btnSound = document.getElementById('btnSound'), btnSound2 = document.getElementById('btnSound2');
+export function setSound(on) {
+  save.sound = on; persist(); if (master) master.gain.value = on ? 1 : 0;
+  if (!on && 'speechSynthesis' in window) speechSynthesis.cancel();
+  for (const b of [btnSound, btnSound2]) b.textContent = on ? '🔊' : '🔇';
+}
+for (const b of [btnSound, btnSound2]) b.onclick = () => { initAudio(); setSound(!save.sound); };
+document.getElementById('btnHome').onclick = () => { sfx.click(); if (G && G.net) { netClose(); showPlay(); } else S.camp ? showCamp() : showStages(); };
+document.getElementById('btnStages').onclick = document.getElementById('btnStages2').onclick = () => { sfx.click(); S.camp ? showCamp() : showStages(); };
+document.getElementById('btnRetry').onclick = document.getElementById('btnRetry2').onclick = () => { sfx.click(); S.camp ? startCamp(S.node) : startMatch(S.stage); };
+document.getElementById('btnNext').onclick = () => { sfx.click(); S.camp ? startCamp(Math.min(CAMPAIGN.length - 1, S.node + 1)) : startMatch(Math.min(STAGES, S.stage + 1)); };
+document.getElementById('btnCamp').onclick = () => { sfx.click(); S.vs = false; S.camp = true; showMode(); };
+{  // Schulname im Eingangsmenü
+  const inp = document.getElementById('schoolName');
+  inp.value = save.school || '';
+  inp.addEventListener('input', () => { save.school = inp.value.slice(0, 24); persist(); drawBg(); });
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+}
+document.addEventListener('visibilitychange', () => { if (actx) document.hidden ? actx.suspend() : actx.resume(); });
+
+export function matchOver(won) {   // Kampf vorbei: Anzeige, Sterne speichern, Netz
+  document.getElementById('hud').classList.add('hidden'); document.body.classList.remove('fighting');
+  if (G.net) { netEnd(won); return; }
+  document.getElementById('winInfo').textContent = '';
+  if (S.camp) { campEnd(won); return; }
+  if (!won) {
+    document.getElementById('loseInfo').textContent = T('lose.info', { n: TX(G.f[1].dname) }) + (G.lastTaunt ? '  💬 ' + T(G.lastTaunt) : '');
+    show('scrLose'); return;
+  }
+  sfx.win(); say('@s.won', 1.5);
+  const stars = G.wins[1] === 0 ? (G.f[0].hp > G.f[0].maxHp / 2 ? 3 : 2) : 1;
+  const pr = prog(S.profile, S.ch, S.mode);
+  pr.stars[S.stage] = Math.max(pr.stars[S.stage] || 0, stars);
+  if (S.stage < STAGES) pr.unlocked = Math.max(pr.unlocked, S.stage + 1);
+  persist();
+  document.getElementById('winStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}" style="animation-delay:${i * 0.25}s">⭐</span>`).join('');
+  document.getElementById('btnNext').classList.toggle('hidden', S.stage >= STAGES);
+  show('scrWin'); announceTricks();
+}
+export function fightStarted(p, c) {   // Anzeige zu Kampfbeginn
+  drawFace('face0', p.ch); drawFace('face1', c.ch);
+  document.getElementById('name0').textContent = S.pname;
+  document.getElementById('name1').textContent = (c.boss ? '👑 ' : '') + CHARS[c.ch].name;
+  hideAll(); document.getElementById('hud').classList.remove('hidden');
+  document.body.classList.add('fighting');
+}
