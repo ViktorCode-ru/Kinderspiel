@@ -2,7 +2,19 @@
 // Oberkörper 0 = Hüfte … 1 = Schulter, ax/ay–bx/by = Brustlinie, lean = Vorbeugen). Farben kommen aus ch (Tier oder zufällige Kleidung).
 // aermel: 'kurz' (Unterarm zeigt Fell), 'dick' (Judo); rock: schmalere Beine.
 export default {
-  hoodie: { fuer: 'Kind', oberteil(c, ch, g, { line }) {
+  hoodie: { fuer: 'Kind',
+  oberteilComic(c, ch, g, { part, ellP, capsule, shadeCol }) {   // Comic-HD: Kapuze, Bauchtasche, Bund, Kordeln
+    const { sx, sy, hipY } = g;
+    part(c, [ellP(sx - 4, sy + 1, 6.5, 4.6, -0.5)], ch.hoodieDark);                         // Kapuze im Nacken
+    part(c, [capsule(0, hipY - 1, sx, sy + 2, 7.4, 7.9)], ch.hoodie, { full: true });
+    const [px, py] = g.tp(0.28), pk = new Path2D(); pk.roundRect(px - 3.5, py - 3, 9, 5, 2);   // Bauchtasche
+    part(c, [pk], shadeCol(ch.hoodie, -0.08), { shine: false, ow: 1, ol: shadeCol(ch.hoodie, -0.35) });
+    const [wbx, wby] = g.tp(0.02); part(c, [capsule(wbx - 7, wby, wbx + 7, wby, 1.6, 1.6)], ch.hoodieDark, { shine: false });   // Bund
+    c.strokeStyle = '#fff'; c.lineWidth = 0.9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(sx + 1.5, sy + 3); c.lineTo(sx + 1.2, sy + 8); c.moveTo(sx + 4.5, sy + 3); c.lineTo(sx + 4.8, sy + 7.5); c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(sx + 1.2, sy + 8.4, 0.9, 0, 7); c.arc(sx + 4.8, sy + 7.9, 0.9, 0, 7); c.fill();
+  },
+  oberteil(c, ch, g, { line }) {
     line(c, 0, g.hipY - 2, g.sx, g.sy + 2, 14, ch.hoodie);
     const [px, py] = g.tp(0.3); c.fillStyle = ch.hoodieDark; c.fillRect(px - 4, py - 3, 9, 4);   // Bauchtasche
     c.fillStyle = '#ffffff'; c.fillRect(g.sx + 1, g.sy + 3, 1, 4); c.fillRect(g.sx + 4, g.sy + 3, 1, 4);   // Kordeln
@@ -25,7 +37,20 @@ export default {
     c.fillStyle = '#1e88e5'; c.fillRect(qx + 1.5, qy - 4, 1, 3); c.fillStyle = '#e53935'; c.fillRect(qx + 3.5, qy - 4, 1, 3);
     c.fillStyle = '#ffffff'; poly(c, [sx - 3, sy + 2, sx, sy + 5, sx + 3, sy + 2], '#ffffff');   // Kragen
   } },
-  suit: { fuer: 'Lehrer', oberteil(c, ch, g, { line, poly, sin }) {
+  suit: { fuer: 'Lehrer',
+  oberteilComic(c, ch, g, { part, polyP, capsule, shadeCol, sin }) {   // Comic-HD: Revers, Krawatte mit Knoten, Knöpfe
+    const { sx, sy, hipY } = g;
+    part(c, [capsule(0, hipY - 1, sx, sy + 2, 7.8, 8.2)], ch.hoodie, { full: true });
+    part(c, [polyP([sx - 2.6, sy - 0.5, sx + 4.8, sy - 0.5, sx + 1.2, sy + 10])], ch.shirt, { shine: false });   // Hemd
+    const dl = shadeCol(ch.hoodie, -0.28);
+    part(c, [polyP([sx - 3, sy, sx - 0.5, sy + 1, sx + 1.2, sy + 10.5, sx - 2, sy + 6])], dl, { shine: false });   // Revers
+    part(c, [polyP([sx + 5.2, sy, sx + 3, sy + 1, sx + 1.2, sy + 10.5, sx + 4.8, sy + 6])], dl, { shine: false });
+    const tx = sx + 1.1, ty = sy + 1.3, ex2 = sx + 1.1 + sin(g.lean) * 2;   // Krawatte mit Knoten
+    part(c, [polyP([tx - 1.3, ty, tx + 1.3, ty, tx + 0.8, ty + 2, tx - 0.8, ty + 2])], ch.tie);
+    part(c, [polyP([tx - 0.8, ty + 2, tx + 0.8, ty + 2, ex2 + 1.6, sy + 11, ex2, sy + 13, ex2 - 1.6, sy + 11])], ch.tie);
+    for (const k of [0.3, 0.5]) { const [bx2, by2] = g.tp(k); c.fillStyle = '#2b1b14'; c.beginPath(); c.arc(bx2 + 2.5, by2, 0.9, 0, 7); c.fill(); }
+  },
+  oberteil(c, ch, g, { line, poly, sin }) {
     const { sx, sy, hipY } = g;
     line(c, 0, hipY - 2, sx, sy + 2, 15, ch.hoodie);
     poly(c, [sx - 2, sy + 1, sx + 4, sy + 1, sx + 1, sy + 9], ch.shirt);

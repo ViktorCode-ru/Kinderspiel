@@ -2,7 +2,7 @@ import asyncio, subprocess, time, statistics as st
 from playwright.async_api import async_playwright
 import os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))   # Repository
-SETUPS = [('ALT (vorherige Version)', 8766, ''), ('NEU ohne Zuschauer', 8765, '&nocrowd'), ('NEU mit Zuschauern', 8765, '')]
+SETUPS = [('ALT (vorherige Version)', 8766, ''), ('NEU Pixel', 8765, ''), ('NEU Comic-HD (automatisch)', 8765, '&gfx=comic')]
 async def measure(b, port, q, throttle):
     ctx = await b.new_context(viewport={'width':1280,'height':800}); pg = await ctx.new_page()
     await pg.goto(f'http://localhost:{port}/kampf/?perf{q}'); await pg.wait_for_timeout(500)

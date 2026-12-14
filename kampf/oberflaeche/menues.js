@@ -1,6 +1,7 @@
 import { CAMPAIGN, STAGES } from '../daten/spiel.js';
 import { drawFighter } from '../grafik/figur.js';
 import { drawBg } from '../grafik/hintergrund.js';
+import { STIL, setStil } from '../grafik/stil.js';
 import { drawFace, portrait } from '../grafik/szene.js';
 import { MOVES, TRICKS, TRICK_KEYS } from '../inhalt/angriffe/index.js';
 import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
@@ -249,6 +250,9 @@ export function setSound(on) {
   for (const b of [btnSound, btnSound2]) b.textContent = on ? '🔊' : '🔇';
 }
 for (const b of [btnSound, btnSound2]) b.onclick = () => { initAudio(); setSound(!save.sound); };
+// Grafikstil umschalten (Pixel ↔ Comic-HD), wird gespeichert
+export function zeigeStil() { const b = document.getElementById('btnGfx'); b.textContent = STIL === 'comic' ? '🎨' : '👾'; b.title = T(STIL === 'comic' ? 'gfx.comic' : 'gfx.pixel'); }
+document.getElementById('btnGfx').onclick = () => { sfx.click(); setStil(STIL === 'comic' ? 'pixel' : 'comic'); zeigeStil(); };
 document.getElementById('btnHome').onclick = () => { sfx.click(); if (G && G.net) { netClose(); showPlay(); } else S.camp ? showCamp() : showStages(); };
 document.getElementById('btnStages').onclick = document.getElementById('btnStages2').onclick = () => { sfx.click(); S.camp ? showCamp() : showStages(); };
 document.getElementById('btnRetry').onclick = document.getElementById('btnRetry2').onclick = () => { sfx.click(); S.camp ? startCamp(S.node) : startMatch(S.stage); };

@@ -25,4 +25,34 @@ export default {
     eyes(c, x + 3, y - 3, face); mouth(c, x + 7, y + 5.5, face);
     return E;
   },
+  // Comic-HD-Kopf (detaillierter, nur im Comic-Stil; sonst wird kopf() mit runden Grundformen gezeichnet)
+  kopfComic(c, ch, x, y, face, tick, open, { part, ellP, polyP, eyes, brow, mouth, shadeCol }) {
+      for (const [ex, ey] of [[-6.5, -9], [4, -10.5]]) { part(c, [ellP(x + ex, y + ey, 4.4, 4.2)], ch.fur); c.fillStyle = shadeCol(ch.light, -0.12); c.beginPath(); c.arc(x + ex + 0.3, y + ey + 0.4, 2.1, 0, 7); c.fill(); }
+      const hd = ellP(x, y, 11.2, 10.6);
+      hd.addPath(polyP([x - 4, y - 9.5, x - 2.5, y - 13.6, x - 0.5, y - 10.4, x + 1.2, y - 14.2, x + 2.8, y - 10.2]));   // Haarbüschel
+      part(c, [hd], ch.fur, { full: true });
+      c.strokeStyle = ch.furDark; c.lineWidth = 0.7; c.beginPath();   // Fellstriche
+      c.moveTo(x - 8, y + 2); c.lineTo(x - 6.2, y + 3.5); c.moveTo(x - 8.6, y - 1); c.lineTo(x - 6.6, y + 0.2); c.stroke();
+      part(c, [ellP(x + 6.2, y + 3.6, 6, 4.4)], ch.light);
+      c.fillStyle = 'rgba(255,110,140,.35)'; c.beginPath(); c.ellipse(x + 0.5, y + 3.2, 2.4, 1.5, 0, 0, 7); c.fill();   // Wange
+      const nz = new Path2D(); nz.moveTo(x + 8.6, y + 0.2); nz.quadraticCurveTo(x + 10.8, y - 1.2, x + 12.4, y + 0.4); nz.quadraticCurveTo(x + 11.8, y + 2.8, x + 10.4, y + 2.9); nz.quadraticCurveTo(x + 8.8, y + 2.6, x + 8.6, y + 0.2);
+      part(c, [nz], '#3b2418', { ol: '#1a0f0a', ow: 1 });
+      eyes(c, x + 3.2, y - 3, face); if (['normal', 'tense', 'scared', 'read'].includes(face)) brow(c, x + 3.4, y - 7.6, ch.furDark);
+      mouth(c, x + 7.2, y + 6, face);
+  },
+  // Comic-HD-Kopf (detaillierter, nur im Comic-Stil; sonst wird kopf() mit runden Grundformen gezeichnet)
+  kopfComic(c, ch, x, y, face, tick, open, { part, ellP, polyP, eyes, brow, mouth, shadeCol }) {
+      for (const [ex, ey] of [[-6.5, -9], [4, -10.5]]) { part(c, [ellP(x + ex, y + ey, 4.4, 4.2)], ch.fur); c.fillStyle = shadeCol(ch.light, -0.12); c.beginPath(); c.arc(x + ex + 0.3, y + ey + 0.4, 2.1, 0, 7); c.fill(); }
+      const hd = ellP(x, y, 11.2, 10.6);
+      hd.addPath(polyP([x - 4, y - 9.5, x - 2.5, y - 13.6, x - 0.5, y - 10.4, x + 1.2, y - 14.2, x + 2.8, y - 10.2]));   // Haarbüschel
+      part(c, [hd], ch.fur, { full: true });
+      c.strokeStyle = ch.furDark; c.lineWidth = 0.7; c.beginPath();   // Fellstriche
+      c.moveTo(x - 8, y + 2); c.lineTo(x - 6.2, y + 3.5); c.moveTo(x - 8.6, y - 1); c.lineTo(x - 6.6, y + 0.2); c.stroke();
+      part(c, [ellP(x + 6.2, y + 3.6, 6, 4.4)], ch.light);
+      c.fillStyle = 'rgba(255,110,140,.35)'; c.beginPath(); c.ellipse(x + 0.5, y + 3.2, 2.4, 1.5, 0, 0, 7); c.fill();   // Wange
+      const nz = new Path2D(); nz.moveTo(x + 8.6, y + 0.2); nz.quadraticCurveTo(x + 10.8, y - 1.2, x + 12.4, y + 0.4); nz.quadraticCurveTo(x + 11.8, y + 2.8, x + 10.4, y + 2.9); nz.quadraticCurveTo(x + 8.8, y + 2.6, x + 8.6, y + 0.2);
+      part(c, [nz], '#3b2418', { ol: '#1a0f0a', ow: 1 });
+      eyes(c, x + 3.2, y - 3, face); if (['normal', 'tense', 'scared', 'read'].includes(face)) brow(c, x + 3.4, y - 7.6, ch.furDark);
+      mouth(c, x + 7.2, y + 6, face);
+  },
 };

@@ -1,5 +1,6 @@
 import { drawFighter, pose } from './grafik/figur.js';
 import { drawBg } from './grafik/hintergrund.js';
+import { meldeZeichenzeit, setStil } from './grafik/stil.js';
 import { CROWD, crowdReact, render, resize } from './grafik/szene.js';
 import { COMBOS, MOVES, TRICKS } from './inhalt/angriffe/index.js';
 import { CHARS } from './inhalt/tiere/index.js';
@@ -8,7 +9,7 @@ import { G, S, io, makeFighter, seedRnd, simStep, startCamp, startMatch, startMo
 import { combosFor, save, tricksFor } from './kern/speicher.js';
 import { LANG, T } from './lang.js';
 import { N, NET, guestStep, netReady, sendSnapshot, showNetStatus } from './netz/netz.js';
-import { banner, fightStarted, hideAll, matchOver, setSound, showProfiles } from './oberflaeche/menues.js';
+import { banner, fightStarted, hideAll, matchOver, setSound, showProfiles, zeigeStil } from './oberflaeche/menues.js';
 import { say, sfx } from './oberflaeche/ton.js';
 
 // Spielkern mit Bildschirm, Ton, Eingabe und Netz verbinden
@@ -39,7 +40,7 @@ export function loop(now) {
   const w0 = performance.now();
   acc += Math.min(0.1, (now - last) / 1000); last = now;
   while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
-  render();
+  const r0 = performance.now(); render(); meldeZeichenzeit(performance.now() - r0, !!G && G.phase === 'fight');
   if (PERF) (window.__fw ||= []).push(performance.now() - w0);
   requestAnimationFrame(loop);
 }
@@ -48,7 +49,10 @@ document.title = T('title');
 document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
 document.querySelectorAll('[data-tp]').forEach(el => { el.placeholder = T(el.dataset.tp); });
 setSound(save.sound);
+const gfxParam = new URLSearchParams(location.search).get('gfx');   // ?gfx=comic|pixel (Tests)
+if (gfxParam || save.gfx === 'comic') setStil(gfxParam || 'comic', false);
+zeigeStil();
 showProfiles();
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('service-worker.js');
-window.__K = { seedRnd, TRICKS, tricksFor, combosFor, COMBOS, MOVES, get G() { return G; }, S, N, save, T, LANG, CROWD, human, startMatch, startCamp, step, forceMove: (f, k) => startMove(f, k), drawFighter, makeFighter, CHARS, pose, netDrop: ms => { N.simDropUntil = performance.now() + ms; } };
+window.__K = { setStil, seedRnd, TRICKS, tricksFor, combosFor, COMBOS, MOVES, get G() { return G; }, S, N, save, T, LANG, CROWD, human, startMatch, startCamp, step, forceMove: (f, k) => startMove(f, k), drawFighter, makeFighter, CHARS, pose, netDrop: ms => { N.simDropUntil = performance.now() + ms; } };

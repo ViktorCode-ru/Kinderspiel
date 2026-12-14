@@ -2,6 +2,7 @@
 // {n}, {s}, {r} werden ersetzt; Werte, die mit "@" beginnen, sind selbst Text-Schlüssel.
 const TEXTS = {
   de: {
+    'gfx.pixel': "Pixel-Grafik", 'gfx.comic': "Comic-Grafik",
     title: 'Pausenhof-Champions', 'school.ph': '✏️ Name deiner Schule', 'school.default': 'SCHULE',
     'm.level20': '20 Level', 'm.camp': 'Lehrer-Kampagne', 'm.vs': 'Zu zweit', 'm.host': 'Raum erstellen', 'm.join': 'Beitreten',
     'm.yourCode': 'Dein Code', 'm.enterCode': 'Code eingeben', 'm.ready': '✅ Bereit!',
@@ -32,6 +33,7 @@ const TEXTS = {
     'r.noAnswer': 'keine Antwort', 'r.closed': 'Kanal geschlossen', 'r.server': 'Server-Verbindung unterbrochen',
   },
   en: {
+    'gfx.pixel': "Pixel graphics", 'gfx.comic': "Comic graphics",
     title: 'Playground Champions', 'school.ph': '✏️ Name of your school', 'school.default': 'SCHOOL',
     'm.level20': '20 Levels', 'm.camp': 'Teacher Campaign', 'm.vs': 'Two players', 'm.host': 'Create room', 'm.join': 'Join',
     'm.yourCode': 'Your code', 'm.enterCode': 'Enter code', 'm.ready': '✅ Ready!',
@@ -62,6 +64,7 @@ const TEXTS = {
     'r.noAnswer': 'no answer', 'r.closed': 'channel closed', 'r.server': 'server connection lost',
   },
   fr: {
+    'gfx.pixel': "Graphismes pixel", 'gfx.comic': "Graphismes BD",
     title: 'Champions de la récré', 'school.ph': '✏️ Nom de ton école', 'school.default': 'ÉCOLE',
     'm.level20': '20 niveaux', 'm.camp': 'Campagne des profs', 'm.vs': 'À deux', 'm.host': 'Créer une salle', 'm.join': 'Rejoindre',
     'm.yourCode': 'Ton code', 'm.enterCode': 'Entre le code', 'm.ready': '✅ Prêt !',
@@ -92,6 +95,7 @@ const TEXTS = {
     'r.noAnswer': 'pas de réponse', 'r.closed': 'canal fermé', 'r.server': 'connexion au serveur perdue',
   },
   it: {
+    'gfx.pixel': "Grafica pixel", 'gfx.comic': "Grafica fumetto",
     title: 'Campioni della ricreazione', 'school.ph': '✏️ Nome della tua scuola', 'school.default': 'SCUOLA',
     'm.level20': '20 livelli', 'm.camp': 'Campagna dei prof', 'm.vs': 'In due', 'm.host': 'Crea stanza', 'm.join': 'Entra',
     'm.yourCode': 'Il tuo codice', 'm.enterCode': 'Inserisci il codice', 'm.ready': '✅ Pronto!',
@@ -122,6 +126,7 @@ const TEXTS = {
     'r.noAnswer': 'nessuna risposta', 'r.closed': 'canale chiuso', 'r.server': 'connessione al server persa',
   },
   ru: {
+    'gfx.pixel': "Пиксельная графика", 'gfx.comic': "Комикс-графика",
     title: 'Чемпионы перемены', 'school.ph': '✏️ Название твоей школы', 'school.default': 'ШКОЛА',
     'm.level20': '20 уровней', 'm.camp': 'Битва с учителями', 'm.vs': 'Вдвоём', 'm.host': 'Создать комнату', 'm.join': 'Войти',
     'm.yourCode': 'Твой код', 'm.enterCode': 'Введи код', 'm.ready': '✅ Готов!',

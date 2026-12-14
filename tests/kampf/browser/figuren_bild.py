@@ -33,6 +33,9 @@ async def main():
             pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/kampf/'); await pg.wait_for_function('window.__K')
             imgs = await pg.evaluate(JS)
+            await pg.evaluate("__K.setStil('comic', false)")   # Comic-HD-Stil ebenso absichern
+            imgs += [('comic/' + k, v) for k, v in await pg.evaluate(JS)]
+            await pg.evaluate("__K.setStil('pixel', false)")
             await b.close()
     finally:
         srv.terminate()
