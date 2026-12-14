@@ -4,9 +4,9 @@
 > Immer zum Schluss: `python3 tests/kampf/pruefen.py --bis 2`, dann die betroffene Browser-Prüfung (`--nur …`).
 
 ## Neuer Spruch
-1. `lang.js`: Schlüssel in **allen 5 Sprachen** ergänzen (z. B. `tg9`).
-2. Situation: Gewinner-Sprüche → Liste `pool` in `taunt()` (`kern/kampf.js`); Lehrer-Auftritt → `introStep()`.
-3. Prüfen: Stufe 1 (Daten) + `--nur sprueche`.
+1. `inhalt/sprueche.js`: eine Zeile in die passende Liste (`gewinner`, `nurComputer`, `streber`, `lehrer`, `boss`, `lehrerAuftritt` …),
+   mit eindeutigem `key` und allen 5 Sprachen.
+2. Prüfen: `pruefen.py --bis 2` + `--nur sprueche`. Neue Gewinner-Sprüche ändern die Zufallswahl → Referenzkämpfe neu aufnehmen.
 
 ## Neuer Trick (Bewegungsablauf)
 1. Kopie eines ähnlichen Steckbriefs in `inhalt/angriffe/` (z. B. `rad.js` am Boden, `salto.js` in der Luft, `bombe.js` mit Landung).

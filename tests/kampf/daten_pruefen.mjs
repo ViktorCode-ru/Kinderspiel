@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { ALL_TEXTS, LANGS } from '../../kampf/lang.js';
 import { CHARS, MOVES, COMBOS, TRICKS, TRICK_KEYS, CAMPAIGN, ZONES } from '../../kampf/daten/spiel.js';
+import '../../kampf/inhalt/sprueche.js';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../kampf');
 const err = [];
 const de = ALL_TEXTS.de, ph = s => [...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');

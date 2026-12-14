@@ -1,3 +1,4 @@
+import { keys } from '../inhalt/sprueche.js';
 import { CAMPAIGN, CHARS, COMBOS, GROUND, HP, MOVES, ORDER, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
 import { lerp } from './mathe.js';
 import { combosFor, giftType } from './speicher.js';
@@ -285,10 +286,10 @@ export function roundEnd(winner, kind) {
 export let lastTaunt = null;
 export function taunt(winner, kind) {
   if (!winner || (!G.net && winner !== G.f[1])) return;
-  const pool = ['tg0', 'tg1', 'tg3', 'tg4', 'tg5', 'tg6', 'tg7', 'tg8'];
-  if (!G.net) pool.push('tg2');
-  const extra = winner.kind === 'nerd' ? 'tgNerd' : winner.kind === 'teacher' ? 'tgTeacher' : winner.kind === 'boss' ? 'tgBoss' : null;
-  if (extra) pool.push(extra, extra);
+  const pool = keys('gewinner');   // Sprüche: inhalt/sprueche.js
+  if (!G.net) pool.push(...keys('nurComputer'));
+  const extra = winner.kind === 'nerd' ? 'streber' : winner.kind === 'teacher' ? 'lehrer' : winner.kind === 'boss' ? 'boss' : null;
+  if (extra) for (const k of keys(extra)) pool.push(k, k);
   const opts = pool.filter(k => k !== lastTaunt);
   const key = opts[Math.floor(rnd() * opts.length)];
   lastTaunt = key;
@@ -318,7 +319,7 @@ export function ageFx() {
 }
 // Auftritt vor Lehrer-Kämpfen: Lehrer zeigt mit dem Finger, dann erhobener Zeigefinger; Tippen überspringt
 export function introStep(p, c, tap) {
-  const L = c.ch === 'rentier' ? ['inF1', 'inF2'] : ['in1', 'in2'];
+  const L = keys(c.ch === 'rentier' ? 'friedrichAuftritt' : 'lehrerAuftritt');
   if (G.phaseT > 12 && G.phaseT < 225 && tap) { G.phaseT = 225; io.stopSpeech(); }
   const t = G.phaseT;
   if (t === 55) { io.hideAll(); c.state = 'intro_point'; c.t = 0; G.bubble = { key: L[0], w: 1 }; io.say('@' + L[0], 0.7); }
