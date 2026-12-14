@@ -43,6 +43,15 @@ async def main():
         # Gastgeber wechselt mit Taste F
         await A.keyboard.press('f'); await B.wait_for_function(f"__K.G.f[1].ch === '{ha['b'][0]}'", timeout=3000)
         check(True, 'Gastgeber-Wechsel kommt beim Gast an')
+        # Kuss-Variante übers Netz: Gast wirft einen Flugkuss (▶ + 💋)
+        await A.evaluate("(() => { const [p, c] = __K.G.f; p.x = 180; c.x = 420; c.meter = 100; p.state = c.state = 'idle'; })()"); await B.wait_for_timeout(300)
+        await B.keyboard.down('ArrowRight'); await B.wait_for_timeout(60); await B.keyboard.press('d'); await B.wait_for_timeout(80); await B.keyboard.up('ArrowRight')
+        ok_host = await A.wait_for_function("__K.G.projs.some(p => p.kind === 'kuss')", timeout=3000) is not None
+        await B.wait_for_function("__K.G.projs.some(p => p.kind === 'kuss' && p.gift)", timeout=3000)
+        check(ok_host, 'Gast-Flugkuss kommt beim Gastgeber an und wird beim Gast gezeigt')
+        await B.wait_for_function("__K.G.f[1].verliebt > 0 && __K.G.f[1].abdruck", timeout=6000)
+        check(True, 'Gast sieht Gegner verliebt mit Kussabdruck')
+        await A.wait_for_timeout(1500)
         # K.o. der aktiven Gast-Figur → Partner springt ein
         cur = await A.evaluate("__K.G.f[1].ch"); other = await A.evaluate("__K.G.bank[1].ch")
         await A.evaluate("(() => { const G = __K.G, [p, c] = G.f; c.hp = 1; c.x = p.x + 26; c.dir = -1; p.dir = 1; c.state = p.state = 'idle'; __K.forceMove(p, 'punch'); })()")

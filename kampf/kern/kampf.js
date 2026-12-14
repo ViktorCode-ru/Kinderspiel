@@ -1,5 +1,5 @@
 import { CAMPAIGN, GROUND, HP, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
-import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
+import { COMBOS, KUSS, MOVES } from '../inhalt/angriffe/index.js';
 import { zufallsKleidung } from '../inhalt/kleider/index.js';
 import { keys } from '../inhalt/sprueche.js';
 import { CHARS, ORDER } from '../inhalt/tiere/index.js';
@@ -39,6 +39,7 @@ export function startMove(f, key) {
   if (key === 'special') { key = CHARS[f.ch].special.type === 'dash' ? 'dash' : 'proj'; m = MOVES[key]; f.special = true; }
   else f.special = false;
   if (key === 'kiss') { if (f.meter < 100) return; f.meter = 0; f.kissHit = false; }
+  if (MOVES[key]?.kuss) { if (f.meter < 50) return; f.meter -= 50; }   // Kuss-Varianten: halbe Leiste
   if (key === 'proj' && G.projs.some(p => p.owner === f)) { key = 'kick'; m = MOVES.kick; f.special = false; }
   f.state = 'attack'; f.move = m; f.moveKey = key; f.t = 0; f.done = []; f.queued = null;
   if (!m.air) f.vx = 0;
@@ -83,6 +84,15 @@ function griffFuer(f, b, frame, grounded) {
   }
   return null;
 }
+// Kuss-Knopf + Richtung (nur Menschen mit Griffen): ▶ Flugkuss, ◀ Herz-Schild, ▼ Lippenstift-Falle, in der Luft Kussregen
+function kussArt(f, frame) {
+  if (!f.griffe.length) return 'kiss';
+  if (f.y < 0) return KUSS.L;
+  if (f.hD) return KUSS.D;
+  if (f.hF && frame - f.tF <= FRISCH) return KUSS.F;
+  if (f.hB && frame - f.tB <= FRISCH) return KUSS.B;
+  return 'kiss';
+}
 export function pushDir(f, b, frame) { if (f.state === 'hit' || STILL.includes(f.state)) return; f.buffer.push({ b, frame }); if (f.buffer.length > 5) f.buffer.shift(); }
 export function updateFighter(f, inp, opp, frame) {
   {  // Richtungs-Tipper für Kombos merken (nur beim Drücken, nicht beim Halten)
@@ -94,8 +104,12 @@ export function updateFighter(f, inp, opp, frame) {
   }
   if (inp.pP) onPress(f, 'p', frame);
   if (inp.kP) onPress(f, 'k', frame);
-  if (inp.xP) f.kissBuf = 24;   // Kuss-Druck kurz merken, falls die Figur gerade beschäftigt ist
-  if (f.kissBuf > 0) { f.kissBuf--; if (f.meter >= 100 && canAct(f) && f.y >= 0) { f.kissBuf = 0; startMove(f, 'kiss'); } }
+  if (inp.xP) { f.kissBuf = 24; f.kussArt = kussArt(f, frame); }   // Kuss-Druck kurz merken, falls die Figur gerade beschäftigt ist
+  if (f.kissBuf > 0) {
+    f.kissBuf--; const art = f.kussArt || 'kiss', luft = art === KUSS.L;
+    if (f.meter >= (art === 'kiss' ? 100 : 50) && (luft ? f.state === 'jump' : canAct(f) && f.y >= 0)) { f.kissBuf = 0; startMove(f, art); }
+  }
+  if (f.schild > 0) f.schild--; if (f.verliebt > 0) f.verliebt--;
   const grounded = f.y >= 0;
   const fwd = f.dir === 1 ? inp.r : inp.l, back = f.dir === 1 ? inp.l : inp.r;
   f.t++;
@@ -111,6 +125,7 @@ export function updateFighter(f, inp, opp, frame) {
     if (m.dash) f.vx = (f.t >= m.dash[0] && f.t < m.dash[1]) ? m.dash[2] * f.dir : f.vx * 0.7;
     if (m.jedesBild) m.jedesBild(f);   // Sonderbewegung aus dem Steckbrief (höher springen, schneller fallen …)
     if (m.spawnAt && f.t === m.spawnAt) spawnProj(f);
+    if (m.wirftAt && (m.wirftAt === f.t || m.wirftAt.includes?.(f.t))) kussWurf(f);
     if (!m.air && !m.launch && grounded) f.vx *= 0.8;
     if (f.t >= m.total && grounded) {
       if (f.moveKey === 'kiss' && !f.kissHit) { f.meter = 50; addWord('@w.miss', f.x, GROUND - 80 * f.sc, '#f48fb1', 0.9); }
@@ -181,12 +196,13 @@ export function applyHit(a, d, h, hx, hy) {
     else if (a.gift === 'star') { io.sfx.win(); addWord('@w.star', d.x, hy - 16, '#ffd600', 1.3); }
     else { io.sfx.kiss(); addWord('@w.kiss', d.x, hy - 16, '#ff4081', 1.4); }
     for (let i = 0; i < 12; i++) addPart({ type: 'heart', x: hx, y: hy - 6, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5 - 0.5, life: 60 });
+    d.abdruck = a.gift; uuuh(d);
     roundEnd(a, 'kiss'); return;
   }
   const dmg = h.dmg * a.dmgMul, zone = h.zone || (a.move ? a.move.zone : 'mid'), anim = a.move ? a.move.anim : 'punch';
   const kd = a.move?.both ? (Math.sign(d.x - a.x) || a.dir) : a.dir;   // Stoßrichtung
   const crouching = d.state === 'crouch' || (d.state === 'block' && d.pD);
-  if (d.blocking && d.y >= 0 && d.state !== 'hit' && !(zone === 'low' && !crouching) && !(zone === 'over' && crouching)) {
+  if (!h.rutsch && d.blocking && d.y >= 0 && d.state !== 'hit' && !(zone === 'low' && !crouching) && !(zone === 'over' && crouching)) {
     d.hp -= dmg * 0.15; d.vx = 2.5 * kd; d.state = 'block'; d.t = 0;
     addWord('@w.block', d.x, hy - 8, '#90caf9', 0.8); addBurst({ x: hx, y: hy, t: 0, life: 8, size: 7, col: '#90caf9' });
     io.sfx.block(); G.hitstop = 2;
@@ -212,16 +228,44 @@ export function spawnProj(f) {
     dmg: fx === 'fire' ? 12 : f.kind === 'teacher' ? 13 : 11, r: R * (f.kind === 'teacher' ? 1.2 : 1), t: 0 });
   io.sfx.fire();
 }
+// Kuss-Varianten: was im Bild wirftAt passiert
+export function kussWurf(f) {
+  const k = f.moveKey, d = f.dir, sc = f.sc, g = f.gift;
+  if (k === 'flugkuss') { G.projs.push({ owner: f, kind: 'kuss', gift: g, x: f.x + d * 20 * sc, y: GROUND + f.y - 46 * sc, vx: 3.2 * d, vy: 0, r: 12, t: 0, life: 130 }); io.sfx.kiss(); }
+  else if (k === 'kussregen') G.projs.push({ owner: f, kind: 'regen', gift: g, x: f.x + d * 10 * sc, y: GROUND + f.y - 34 * sc, vx: 1.9 * d, vy: 2.3, r: 6, t: 0, life: 120 });
+  else if (k === 'falle') {
+    G.projs = G.projs.filter(p => !(p.kind === 'falle' && p.owner === f));   // nur eine Falle pro Figur
+    G.projs.push({ owner: f, kind: 'falle', gift: g, x: Math.max(20, Math.min(STAGE_W - 20, f.x + d * 46 * sc)), y: GROUND - 3, vx: 0, vy: 0, r: 11, t: 0, life: 600 }); io.sfx.kiss();
+  }
+  else if (k === 'schild') { f.schild = 70; io.sfx.kiss(); }
+}
+function uuuh(d) { addWord('@w.uuuh', d.x, GROUND - 118, '#fff59d', 1.1); io.crowdReact(d.x, true); }
+// Schaden des Flugkusses: nah 22, wird mit der Flugzeit schwächer (mindestens 6)
+export const kussSchaden = t => Math.max(6, Math.round(22 * (1 - t / 130)));
 export function updateProjs() {
   for (let i = G.projs.length - 1; i >= 0; i--) {
-    const p = G.projs[i]; p.x += p.vx; p.t++;
+    const p = G.projs[i]; p.x += p.vx; p.y += p.vy || 0; p.t++;
     const d = p.owner === G.f[0] ? G.f[1] : G.f[0];
     const b = box(d);
-    let gone = p.x < -20 || p.x > STAGE_W + 20;
-    if (!gone && G.phase === 'fight' && p.x + p.r > b.x0 && p.x - p.r < b.x1 && p.y + p.r > b.y0 && p.y - p.r < b.y1 && d.state !== 'giveup' && !d.inv) {
-      applyHit(p.owner, d, { dmg: p.dmg, knock: 6, zone: 'mid' }, p.x, p.y); gone = true;
+    let gone = p.x < -20 || p.x > STAGE_W + 20 || (p.life && p.t >= p.life);
+    if (p.kind === 'regen' && p.y >= GROUND - 2) { gone = true; addPart({ type: 'heart', x: p.x, y: GROUND - 4, vx: 0, vy: -0.6, life: 20 }); }
+    if (!gone && d.schild > 0 && p.kind !== 'falle' && Math.abs(p.x - d.x) < 34 * d.sc && G.phase === 'fight') {   // Herz-Schild wirft zurück
+      p.vx = -p.vx; p.vy = p.kind === 'regen' ? -1 : p.vy; p.owner = d; addWord('@w.zurueck', p.x, p.y - 12, '#ff80ab', 0.9); io.sfx.block(); continue;
     }
-    for (const q of G.projs) if (q !== p && q.owner !== p.owner && Math.abs(q.x - p.x) < p.r + q.r) {
+    const trifft = p.kind === 'falle'
+      ? d.y >= 0 && Math.abs(d.x - p.x) < p.r + 6 * d.sc && d.state !== 'hit'
+      : p.x + p.r > b.x0 && p.x - p.r < b.x1 && p.y + p.r > b.y0 && p.y - p.r < b.y1;
+    if (!gone && G.phase === 'fight' && trifft && d.state !== 'giveup' && !d.inv) {
+      if (p.kind === 'kuss') {
+        applyHit(p.owner, d, { dmg: kussSchaden(p.t), knock: 3, zone: 'mid' }, p.x, p.y);
+        if (d.state === 'hit') { d.stun = Math.max(d.stun, 44); d.verliebt = 70; d.abdruck = p.gift; addWord('@w.verliebt', d.x, GROUND - 92 * d.sc, '#ff4081', 1.2); uuuh(d); }
+        for (let k = 0; k < 6; k++) addPart({ type: 'heart', x: p.x, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2 - 0.5, life: 40 });
+      } else if (p.kind === 'regen') { applyHit(p.owner, d, { dmg: 4, knock: 1, zone: 'over' }, p.x, p.y); if (d.state === 'hit') d.abdruck = p.gift; }
+      else if (p.kind === 'falle') { applyHit(p.owner, d, { dmg: 8, knock: 2, zone: 'low', trip: true, rutsch: true }, p.x, p.y); addWord('@w.rutsch', d.x, GROUND - 40, '#ff80ab', 1.2); uuuh(d); }
+      else applyHit(p.owner, d, { dmg: p.dmg, knock: 6, zone: 'mid' }, p.x, p.y);
+      gone = true;
+    }
+    if (p.kind !== 'falle') for (const q of G.projs) if (q !== p && q.kind !== 'falle' && q.owner !== p.owner && Math.abs(q.x - p.x) < p.r + q.r && Math.abs(q.y - p.y) < p.r + q.r + 10) {
       addWord('@w.puff', p.x, p.y - 10, '#ffffff', 1); q.x = -999; gone = true;
     }
     if (gone) G.projs.splice(i, 1);
@@ -284,6 +328,7 @@ export function startRound() {
   const [p, c] = G.f;
   Object.assign(p, { x: 260, y: 0, vx: 0, vy: 0, dir: 1, state: 'idle', t: 0, move: null, hp: p.maxHp, stun: 0, buffer: [], queued: null });
   Object.assign(c, { x: 380, y: 0, vx: 0, vy: 0, dir: -1, state: 'idle', t: 0, move: null, hp: c.maxHp, stun: 0, buffer: [], queued: null });
+  for (const f of [...G.f, ...(G.bank || [])]) if (f) Object.assign(f, { schild: 0, verliebt: 0, abdruck: null, kissBuf: 0 });   // Abdruck hält bis Rundenende
   G.projs = []; G.timer = ROUND_TIME * 60; G.phase = 'intro'; G.phaseT = 0; G.camX = 120;
   if (G.net) io.resetRemote();
   const c1 = G.f[1], first = G.round === 1;
@@ -383,7 +428,7 @@ function tagStep(fighting, ip, ic) {
   if (!fighting || G.einwechseln) return;
   if (ip.tP) wechsel(0);
   if (ic.tP) { wechsel(1); return; }   // Mitspieler über das Netz
-  if (G.net) return;
+  if (G.net || G.ohneKiWechsel) return;   // ohneKiWechsel: nur für Tests
   const c = G.f[1], b = G.bank[1];   // Computer wechselt, wenn er schwach ist und der Partner fitter
   if (b && b.hp > c.hp * 1.6 && c.hp < c.maxHp * 0.35 && canAct(c) && c.y >= 0 && rnd() < 0.02) wechsel(1);
 }

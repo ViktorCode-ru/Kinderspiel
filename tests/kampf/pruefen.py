@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 B = lambda n: ['python3', os.path.join(HERE, 'browser', n + '.py')]
 STUFEN = [
     ('Daten', [('daten', ['node', os.path.join(HERE, 'daten_pruefen.mjs')])]),
-    ('Kern', [('aufnahme_node', ['node', os.path.join(HERE, 'aufnahme_node.mjs')]), ('steckbriefe', ['node', os.path.join(HERE, 'steckbriefe_node.mjs')]), ('griffe', ['node', os.path.join(HERE, 'griffe_node.mjs')])]),
+    ('Kern', [('aufnahme_node', ['node', os.path.join(HERE, 'aufnahme_node.mjs')]), ('steckbriefe', ['node', os.path.join(HERE, 'steckbriefe_node.mjs')]), ('griffe', ['node', os.path.join(HERE, 'griffe_node.mjs')]), ('kuss', ['node', os.path.join(HERE, 'kuss_node.mjs')])]),
     ('Browser', [('aufnahme_browser', ['python3', os.path.join(HERE, 'aufnahme_browser.py')]), ('figuren_bild', B('figuren_bild')), ('szene_ab', B('szene_ab'))] +
                 [(n, B(n)) for n in ['tricks', 'auftritt_ende', 'kombos_block', 'kampagne', 'sprachen_profile', 'sprueche', 'ki_stufen', 'modi_knoepfe', 'tagteam', 'griffe_touch']]),
     ('Netz', [(n, B(n)) for n in ['mp_lokal', 'mp_tagteam', 'mp_unterbrechung', 'effekte_gast', 'mp_server', 'mp_server_unterbrechung']]),

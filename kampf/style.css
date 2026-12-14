@@ -48,6 +48,7 @@ body.fighting.touch .ctrl { display: block; }
 .act[data-b=k] { right: 0; bottom: 30px; }
 .act[data-b=x] { left: 60px; top: -60px; width: 80px; height: 80px; font-size: 40px; opacity: .45; filter: grayscale(1); }
 .act[data-b=x].ready { opacity: 1; filter: none; animation: glow .5s infinite alternate; }
+.act[data-b=x].half { opacity: .9; filter: none; }   /* halbe Leiste: Kuss-Varianten mit Richtung möglich */
 
 /* Bildschirme */
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

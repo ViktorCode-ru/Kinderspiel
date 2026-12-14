@@ -45,6 +45,39 @@ export function burstPath(c, x, y, r, n = 10) {
   for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   c.closePath();
 }
+// Kuss-Varianten: großer Kussmund (wird beim Fliegen durchsichtiger), Küsschen, Abdruck am Boden – selbst gezeichnet, damit es überall gleich aussieht
+export function geschenk(c, gift, x, y, s, alpha = 1) {
+  c.save(); c.globalAlpha = alpha; c.translate(x, y); c.scale(s, s); c.lineWidth = 0.16; c.lineJoin = 'round';
+  if (gift === 'apple') {
+    c.fillStyle = '#e53935'; c.beginPath(); c.arc(-0.35, 0.1, 0.62, 0, 7); c.arc(0.35, 0.1, 0.62, 0, 7); c.fill();
+    c.strokeStyle = '#5d4037'; c.beginPath(); c.moveTo(0, -0.4); c.lineTo(0.1, -0.85); c.stroke();
+    c.fillStyle = '#66bb6a'; c.beginPath(); c.ellipse(0.38, -0.72, 0.3, 0.14, -0.5, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(-0.5, -0.15, 0.16, 0, 7); c.fill();
+  } else if (gift === 'star') {
+    c.fillStyle = '#ffd600'; c.strokeStyle = '#f57f17'; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.42 : 1; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    c.closePath(); c.fill(); c.stroke();
+  } else {   // Kussmund
+    c.fillStyle = '#e91e63'; c.strokeStyle = '#880e4f'; c.beginPath(); c.moveTo(-1, 0);
+    c.bezierCurveTo(-0.75, -0.55, -0.35, -0.6, 0, -0.25); c.bezierCurveTo(0.35, -0.6, 0.75, -0.55, 1, 0);
+    c.bezierCurveTo(0.65, 0.7, -0.65, 0.7, -1, 0); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-0.85, 0.02); c.quadraticCurveTo(0, 0.16, 0.85, 0.02); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(-0.25, 0.3, 0.22, 0.08, 0, 0, 7); c.fill();
+  }
+  c.restore();
+}
+function kussBild(p, x) {
+  if (p.kind === 'kuss') geschenk(lc, p.gift, x, p.y + Math.sin(p.t * 0.2) * 2, 13 + p.t * 0.03, Math.max(0.12, 1 - p.t / 140));
+  else if (p.kind === 'regen') geschenk(lc, p.gift, x, p.y, 5);
+  else { lc.save(); lc.translate(x, p.y); lc.scale(1, 0.45); geschenk(lc, p.gift, 0, 0, 11, 0.8 + Math.sin(p.t * 0.15) * 0.15); lc.restore(); }
+}
+// Herz-Schild, Verliebt-Herzchen und Kussabdruck auf der Backe
+function kussZeichen(f, camX, tick) {
+  const x = f.x - camX, kopf = GROUND + f.y - 66 * f.sc;
+  if (f.schild > 0) heart(lc, x + f.dir * 16 * f.sc, GROUND + f.y - 38 * f.sc, (13 + Math.sin(tick * 0.4)) * f.sc, 'rgba(255,128,171,.45)');
+  if (f.verliebt > 0) for (let i = 0; i < 3; i++) { const a = tick * 0.12 + i * 2.1; heart(lc, x + Math.cos(a) * 12, kopf - 16 + Math.sin(a) * 4, 3, '#ff4081'); }
+  if (f.abdruck && !['ball', 'giveup'].includes(f.state) && f.moveKey !== 'rolle') geschenk(lc, f.abdruck, x + f.dir * 7 * f.sc, kopf + 6 * f.sc, 3.2 * f.sc, 0.85);
+}
 export function render() {
   const tick = G ? G.frame : ++menuTick;
   const camX = G ? G.camX : 120;
@@ -60,6 +93,7 @@ export function render() {
     for (const p of G.projs) {
       const x = p.x - camX;
       const d = Math.sign(p.vx) || 1;
+      if (p.kind === 'kuss' || p.kind === 'regen' || p.kind === 'falle') { kussBild(p, x); continue; }
       if (p.kind === 'fire') {
         for (let i = 0; i < 4; i++) { lc.fillStyle = ['#ff6f00', '#ffa000', '#ffd54f', '#fff59d'][i]; lc.beginPath(); lc.arc(x - p.vx * i * 1.2, p.y + Math.sin(p.t * 0.6 + i) * 1.5, p.r - i * 1.8, 0, 7); lc.fill(); }
       } else if (p.kind === 'plane') {
@@ -97,6 +131,7 @@ export function render() {
       if (f.boss) { const a = 0.25 + Math.sin(tick * 0.15) * 0.12; lc.fillStyle = `rgba(255,215,64,${a})`; lc.beginPath(); lc.ellipse(f.x - camX, GROUND + f.y - 34 * f.sc, 24 * f.sc, 42 * f.sc, 0, 0, 7); lc.fill(); }
       if (f.state === 'attack' && f.moveKey === 'wurf' && f.t < 18 && f.t % 6 < 3) { lc.fillStyle = 'rgba(255,82,82,.45)'; lc.beginPath(); lc.ellipse(f.x - camX, GROUND + f.y - 34 * f.sc, 26 * f.sc, 44 * f.sc, 0, 0, 7); lc.fill(); }
       drawFighter(lc, f, camX, GROUND, tick);
+      kussZeichen(f, camX, tick);
     }
     // Teilchen
     for (const q of G.parts) {
@@ -168,7 +203,7 @@ export function updateHud() {
   const m0 = document.getElementById('mt0'), m1 = document.getElementById('mt1');
   m0.style.backgroundSize = p.meter + '% 100%'; m1.style.backgroundSize = c.meter + '% 100%';
   m0.classList.toggle('full', p.meter >= 100); m1.classList.toggle('full', c.meter >= 100);
-  const bk = document.getElementById('bKiss'); bk.classList.toggle('ready', p.meter >= 100);
+  const bk = document.getElementById('bKiss'); bk.classList.toggle('ready', p.meter >= 100); bk.classList.toggle('half', p.meter >= 50 && p.meter < 100);
   if (bk.textContent !== GIFT_ICON[p.gift]) { bk.textContent = GIFT_ICON[p.gift]; document.getElementById('mi0').textContent = GIFT_ICON[p.gift]; document.getElementById('mi1').textContent = GIFT_ICON[c.gift]; }
   document.getElementById('timer').textContent = Math.ceil(G.timer / 60);
   document.getElementById('wins0').textContent = '⭐'.repeat(G.wins[0]);

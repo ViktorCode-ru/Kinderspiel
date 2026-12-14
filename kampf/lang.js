@@ -2,6 +2,7 @@
 // {n}, {s}, {r} werden ersetzt; Werte, die mit "@" beginnen, sind selbst Text-Schlüssel.
 const TEXTS = {
   de: {
+    "w.verliebt": "VERLIEBT!", "w.uuuh": "Uuuuh!", "w.zurueck": "ZURÜCK!", "w.rutsch": "RUTSCH!", "c.kussTipp": "💋 mit Richtung (½ Leiste): ▶ Flugkuss, ◀ Herz-Schild, ▼ Lippenstift-Falle, in der Luft Kussregen",
     "c.griff": "▶ ◀ kurz antippen + Knopf, ▼ halten + Knopf",
     "tag.partnerNet": "Tag-Team? Wähle einen Partner", "tag.allein": "Allein",
     "m.tag": "Tag-Team", "w.tag": "WECHSEL!", "w.out": "RAUS!", "tag.partner": "Wähle deinen Partner", "tag.win": "🤝 Euer Team hat gewonnen!", "pick.fighter": "Wähle deinen Kämpfer",
@@ -36,6 +37,7 @@ const TEXTS = {
     'r.noAnswer': 'keine Antwort', 'r.closed': 'Kanal geschlossen', 'r.server': 'Server-Verbindung unterbrochen',
   },
   en: {
+    "w.verliebt": "IN LOVE!", "w.uuuh": "Ooooh!", "w.zurueck": "BACK!", "w.rutsch": "SLIP!", "c.kussTipp": "💋 with direction (½ bar): ▶ Flying Kiss, ◀ Heart Shield, ▼ Lipstick Trap, in the air Kiss Rain",
     "c.griff": "Tap ▶ ◀ + button, hold ▼ + button",
     "tag.partnerNet": "Tag team? Pick a partner", "tag.allein": "Alone",
     "m.tag": "Tag Team", "w.tag": "TAG!", "w.out": "OUT!", "tag.partner": "Pick your partner", "tag.win": "🤝 Your team won!", "pick.fighter": "Choose your fighter",
@@ -70,6 +72,7 @@ const TEXTS = {
     'r.noAnswer': 'no answer', 'r.closed': 'channel closed', 'r.server': 'server connection lost',
   },
   fr: {
+    "w.verliebt": "AMOUREUX !", "w.uuuh": "Ouuuh !", "w.zurueck": "RETOUR !", "w.rutsch": "GLISSE !", "c.kussTipp": "💋 avec direction (½ jauge) : ▶ Bisou volant, ◀ Bouclier cœur, ▼ Piège à rouge, en l’air Pluie de bisous",
     "c.griff": "Touche ▶ ◀ + bouton, maintiens ▼ + bouton",
     "tag.partnerNet": "En équipe ? Choisis un partenaire", "tag.allein": "Seul",
     "m.tag": "Équipe", "w.tag": "RELAIS !", "w.out": "DEHORS !", "tag.partner": "Choisis ton partenaire", "tag.win": "🤝 Votre équipe a gagné !", "pick.fighter": "Choisis ton combattant",
@@ -104,6 +107,7 @@ const TEXTS = {
     'r.noAnswer': 'pas de réponse', 'r.closed': 'canal fermé', 'r.server': 'connexion au serveur perdue',
   },
   it: {
+    "w.verliebt": "INNAMORATO!", "w.uuuh": "Uuuuh!", "w.zurueck": "INDIETRO!", "w.rutsch": "SCIVOLA!", "c.kussTipp": "💋 con direzione (½ barra): ▶ Bacio volante, ◀ Scudo cuore, ▼ Trappola rossetto, in aria Pioggia di baci",
     "c.griff": "Tocca ▶ ◀ + tasto, tieni ▼ + tasto",
     "tag.partnerNet": "Tag team? Scegli un compagno", "tag.allein": "Da solo",
     "m.tag": "Tag Team", "w.tag": "CAMBIO!", "w.out": "FUORI!", "tag.partner": "Scegli il tuo compagno", "tag.win": "🤝 La vostra squadra ha vinto!", "pick.fighter": "Scegli il tuo lottatore",
@@ -138,6 +142,7 @@ const TEXTS = {
     'r.noAnswer': 'nessuna risposta', 'r.closed': 'canale chiuso', 'r.server': 'connessione al server persa',
   },
   ru: {
+    "w.verliebt": "ВЛЮБЛЁН!", "w.uuuh": "У-у-у!", "w.zurueck": "НАЗАД!", "w.rutsch": "СКОЛЬЗКО!", "c.kussTipp": "💋 с направлением (½ шкалы): ▶ воздушный поцелуй, ◀ щит-сердце, ▼ помадная ловушка, в прыжке — дождь поцелуев",
     "c.griff": "Коротко ▶ ◀ + кнопка, держи ▼ + кнопка",
     "tag.partnerNet": "Командный бой? Выбери напарника", "tag.allein": "Один",
     "m.tag": "Командный бой", "w.tag": "СМЕНА!", "w.out": "ВЫБЫЛ!", "tag.partner": "Выбери напарника", "tag.win": "🤝 Ваша команда победила!", "pick.fighter": "Выбери бойца",

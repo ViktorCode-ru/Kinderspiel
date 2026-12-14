@@ -50,4 +50,10 @@
 - F und B zählen nur, wenn sie frisch angetippt wurden (≤ 20 Bilder vor der Taste) – sonst würde jeder Schlag beim Laufen/Blocken zum Trick.
 - Jede Kombination (Richtung + Knopf + Luft/Boden) darf nur einmal vorkommen; `tests/kampf/griffe_node.mjs` prüft das und jede Zuordnung automatisch.
 - Nur Menschen nutzen Griffe (`griffeFor`), der Computer wählt seine Angriffe weiter selbst. Die alten Tastenfolgen (`kombo`) funktionieren weiterhin.
-- Belegt: ▶👊 Sturm, ▶🦶 Rad, ◀👊 eigener Spezialangriff, ◀🦶 Rakete, ▼👊 Purzelbaum, ▼🦶 Feger, Luft: 👊 Hammer, ▲🦶 Salto, ▼🦶 Popo-Bombe. Frei: Kuss-Knopf mit Richtung.
+- Belegt: ▶👊 Sturm, ▶🦶 Rad, ◀👊 eigener Spezialangriff, ◀🦶 Rakete, ▼👊 Purzelbaum, ▼🦶 Feger, Luft: 👊 Hammer, ▲🦶 Salto, ▼🦶 Popo-Bombe. Kuss-Knopf mit Richtung: siehe unten.
+
+## Kuss-Varianten (inhalt/angriffe/kuss.js)
+- Steckbrief mit `kuss: 'F'|'B'|'D'|'L'` (L = in der Luft) wird automatisch dem Kuss-Knopf + Richtung zugeordnet (`KUSS`). Kostet die halbe Leiste; 💋 ohne Richtung bleibt der Schmatzer (volle Leiste, Rundensieg).
+- `wirftAt` (Bild oder Liste) ruft `kussWurf(f)` im Kern auf: dort entsteht das Geschoss (`kuss`, `regen`, `falle`) bzw. das Herz-Schild (`f.schild`).
+- Treffer setzen `verliebt` (Herzchen) und `abdruck` (Geschenk auf der Backe bis Rundenende); Aussehen in `grafik/szene.js` (`geschenk()` zeichnet Kussmund/Apfel/Stern selbst).
+- Netz: Figuren-Flags in `pack()[11..12]`, Geschosse mit `vy` und `gift`. Tests: `tests/kampf/kuss_node.mjs`, Netz in `mp_tagteam.py`.

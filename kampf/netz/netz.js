@@ -372,13 +372,13 @@ export function readRemote() {
 }
 // Gastgeber → Gast: Spielstand 30× pro Sekunde (Effekte gehen nie verloren)
 export const r1 = v => Math.round(v * 10) / 10;
-export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch];
+export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch, (f.schild > 0 ? 1 : 0) | (f.verliebt > 0 ? 2 : 0), f.abdruck || ''];
 export function sendSnapshot() {
   if (N.state !== 'ok') return;
   const since = G.frame - (G.lastSnap ?? -999), rate = G.phase === 'fight' ? NET.snapFight : NET.snapIdle;
   if (since < rate && !((G.events.length || N.urgent) && since >= 1)) return;   // Treffer, Effekte & Antwort auf Gast-Eingaben sofort, sonst im Takt
   const ok = netSend({ t: 'st', fr: G.frame, ph: G.phase, pt: G.phaseT, tm: G.timer, w: G.wins, sh: G.shake, lo: G.loser ? G.f.indexOf(G.loser) : -1,
-    f: [pack(G.f[0]), pack(G.f[1])], bk: G.tag ? G.bank.map(b => b ? r1(b.hp) : 0) : undefined, pj: G.projs.map(p => [r1(p.x), r1(p.y), p.vx, p.kind, p.t, p.r]), ev: G.events });
+    f: [pack(G.f[0]), pack(G.f[1])], bk: G.tag ? G.bank.map(b => b ? r1(b.hp) : 0) : undefined, pj: G.projs.map(p => [r1(p.x), r1(p.y), p.vx, p.kind, p.t, p.r, p.vy || 0, p.gift || '']), ev: G.events });
   if (ok) { G.events = []; G.lastSnap = G.frame; N.urgent = false; }
   else if (G.events.length > 200) G.events.splice(0, G.events.length - 200);
 }
@@ -407,6 +407,7 @@ export function setFighter(f, A, B, a, since) {
   }
   f.x = mir(x); f.y = y; f.dir = -A[2]; f.state = A[3]; f.t = Math.round(t);
   f.moveKey = A[5]; f.move = A[5] ? MOVES[A[5]] : null; f.hp = A[6]; f.meter = A[7]; f.walk = walk; if (A[9]) f.maxHp = A[9];
+  f.schild = A[11] & 1 ? 1 : 0; f.verliebt = A[11] & 2 ? 1 : 0; f.abdruck = A[12] || null;
 }
 // Tag-Team beim Gast: steht laut Spielstand die andere Figur im Ring, die eigenen Objekte tauschen
 export function tagSync(side, ch) {
@@ -422,7 +423,7 @@ export function applyState(m, n, a, since, ohneMich) {
   G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[1], m.w[0]];
   if (G.shownSnap !== m) { G.shake = m.sh; G.shownSnap = m; }
   G.loser = m.lo === 1 ? me : m.lo === 0 ? them : null;
-  G.projs = m.pj.map(p => ({ x: mir(p[0] + p[2] * since), y: p[1], vx: -p[2], kind: p[3], t: p[4] + since, r: p[5] }));
+  G.projs = m.pj.map(p => ({ x: mir(p[0] + p[2] * since), y: p[1] + (p[6] || 0) * since, vx: -p[2], vy: p[6] || 0, kind: p[3], t: p[4] + since, r: p[5], gift: p[7] || 'kiss' }));
 }
 export function applySnap(m) {
   if (!NET.interp || m.fr == null) {   // alte Methode: sofort anzeigen

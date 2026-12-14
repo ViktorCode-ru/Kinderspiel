@@ -22,7 +22,7 @@ async def main():
         eigen = await pg.evaluate('__K.S.ch'); n = await pg.locator('#fighterRow .card').count()
         await pg.click('#fighterRow .card:not(.locked) >> nth=1')
         await pg.wait_for_function("__K.G && __K.G.phase === 'fight'", timeout=20000)
-        await pg.evaluate(f"__K.G.ai = {NIX}; __K.G.aiMaker = () => {NIX}")
+        await pg.evaluate(f"__K.G.ai = {NIX}; __K.G.aiMaker = () => {NIX}; __K.G.ohneKiWechsel = true")
         st = await pg.evaluate("(() => { const G = __K.G; return { tag: G.tag, p: G.f[0].ch, p2: G.bank[0].ch, c: G.f[1].ch, c2: G.bank[1].ch, cls: document.body.classList.contains('tag'), btn: getComputedStyle(document.getElementById('bTag')).display } })()")
         check(st['tag'] and st['p'] == eigen and st['p2'] != eigen and st['c'] != st['c2'], f'Teams aufgestellt {st}')
         check(st['cls'] and st['btn'] != 'none', '🔁-Knopf und Bank sichtbar')
@@ -59,7 +59,7 @@ async def main():
         check('Team' in await pg.inner_text('#winInfo'), 'Gewonnen-Bildschirm mit Team-Text')
         # Nochmal → neues Tag-Team; Niederlage nach zwei eigenen K.o.
         await pg.click('#btnRetry'); await pg.wait_for_function("__K.G && __K.G.phase === 'fight'", timeout=20000)
-        await pg.evaluate(f"__K.G.ai = {NIX}; __K.G.aiMaker = () => {NIX}")
+        await pg.evaluate(f"__K.G.ai = {NIX}; __K.G.aiMaker = () => {NIX}; __K.G.ohneKiWechsel = true")
         check(await pg.evaluate('__K.G.tag'), 'Nochmal → wieder Tag-Team')
         for i in range(2):
             await pg.wait_for_function("__K.G.phase === 'fight' && !__K.G.einwechseln", timeout=8000)

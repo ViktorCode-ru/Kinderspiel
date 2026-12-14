@@ -3,8 +3,8 @@ import { drawFighter } from '../grafik/figur.js';
 import { drawBg } from '../grafik/hintergrund.js';
 import { STIL, setStil } from '../grafik/stil.js';
 import { drawFace, portrait } from '../grafik/szene.js';
-import { LISTE as ANGRIFFE, MOVES, TRICKS, TRICK_KEYS, griffText, zeichen } from '../inhalt/angriffe/index.js';
-import { CHARS, LISTE, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
+import { ANGRIFFE, MOVES, TRICKS, TRICK_KEYS, griffText, zeichen } from '../inhalt/angriffe/index.js';
+import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
 import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
@@ -186,7 +186,7 @@ export function comboText() {
   c.unshift(T('c.griff'));
   const next = S.vs ? null : TRICKS.find(t => !own.includes(t.k));
   if (next) c.push('🔒 ' + T('tr.next', { n: next.at }));
-  c.push(T('c.block'), T(CHARS[S.ch].kind === 'teacher' ? 'c.giftStar' : 'c.giftKiss'));
+  c.push(T('c.block'), T(CHARS[S.ch].kind === 'teacher' ? 'c.giftStar' : 'c.giftKiss'), T('c.kussTipp'));
   if (!hasTouch) c.push(T('c.keys'));
   return c.map(x => `<span>${x}</span>`).join('');
 }
