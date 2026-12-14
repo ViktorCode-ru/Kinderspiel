@@ -13,6 +13,10 @@
    Felder: `id`, `name` (5 Sprachen), `kombo` (normal/leicht, `luft`), `trick` (`ab` Sternen, Tastenanzeige), `ki` (Listen: nah, bestrafen,
    luft, luftKonter, ausweichen, anlauf – Zahl = Gewicht), Trefferdaten (`total`, `reach`, `zone`, `hits`, `dash`, `inv`, `air`, `both`),
    Bewegung (`jedesBild(f)`, `nachLandung`, `landung(f, K)`), `pose(P, f, e, H)` mit `track(P, t, [[bild, Pose, Überblendung], …])` und `PZ`.
+   **Tasten:** nur `F` (vorwärts antippen), `D` (ducken), `U` (springen) + `p` (👊), `k` (🦶). Regel „Richtung = wie, Taste = womit“.
+   Vorwärts immer doppelt (`FF…`) – einmal ▶ + Taste passiert beim Laufen ständig (das Prüfprogramm lehnt es ab).
+   **Aussehen ansehen:** `python3 tests/kampf/pose_streifen.py <id>` → Bildstreifen `/tmp/pose_<id>.png` öffnen und prüfen, ob die Bewegung
+   aussieht wie beschrieben (Hände/Füße am Boden? Kopf oben/unten? Trefferbild passt zum Fuß/zur Faust?). Erst dann weiter.
 2. In `inhalt/angriffe/index.js` importieren und in `LISTE` eintragen (Reihenfolge = Reihenfolge in den KI-Listen).
 3. Prüfen: `pruefen.py --bis 2` (Daten: Tasten-Konflikte, Texte), `--nur tricks figuren_bild`.
    Neue Kombos/KI-Einträge ändern die Referenzkämpfe → bewusst neu aufnehmen (`aufnahme_browser.py --speichern`) + Figurenbilder (`figuren_bild.py --speichern`).

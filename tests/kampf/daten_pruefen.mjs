@@ -35,6 +35,8 @@ for (const [mode, list] of Object.entries(COMBOS)) {
   for (const c of list) {
     if (c.move !== 'special' && !MOVES[c.move]) err.push(`Kombo ${mode} ${c.seq}: Angriff ${c.move} fehlt`);
     if (!/^[FDUBpkx]+$/.test(c.seq)) err.push(`Kombo ${mode} ${c.seq}: ungültige Zeichen`);
+    // Spielgefühl: „einmal vorwärts + Taste“ passiert beim normalen Laufen ständig → nur doppelt antippen (FF) erlaubt
+    if (/(^|[^F])F[pkx]/.test(c.seq)) err.push(`Kombo ${mode} ${c.seq}: einmal ▶ + Taste löst beim Laufen ungewollt aus – ▶▶ verwenden`);
     const key = c.seq + (c.air ? '@Luft' : '');
     if (seen[key]) err.push(`Kombo ${mode}: ${c.seq} doppelt (${seen[key]} / ${c.move})`); seen[key] = c.move;
   }
