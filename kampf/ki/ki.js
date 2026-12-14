@@ -1,6 +1,4 @@
 import { KI } from '../inhalt/angriffe/index.js';
-// VORÜBERGEHEND alte Reihenfolge – nur für den Gleichheitsbeweis
-const NAH_ALT = ['wirbel', 'rakete', 'feger', 'special', 'wirbel', 'feger', 'sturm', 'rad', 'muehle', 'rolle'];
 import { CHARS } from '../daten/spiel.js';
 import { G, canAct, rnd, startMove } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
@@ -100,7 +98,7 @@ export function makeAI(me, opp, level, mode) {
     if (P.space && rnd() < 0.15 * t) { hold = { keys: ['B'], n: 10 }; return o; }   // zurückweichen, locken
     if (judo && d < 34 * SC && opp.y >= 0 && opp.state !== 'attack' && rnd() < P.grab * 0.6) { queue.push({ move: 'wurf', at: frame }); return o; }
     if (rnd() < P.agg) {
-      if (rnd() < P.combo) queue.push({ move: pick(NAH_ALT), at: frame });
+      if (rnd() < P.combo) queue.push({ move: pick(KI.nah), at: frame });
       else if (rnd() < 0.2 + 0.25 * t) { hold = { keys: ['d'], n: 10 }; queue.push({ b: 'k', at: frame + 2 }); }   // tiefer Tritt
       else queue.push({ b: rnd() < 0.55 ? 'p' : 'k', at: frame });
     } else if (rnd() < 0.3) hold = { keys: ['B'], n: 12 };

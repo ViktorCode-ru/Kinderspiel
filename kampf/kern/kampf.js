@@ -113,7 +113,9 @@ export function updateFighter(f, inp, opp, frame) {
     f.vy += 0.32; f.y += f.vy;
     if (f.y >= 0) {
       f.y = 0; f.vy = 0; addDust(f.x);
-      if (f.state === 'attack' && f.move.landung) f.move.landung(f, K);   // z. B. Popo-Bombe: Schockwelle
+      if (f.state === 'attack' && (f.move.nachLandung || f.move.landung)) {   // z. B. Popo-Bombe: sitzen + Schockwelle
+        const m = f.move; if (m.nachLandung) startMove(f, m.nachLandung); if (m.landung) m.landung(f, K);
+      }
       else if (f.state === 'jump' || (f.state === 'attack' && (f.move.air || f.move.launch))) { f.state = 'idle'; f.t = 0; f.move = null; f.vx = 0; }
       if (f.state === 'hit') f.vx *= 0.5;
     }

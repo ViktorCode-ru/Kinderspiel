@@ -4,7 +4,8 @@ Statische Web-App (GitHub Pages, kein Build). Einstieg `index.html` → `main.js
 
 | Datei | Aufgabe | darf benutzen |
 |---|---|---|
-| `daten/spiel.js` | Figuren (CHARS), Angriffe (MOVES), Zonen, Kombos, Tricks, Kampagne, Konstanten | lang.js |
+| `daten/spiel.js` | Figuren (CHARS), Zonen, Kampagne, Konstanten; reicht MOVES/COMBOS/TRICKS aus den Steckbriefen weiter | lang.js, inhalt |
+| `inhalt/angriffe/*.js` | **Steckbrief je Angriff**: Trefferdaten, Name, Kombo, Freischalten, KI-Gewicht, Pose, Bewegung; `index.js` baut daraus MOVES, COMBOS, TRICKS, KI-Listen, POSEN | lang.js (addTexts) |
 | `kern/kampf.js` | **Spielkern ohne Bildschirm**: Kämpfer, Angriffe, Treffer, Geschosse, Runden, Auftritt, Ende, `simStep()` | daten, kern, ki |
 | `kern/speicher.js` | Spielstand (localStorage), Sterne, freigeschaltete Tricks/Figuren | daten |
 | `kern/eingabe.js` | Zustand der Spieler-Eingabe (`human`, `readHuman`) | – |

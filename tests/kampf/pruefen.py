@@ -9,7 +9,7 @@
 Ausgabe: eine Zeile pro Prüfung, nur bei Fehlern die relevanten Zeilen.
 Stufe 1 Daten:   Texte in allen Sprachen, Angriffe, Kombos, Tricks, Figuren, Kampagne
 Stufe 2 Kern:    Kampf-Aufnahme in Node (Spielkern Bild für Bild wie die Referenz)
-Stufe 3 Browser: Kampf-Aufnahme im Browser + Tricks, Auftritt/Ende, Kombos/Block, Kampagne, Sprachen, Sprüche, Computergegner
+Stufe 3 Browser: Kampf-Aufnahme im Browser, Figurenbilder pixelgenau + Tricks, Auftritt/Ende, Kombos/Block, Kampagne, Sprachen, Sprüche, Computergegner
 Stufe 4 Netz:    Mehrspieler lokal (Funkloch, Kuss, Revanche), Effekte beim Gast, Server (Trennung, App weg)
 Stufe 5 Leistung: Rechenzeit pro Bild alt (main) gegen neu bei gebremstem Prozessor
 """
@@ -19,7 +19,7 @@ B = lambda n: ['python3', os.path.join(HERE, 'browser', n + '.py')]
 STUFEN = [
     ('Daten', [('daten', ['node', os.path.join(HERE, 'daten_pruefen.mjs')])]),
     ('Kern', [('aufnahme_node', ['node', os.path.join(HERE, 'aufnahme_node.mjs')])]),
-    ('Browser', [('aufnahme_browser', ['python3', os.path.join(HERE, 'aufnahme_browser.py')])] +
+    ('Browser', [('aufnahme_browser', ['python3', os.path.join(HERE, 'aufnahme_browser.py')]), ('figuren_bild', B('figuren_bild'))] +
                 [(n, B(n)) for n in ['tricks', 'auftritt_ende', 'kombos_block', 'kampagne', 'sprachen_profile', 'sprueche', 'ki_stufen']]),
     ('Netz', [(n, B(n)) for n in ['mp_lokal', 'mp_unterbrechung', 'effekte_gast', 'mp_server', 'mp_server_unterbrechung']]),
     ('Leistung', [('leistung', B('leistung'))]),

@@ -10,8 +10,8 @@ export default [
   total: 999, reach: 0, zone: 'low', anim: 'bombe', air: true, hits: [],
   texte: { 'w.bumm': {"de": "BUMM!", "en": "BOOM!", "fr": "BOUM !", "it": "BUM!", "ru": "БУМ!"} },
   jedesBild(f) { if (f.t === 1) { f.vy = Math.min(f.vy, -2.2); f.vx = 0.5 * f.dir; } else if (f.t > 8) f.vy += 0.55; },   // schneller fallen
-  landung(f, K) {   // Schockwelle beim Aufprall, danach sitzt die Figur kurz (bombeLand)
-    K.startMove(f, 'bombeLand');
+  nachLandung: 'bombeLand',   // nach dem Aufprall sitzt die Figur kurz (Schockwelle trifft beidseitig)
+  landung(f, K) {   // Effekte beim Aufprall
     K.addWord('@w.bumm', f.x, K.GROUND - 62 * f.sc, '#ff7043', 1.4, '#3e2723');
     K.addBurst({ x: f.x, y: K.GROUND - 4, t: 0, life: 16, size: 26, col: '#ffcc80' });
     for (let i = 0; i < 14; i++) K.addPart({ type: 'dust', x: f.x + (i - 6.5) * 4, y: K.GROUND - 1, vx: (i - 6.5) * 0.35, vy: -Math.random() * 1.4, life: 26 });

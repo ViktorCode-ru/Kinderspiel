@@ -44,15 +44,15 @@ export function trickDemo(cv, list) {
     else if (D.ph === 'atk') {
       D.at++; f.state = 'attack'; f.move = m; f.moveKey = D.k; f.t = D.at;
       if (m.air) {
-        if (D.k === 'salto') { if (D.at === 1) D.vy = Math.min(D.vy, -3.6); D.x += 1.8; }
-        if (D.k === 'bombe') { if (D.at === 1) D.vy = Math.min(D.vy, -2.2); else if (D.at > 8) D.vy += 0.55; D.x += 0.5; }
-        D.vy += 0.32; D.y += D.vy;
-        if (D.y >= 0) { D.y = 0; if (D.k === 'bombe') { D.ph = 'land'; D.at = 0; } else D.ph = 'rest'; }
+        // dieselben Bewegungsregeln wie im Kampf (Steckbrief: jedesBild / nachLandung)
+        const g2 = { t: D.at, vy: D.vy, vx: D.vx ?? 0, dir: 1 }; if (m.jedesBild) m.jedesBild(g2); D.vy = g2.vy; D.vx = g2.vx;
+        D.vy += 0.32; D.y += D.vy; D.x += D.vx;
+        if (D.y >= 0) { D.y = 0; if (m.nachLandung) { D.k2 = m.nachLandung; D.ph = 'land'; D.at = 0; } else D.ph = 'rest'; }
       } else {
         if (m.dash && D.at >= m.dash[0] && D.at < m.dash[1]) D.x += m.dash[2] * 0.8;
         if (D.at >= m.total) D.ph = 'rest';
       }
-    } else if (D.ph === 'land') { D.at++; f.state = 'attack'; f.move = MOVES.bombeLand; f.moveKey = 'bombeLand'; f.t = D.at; if (D.at >= 30) D.ph = 'rest'; }
+    } else if (D.ph === 'land') { D.at++; f.state = 'attack'; f.move = MOVES[D.k2]; f.moveKey = D.k2; f.t = D.at; if (D.at >= MOVES[D.k2].total) D.ph = 'rest'; }
     else { f.state = 'idle'; f.move = null; f.t = D.rest; if (++D.rest > 40) next(); }
     f.x = D.x; f.y = D.y;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, Wd, Hd);

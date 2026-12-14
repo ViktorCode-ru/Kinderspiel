@@ -9,12 +9,13 @@
 3. Prüfen: Stufe 1 (Daten) + `--nur sprueche`.
 
 ## Neuer Trick (Bewegungsablauf)
-1. `daten/spiel.js` → `MOVES`: Trefferfenster (`hits`: at, len, dmg, knock), `zone`, `reach`, ggf. `dash`, `air`, `inv`.
-2. `daten/spiel.js` → `COMBOS.normal` + `COMBOS.leicht` (Folge), `TRICKS` (ab Sternen), `TRICK_KEYS`.
-3. `grafik/figur.js` → `pose()`: `case '<anim>'` mit `track(P, t, [[bild, Pose, Überblendung], …])`, Bausteine in `PZ`.
-4. Sonderbewegung (springen/fallen) in `updateFighter()` (`kern/kampf.js`), Landung im Physik-Block.
-5. KI: Auswahllisten in `ki/ki.js` (`pick([...])`). Vorführung: `trickDemo()` in `oberflaeche/menues.js`.
-6. `lang.js`: `c.<name>` in 5 Sprachen. Prüfen: Stufen 1–2 + `--nur tricks`. Referenzkämpfe neu aufnehmen (Kombos ändern den Ablauf).
+1. Kopie eines ähnlichen Steckbriefs in `inhalt/angriffe/` (z. B. `rad.js` am Boden, `salto.js` in der Luft, `bombe.js` mit Landung).
+   Felder: `id`, `name` (5 Sprachen), `kombo` (normal/leicht, `luft`), `trick` (`ab` Sternen, Tastenanzeige), `ki` (Listen: nah, bestrafen,
+   luft, luftKonter, ausweichen, anlauf – Zahl = Gewicht), Trefferdaten (`total`, `reach`, `zone`, `hits`, `dash`, `inv`, `air`, `both`),
+   Bewegung (`jedesBild(f)`, `nachLandung`, `landung(f, K)`), `pose(P, f, e, H)` mit `track(P, t, [[bild, Pose, Überblendung], …])` und `PZ`.
+2. In `inhalt/angriffe/index.js` importieren und in `LISTE` eintragen (Reihenfolge = Reihenfolge in den KI-Listen).
+3. Prüfen: `pruefen.py --bis 2` (Daten: Tasten-Konflikte, Texte), `--nur tricks figuren_bild`.
+   Neue Kombos/KI-Einträge ändern die Referenzkämpfe → bewusst neu aufnehmen (`aufnahme_browser.py --speichern`) + Figurenbilder (`figuren_bild.py --speichern`).
 
 ## Neues Tier
 1. `daten/spiel.js` → `CHARS`: Farben, `kind`, `outfit`, `shoes`, `tail`, `special`, ggf. `scale`.
