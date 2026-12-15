@@ -199,3 +199,4 @@ body.fighting.aufBank #bankHint { display: block; }
 #dranMsg { position: fixed; top: 28%; left: 50%; transform: translateX(-50%); z-index: 7; pointer-events: none; font-size: 44px; font-weight: bold;
   color: #ffeb3b; text-shadow: 0 4px 0 #000, 0 0 12px #000; }
 #dranMsg.hidden { display: none; }
+body.fighting.aufBank #pad, body.fighting.aufBank .act:not(#bTag) { opacity: .3; }   /* auf der Bank: nur 🙋 ist wichtig */
