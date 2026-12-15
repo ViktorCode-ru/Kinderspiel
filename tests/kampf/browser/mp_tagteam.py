@@ -31,6 +31,8 @@ async def main():
         gb = await B.evaluate("({ tag: __K.G.tag, f: __K.G.f.map(f => f.ch), b: __K.G.bank.map(f => f.ch), cls: document.body.classList.contains('tag') })")
         check(ha['tag'] and gb['tag'] and gb['cls'], f'beide im Tag-Team (Gast ohne Wahl bekommt Zufallspartner) {ha} {gb}')
         check(ha['f'] == gb['f'][::-1] and ha['b'] == gb['b'][::-1], 'Teams auf beiden Geräten gleich (gespiegelt)')
+        mul = await A.evaluate("[__K.G.f[0].dmgMul, __K.G.f[1].dmgMul, __K.G.bank[0].dmgMul, __K.G.bank[1].dmgMul]")
+        check(mul == [1, 1.5, 1, 1.5], f'Schadens-Bonus je Stärke (Monster ×1, leicht ×1,5) {mul}')
         # Gast wechselt mit 🔁
         await B.click('#bTag')
         await A.wait_for_function(f"__K.G.f[1].ch === '{gb['b'][0]}'", timeout=3000)

@@ -343,7 +343,8 @@ export function startGuestMatch(m) { N.again = { me: false, other: false }; star
 export function startVs(me, them, role) {
   const p = makeFighter(me.ch, 260, 1, false), c = makeFighter(them.ch, 380, -1, true);
   const cmb = m => m === 'monster' || m === 'normal' ? COMBOS.normal : COMBOS.leicht, dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1);
-  p.combos = combosFor(me.mode, null); c.combos = combosFor(them.mode, null); p.griffe = c.griffe = griffeFor(null);   // im Mehrspieler sind alle Tricks frei p.dmgMul = dmg(me.mode); c.dmgMul = dmg(them.mode);
+  p.combos = combosFor(me.mode, null); c.combos = combosFor(them.mode, null); p.griffe = c.griffe = griffeFor(null);   // im Mehrspieler sind alle Tricks frei
+  p.dmgMul = dmg(me.mode); c.dmgMul = dmg(them.mode);   // Schadens-Bonus je Stärke (leicht ×1,5, mittel ×1,3)
   p.gift = giftType(p, c); c.gift = giftType(c, p);
   p.dname = me.name; c.dname = them.name;
   setG({ f: [p, c], frame: 0, phase: 'intro', phaseT: 0, round: 1, wins: [0, 0], timer: ROUND_TIME * 60,
