@@ -137,6 +137,8 @@ export function render() {
     for (const q of G.parts) {
       const x = q.x - camX;
       if (q.type === 'heart') heart(lc, x, q.y, 3, '#ff4081');
+      else if (q.type === 'fetzen') { lc.save(); lc.translate(x, q.y); lc.rotate(q.life * 0.3); lc.fillStyle = q.col; lc.fillRect(-2.5, -1.5, 5, 3); lc.restore(); }
+      else if (q.type === 'knopf') { lc.fillStyle = '#3e2723'; lc.beginPath(); lc.arc(x, q.y, 1.4, 0, 7); lc.fill(); }
       else if (q.type === 'dust') { lc.fillStyle = `rgba(230,225,215,${q.life / 22})`; lc.fillRect(x, q.y, 3, 2); }
       else { lc.fillStyle = '#fff59d'; lc.fillRect(x, q.y, 2, 2); }
     }

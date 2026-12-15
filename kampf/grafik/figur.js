@@ -1,5 +1,6 @@
 import { GROUND } from '../daten/spiel.js';
 import { HC, cCirc, cEll, cEyes, cFist, cLine, cPoly, cShoe, glied, setAngry } from './comic.js';
+import { rissPlan, risseGlied, risseRumpf, stufeVon, zackenKante } from './risse.js';
 import { STIL } from './stil.js';
 import { POSEN } from '../inhalt/angriffe/index.js';
 import { KLEIDUNG, SCHUHE } from '../inhalt/kleider/index.js';
@@ -117,6 +118,7 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
   c.save(); c.translate(Math.round(f.x - camX), groundY + f.y); c.scale(f.dir * sc, sc); c.translate(0, -groundY);
   c.lineCap = 'round'; c.lineJoin = 'round';
   const TH = 13, SH = 13, neck = ch.neck || 0, skirt = !!OT.rock;
+  const RS = stufeVon(f), RP = RS ? rissPlan(f.ch, of) : null, RI = OT.risse || {}, unten = ch[RI.unten] || RI.unten || '#f5f5f5';   // zerreißende Kleidung
   if (STIL === 'comic') setAngry(f.state === 'attack' || P.face === 'tense');
   const depth = (T, S) => cos(T) * TH + cos(S) * SH;
   const hipY = groundY - Math.max(depth(P.fT, P.fS), depth(P.bT, P.bS)) + P.drop;
@@ -134,6 +136,11 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
     const w = skirt ? 4 : 6;
     if (STIL === 'comic') glied(c, [ox, hipY], [kx, ky], [fx, fy - 1], w / 2 + 0.4, w / 2 + 0.1, w / 2 - 0.4, pc);   // rundes Bein ohne Naht
     else { line(c, ox, hipY, kx, ky, w, pc); line(c, kx, ky, fx, fy, w - 0.5, pc); }
+    if (RS && !skirt) {   // zerrissene Hose: Löcher, ab Stufe 3 vorderes Hosenbein bis zum Knie abgerissen
+      if (RS >= 3 && ox > 0) { line(c, kx, ky, fx, fy - 1, w - 1, ch.fur); zackenKante(c, kx, ky, fx, fy, w + 0.6, pc, OUT); }
+      else risseGlied(c, f, RP, ox > 0 ? 'beinV' : 'beinH', kx, ky, fx, fy, w, ch.fur, pc);
+      risseGlied(c, f, RP, ox > 0 ? 'beinV' : 'beinH', ox, hipY, kx, ky, w, ch.fur, pc);
+    }
     if (SH0.socke) line(c, kx + sin(S) * SH * 0.45, ky + cos(S) * SH * 0.45, fx, fy, 4.5, '#ffffff');   // weiße Socken, Hochwasserhose
     c.save(); c.translate(fx, fy); shoe(); c.restore();
   };
@@ -143,6 +150,10 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
     const w1 = OT.aermel === 'dick' ? 6 : 5, w2 = OT.aermel === 'dick' ? 5.5 : 4.5;
     if (STIL === 'comic' && OT.aermel !== 'kurz') glied(c, [sx, sy], [ex, ey], [wx, wy], w1 / 2 + 0.3, w1 / 2, w2 / 2, sleeve);
     else { line(c, sx, sy, ex, ey, w1, sleeve); line(c, ex, ey, wx, wy, w2, OT.aermel === 'kurz' ? ch.fur : sleeve); }   // kurze Ärmel: Fell sichtbar
+    if (RS && OT.aermel !== 'kurz') {   // zerrissener Ärmel: Löcher, ab Stufe 3 vorderer Ärmel am Ellbogen abgerissen
+      if (RS >= 3 && front) { line(c, ex, ey, wx, wy, w2 - 0.6, ch.fur); zackenKante(c, ex, ey, wx, wy, w2 + 0.8, sleeve, OUT); }
+      risseGlied(c, f, RP, front ? 'armV' : 'armH', sx, sy, ex, ey, w1, ch.fur, sleeve);
+    }
     if (front && P.point) line(c, wx, wy, wx + sin(a2) * 6.5, wy + cos(a2) * 6.5, 1.9, ch.fur);   // Zeigefinger
     if (STIL === 'comic') cFist(c, wx, wy, fist && !P.point ? 3.5 : 2.9, ch.fur, Math.atan2(cos(a2), sin(a2)));
     else circ(c, wx, wy, fist && !P.point ? 3.6 : 2.8, ch.fur);
@@ -173,6 +184,7 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
   const [ax, ay] = tp(0.1), [bx, by] = tp(0.9);
   const geo = { sx, sy, hipY, ax, ay, bx, by, tp, lean: P.lean };
   if (STIL === 'comic' && OT.oberteilComic) OT.oberteilComic(c, ch, geo, { ...KH, ...HC }); else OT.oberteil(c, ch, geo, KH);   // Oberteil aus dem Kleiderschrank (inhalt/kleider/)
+  if (RS) { risseRumpf(c, f, RP, geo, unten, ch.hoodie, skirt ? null : ch.pants); if (OT.risseExtra) OT.risseExtra(c, ch, geo, RS, KH); }   // Löcher im Oberteil + Extras (Saum, Krawatte …)
   if (neck) { line(c, sx, sy, hx - sin(P.lean) * 4, hy + 5, 7, ch.fur); if (ch.scarf) line(c, sx - 4, sy - 1, sx + 5, sy - 1, 3.5, ch.scarf); }
   // Kopf (+ Brille)
   const E = drawHead(c, f.ch, ch, hx, hy, P.face, tick);
@@ -240,7 +252,7 @@ export function heart(c, x, y, s, col) {
   c.bezierCurveTo(x + s * 0.6, y - s * 1.4, x + s * 1.6, y - s * 0.2, x, y + s); c.fill();
 }
 const HK = { circ, ell, poly, line, eyes, mouth, heart, OUT };
-const KH = { line, poly, sin, OUT, star: (...a) => star(...a) };   // Zeichenhelfer für den Kleiderschrank   // Zeichenhelfer für die Tier-Steckbriefe
+const KH = { line, poly, circ, sin, OUT, star: (...a) => star(...a) };   // Zeichenhelfer für den Kleiderschrank   // Zeichenhelfer für die Tier-Steckbriefe
 export function drawHead(c, key, ch, x, y, face, tick) {
   const open = face === 'normal' || face === 'tense' || face === 'happy';
   const E = STIL === 'comic' && KOEPFE_COMIC[key] ? KOEPFE_COMIC[key](c, ch, x, y, face, tick, open, { ...HK, ...HC, eyes: HK.eyes }) : KOEPFE[key](c, ch, x, y, face, tick, open, HK);   // Kopf aus dem Steckbrief (inhalt/tiere/)

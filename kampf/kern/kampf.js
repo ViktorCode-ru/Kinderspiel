@@ -1,6 +1,6 @@
 import { CAMPAIGN, GROUND, HP, ROUND_TIME, SCL, STAGE_W, STILL, VW, ZONES } from '../daten/spiel.js';
 import { COMBOS, KUSS, MOVES } from '../inhalt/angriffe/index.js';
-import { zufallsKleidung } from '../inhalt/kleider/index.js';
+import { rissStufe, zufallsKleidung } from '../inhalt/kleider/index.js';
 import { keys } from '../inhalt/sprueche.js';
 import { CHARS, ORDER } from '../inhalt/tiere/index.js';
 import { lerp } from './mathe.js';
@@ -435,7 +435,13 @@ function tagStep(fighting, ip, ic) {
 // Schaden fürs Zerreißen der Kleidung mitzählen (jede Lebensabnahme, egal woher; neue Runde/Erholung zählt nicht)
 function zaehleSchaden(f) {
   if (f.hpAlt === undefined || f.hp > f.hpAlt) { f.hpAlt = f.hp; return; }
+  const vorher = rissStufe(f.schaden);
   f.schaden = (f.schaden || 0) + (f.hpAlt - f.hp); f.hpAlt = f.hp;
+  if (rissStufe(f.schaden) > vorher) {   // Kleidung reißt weiter: Stofffetzen und ein Knopf fliegen weg
+    const farbe = (f.look && f.look.hoodie) || CHARS[f.ch].hoodie || '#9e9e9e', y = GROUND + f.y - 40 * f.sc;
+    for (let i = 0; i < 4; i++) addPart({ type: 'fetzen', col: farbe, x: f.x, y, vx: (Math.random() - 0.5) * 3, vy: -1.5 - Math.random() * 2, life: 45 });
+    addPart({ type: 'knopf', x: f.x, y, vx: -f.dir * 1.5, vy: -3, life: 40 });
+  }
 }
 export function simStep() {
   if (!G || G.phase === 'over') return;
