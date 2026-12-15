@@ -48,3 +48,11 @@ Kampf-Aufnahme: `tests/kampf/referenz/*.json.gz`. Bewusste Spieländerung → ne
 - K.o. (auch Kuss) mit fittem Partner: kein Rundenende, „RAUS!“, Partner springt nach 70 Bildern ein. Zeit um: Team-Summe entscheidet.
 - Normale Kämpfe berühren diese Wege nicht (Referenzkämpfe bleiben gleich).
 - Mehrspieler: nach der Schwierigkeit wählt jeder einen Partner oder „Allein“. Wählt mindestens einer einen Partner, wird es ein Tag-Team (fehlender Partner = Zufall). Der Gastgeber rechnet alles; der Spielstand trägt die aktive Figur (`pack()[10]`) und das Bank-Leben (`bk`); der Gast tauscht seine Figuren mit `tagSync`. Gast-Wechsel kommt als `in` mit `w: 1`.
+
+## Tag-Team zu viert (`netz/vier.js`)
+- Server (`server/src/index.js`): pro Raum 1 Gastgeber + bis 3 Gäste; Gast → Gastgeber, Gastgeber → alle Gäste; Wiederverbinden ersetzt nur die Verbindung mit demselben Geräte-Token; 5. Gerät bekommt `_full`.
+- Plätze: 0 = Gastgeber, 1–3 in Beitritts-Reihenfolge. Team Blau = 0 + 2, Team Rot = 1 + 3. Gäste schicken im 4er-Raum `s` (Platz) mit; Nachrichten mit `an` sind nur für ein Gerät.
+- Ablauf: `hello` → `welcome {platz, vier}` → `lobby` (Namen, bereit) → bei 3 Gästen `alle` → Stärke wählen (`pick`) → `start {vier, spieler[4]}`.
+- Spiel: jede Figur hat `platz`; der Gastgeber liest die Eingabe des Platzes der kämpfenden Figur (`G.eingabe0` / `G.ai`); Bank-Plätze können nur rufen (🙋, `@w.ruf`). `pack()[14]` = Platz, `tagSync` tauscht beim Gast nach Platz.
+- Ansicht: `setSpiegel()` – Team Rot sieht gespiegelt (eigenes Team links), Team Blau nicht.
+- Robustheit: Gastgeber prüft jeden Platz (`plaetzePruefen`): fehlt einer, steht das Spiel (`netReady`) und alle sehen „Warte auf …“; nach 90 s Ende für alle. Tests: `mp_vier.py` (lokal), `mp_server_vier.py` (echter Server), `server_raum.mjs`.
