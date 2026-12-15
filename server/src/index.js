@@ -1,6 +1,8 @@
 // Pausenhof-Champions – Mehrspieler-Server
-// Beide Geräte verbinden sich per WebSocket mit einem "Raum" (pro Raum-Code ein Durable Object).
-// Der Server reicht die Nachrichten nur weiter: Gastgeber → Gast und Gast → Gastgeber.
+// Alle Geräte verbinden sich per WebSocket mit einem "Raum" (pro Raum-Code ein Durable Object).
+// Der Server reicht die Nachrichten nur weiter: Gastgeber → alle Gäste und Gast → Gastgeber.
+// Pro Raum 1 Gastgeber + bis zu 3 Gäste (Tag-Team zu viert). Jedes Gerät hat ein Token: Wiederverbinden
+// ersetzt nur die alte Verbindung mit demselben Token, ein Gerät zu viel bekommt "_full".
 import { DurableObject } from 'cloudflare:workers';
 
 export default {
@@ -17,6 +19,7 @@ export default {
   },
 };
 
+const MAX_GAESTE = 3;
 const send = (ws, obj) => { try { ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch (e) {} };
 const close = (ws, code, why) => { try { ws.close(code, why); } catch (e) {} };
 
@@ -33,8 +36,14 @@ export class Room extends DurableObject {
       server.accept(); send(server, { t: '_taken' }); close(server, 4001, 'taken');
       return new Response(null, { status: 101, webSocket: client });
     }
-    // Wiederverbindung: alte Verbindung derselben Rolle ersetzen (pro Raum 1 Gastgeber + 1 Gast)
-    for (const w of same) { w.serializeAttachment({ ...(w.deserializeAttachment() || {}), replaced: true }); close(w, 4000, 'replaced'); }
+    // Wiederverbindung: alte Verbindung desselben Geräts ersetzen (Gastgeber: jede alte Gastgeber-Verbindung)
+    const alt = role === 'host' ? same : same.filter(w => (w.deserializeAttachment() || {}).token === token);
+    for (const w of alt) { w.serializeAttachment({ ...(w.deserializeAttachment() || {}), replaced: true }); close(w, 4000, 'replaced'); }
+    // Raum voll: schon 3 andere Gäste da
+    if (role === 'guest' && same.length - alt.length >= MAX_GAESTE) {
+      server.accept(); send(server, { t: '_full' }); close(server, 4002, 'full');
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment({ role, token });
