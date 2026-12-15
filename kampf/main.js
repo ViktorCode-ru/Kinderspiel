@@ -9,6 +9,7 @@ import { G, S, io, makeFighter, seedRnd, simStep, startCamp, startMatch, startMo
 import { combosFor, save, tricksFor } from './kern/speicher.js';
 import { LANG, T } from './lang.js';
 import { N, NET, guestStep, netReady, sendSnapshot, showNetStatus } from './netz/netz.js';
+import { bankAnzeige, resetEingaben } from './netz/vier.js';
 import { banner, fightStarted, hideAll, matchOver, setSound, showProfiles, teamWechsel, zeigeStil } from './oberflaeche/menues.js';
 import { say, sfx } from './oberflaeche/ton.js';
 
@@ -17,7 +18,7 @@ Object.assign(io, {
   say, banner, hideAll, crowdReact, readHuman, sfx, fightStarted, matchOver, teamWechsel,
   vibrate: ms => { if (navigator.vibrate) navigator.vibrate(ms); },
   stopSpeech: () => { try { speechSynthesis.cancel(); } catch (e) {} },
-  resetRemote: () => { N.rin.p = N.rin.k = N.rin.x = 0; },
+  resetRemote: () => { N.rin.p = N.rin.k = N.rin.x = 0; resetEingaben(); },
 });
 drawBg();
 export function step() {
@@ -26,7 +27,7 @@ export function step() {
   if (G.net === 'host' && !netReady()) { showNetStatus(); return; }
   simStep();
   if (G && G.net === 'host' && NET.trace) (window.__trH ||= []).push([performance.timeOrigin + performance.now(), G.f[0].x, G.f[1].x, G.frame]);
-  if (G && G.net === 'host') sendSnapshot();
+  if (G && G.net === 'host') { sendSnapshot(); if (G.vier) bankAnzeige(); }
 }
 window.addEventListener('resize', resize); 
 resize();

@@ -7,6 +7,7 @@ import { G, S, ageFx, makeFighter, setG, startRound } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
 import { combosFor, giftType, griffeFor, persist, save } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
+import { bankAnzeige, fehlenderPlatz, geraetToken, lobbyZeigen, onNet4, plaetzePruefen, sendLobby, startVs4, teamNamen } from './vier.js';
 import { banner, hideAll, leaveMatch, show, showMode, teamWechsel } from '../oberflaeche/menues.js';
 import { say, sfx } from '../oberflaeche/ton.js';
 
@@ -31,6 +32,7 @@ export const NET = { pingEvery: 500, lagAfter: 1500, deadAfter: 4000, deadAway: 
   pingIdle: 600, pingMax: 3000,         // Herzschlag nur bei Funkstille, spätestens alle 3 s (für die 📶-Anzeige)
   hbAlways: QP.has('hbAlways'), lag: +QP.get('lag') || 0, trace: QP.has('trace') };
 export const N = { role: null, peer: null, conn: null, bc: null, ws: null, token: null, state: 'idle', session: null, other: null, hostId: null,
+  vier: false, platz: 0, gaeste: {}, lobby: [], alle: false, spiegel: true, warteAuf: null, warteBis: 0,   // Tag-Team zu viert (Plätze 0–3, 0 = Gastgeber)
   myPick: null, otherPick: null, again: { me: false, other: false }, rin: { b: 0, p: 0, k: 0, x: 0 },
   last: 0, rtt: 0, lostAt: 0, otherAway: false, timer: null, retry: null, wake: null, lastBits: -1,
   lastStart: null, lastEnd: null, simDropUntil: 0, joinStarted: 0, lastSent: 0, lastPing: 0, cnt: {} };
@@ -42,6 +44,7 @@ export function loadPeer() {
 }
 export function makePeer(id) { return id ? new Peer(id, { debug: 1, pingInterval: 4000 }) : new Peer({ debug: 1, pingInterval: 4000 }); }
 export function netSend(m) {
+  if (N.vier && N.role === 'guest' && N.platz) m.s = N.platz;   // Gast im 4er-Raum: Absender-Platz
   const ok = netSendRaw(m);
   if (ok) { N.lastSent = now(); N.cnt[m.t] = (N.cnt[m.t] || 0) + 1; }
   return ok;
@@ -78,6 +81,7 @@ export function netClose(silent) {
   try { if (N.ws) { const w = N.ws; N.ws = null; w.close(1000); } } catch (e) {}
   wakeOff();
   Object.assign(N, { role: null, peer: null, conn: null, bc: null, ws: null, token: null, state: 'idle', session: null, other: null, hostId: null,
+    vier: false, platz: 0, gaeste: {}, lobby: [], alle: false, warteAuf: null, warteBis: 0,
     myPick: null, otherPick: null, again: { me: false, other: false }, timer: null, retry: null, otherAway: false,
     lastStart: null, lastEnd: null, lastBits: -1 });
   S.vs = false;
@@ -100,11 +104,15 @@ export function startHeartbeat() {
       }
       const limit = N.otherAway ? NET.deadAway : NET.deadAfter;
       if (now() - N.last > limit) broken('@r.noAnswer');
+      if (N.vier && N.role === 'host') plaetzePruefen();
     }
     showNetStatus();
   }, NET.pingEvery);
 }
-export function netReady() { return N.state === 'ok' && !N.otherAway && now() - N.last < NET.lagAfter; }
+export function netReady() {
+  if (N.vier && N.role === 'host') return N.state === 'ok' && !fehlenderPlatz();
+  return N.state === 'ok' && !N.otherAway && now() - N.last < NET.lagAfter;
+}
 export function showNetStatus() {
   const q = document.getElementById('netq');
   if (!N.role || !G || !G.net) { q.classList.add('hidden'); }
@@ -119,7 +127,9 @@ export function showNetStatus() {
   if (N.state === 'reconnecting') {
     const left = Math.max(0, Math.ceil((NET.giveUp - (now() - N.lostAt)) / 1000));
     txt = T('n.reconnect', { s: left }); btn = true;
-  } else if (N.state === 'ok' && N.otherAway) { txt = T('n.away', { n: N.other }); btn = true; }
+  } else if (N.vier && N.role === 'host' && N.state === 'ok' && G && G.net && fehlenderPlatz()) { txt = T('n.waitFor', { n: fehlenderPlatz().name }); btn = true; }
+  else if (N.vier && N.role === 'guest' && N.state === 'ok' && now() < N.warteBis) { txt = T('n.waitFor', { n: N.warteAuf }); btn = true; }
+  else if (N.state === 'ok' && N.otherAway) { txt = T('n.away', { n: N.other }); btn = true; }
   else if (N.state === 'ok' && G && G.net && now() - N.last > NET.lagAfter) txt = T('n.wobbly');
   overlay.classList.toggle('hidden', !txt);
   if (txt) { ovText.textContent = txt; ovBtn.classList.toggle('hidden', !btn); }
@@ -143,8 +153,9 @@ export function resumed() {
   showNetStatus(); wakeOn();
 }
 // ---------- Gastgeber ----------
-export async function hostRoom() {
-  netClose(true); N.role = 'host'; S.vs = true;
+export async function hostRoom(vier) {
+  netClose(true); N.role = 'host'; S.vs = true; N.vier = !!vier; N.platz = 0;
+  document.getElementById('scrHost').classList.toggle('vier', N.vier); lobbyZeigen();
   const code = [0, 0, 0, 0].map(() => Math.floor(Math.random() * SYMS.length));
   document.getElementById('codeShow').innerHTML = code.map(i => `<span>${SYMS[i]}</span>`).join('');
   const msg = document.getElementById('hostMsg');
@@ -152,7 +163,7 @@ export async function hostRoom() {
   N.hostId = ID_PREFIX + code.join('');
   if (LOCAL) { N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'host') onNet(e.data.m); }; msg.textContent = T('n.waiting'); return; }
   msg.textContent = T('n.opening');
-  if (SERVER) { N.token = Math.random().toString(36).slice(2, 12); wsOpen(); return; }
+  if (SERVER) { N.token = geraetToken(); wsOpen(); return; }
   try { await loadPeer(); } catch (e) { return netLost(T('n.noInternet')); }
   if (N.role !== 'host') return;
   hostPeer();
@@ -195,9 +206,9 @@ export async function joinRoom(code) {
   startHeartbeat();
   if (LOCAL) {
     N.bc = new BroadcastChannel(N.hostId); N.bc.onmessage = e => { if (e.data.from !== 'guest') onNet(e.data.m); };
-    netSend({ t: 'hello', name: S.pname, session: null });
+    N.token = geraetToken(); netSend({ t: 'hello', name: S.pname, session: null, tk: N.token });
   } else if (SERVER) {
-    N.token = Math.random().toString(36).slice(2, 12); guestDial();
+    N.token = geraetToken(); guestDial();
   } else {
     try { await loadPeer(); } catch (e) { joinFailed(T('n.noInternet')); return; }
     if (N.role !== 'guest') return;
@@ -208,15 +219,15 @@ export async function joinRoom(code) {
   N.retry = setInterval(() => {
     if (N.role !== 'guest' || N.session) { clearInterval(N.retry); return; }
     if (now() - N.joinStarted > NET.joinTimeout) { joinFailed(T(N.notFound ? 'n.noRoom' : 'n.fail')); return; }
-    if (LOCAL) netSend({ t: 'hello', name: S.pname, session: null }); else guestDial();
+    if (LOCAL) netSend({ t: 'hello', name: S.pname, session: null, tk: N.token }); else guestDial();
   }, NET.retryEvery);
 }
 export function joinFailed(text) { document.getElementById('joinMsg').textContent = text; netClose(true); resetSlots(); }
 export function guestDial() {
-  if (LOCAL) { netSend({ t: 'hello', name: S.pname, session: N.session }); return; }
+  if (LOCAL) { netSend({ t: 'hello', name: S.pname, session: N.session, tk: N.token }); return; }
   if (SERVER) {
     if (!N.ws || N.ws.readyState > 1) wsOpen();
-    else if (N.ws.readyState === 1) netSend({ t: 'hello', name: S.pname, session: N.session });
+    else if (N.ws.readyState === 1) netSend({ t: 'hello', name: S.pname, session: N.session, tk: N.token });
     return;
   }
   const dial = () => {
@@ -242,14 +253,15 @@ export function wsOpen() {
   ws.onopen = () => {
     if (N.ws !== ws) return;
     if (N.role === 'host' && !N.other) document.getElementById('hostMsg').textContent = T('n.waiting');
-    if (N.role === 'guest') netSend({ t: 'hello', name: S.pname, session: N.session });
+    if (N.role === 'guest') netSend({ t: 'hello', name: S.pname, session: N.session, tk: N.token });
   };
   ws.onmessage = e => {
     if (N.ws !== ws) return;
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === '_taken') { if (N.role === 'host' && !N.other) hostRoom(); return; }   // Code schon vergeben → neuer Code
+    if (m.t === '_taken') { if (N.role === 'host' && !N.other && !Object.keys(N.gaeste).length) hostRoom(N.vier); return; }   // Code schon vergeben → neuer Code
+    if (m.t === '_full') { if (N.role === 'guest' && !N.session) joinFailed(T('n.full')); return; }   // Raum voll
     if (m.t === '_peer') {
-      if (N.role === 'guest' && !N.session) { N.notFound = !m.on; if (m.on) netSend({ t: 'hello', name: S.pname, session: null }); }
+      if (N.role === 'guest' && !N.session) { N.notFound = !m.on; if (m.on) netSend({ t: 'hello', name: S.pname, session: null, tk: N.token }); }
       return;
     }
     onNet(m);
@@ -276,6 +288,9 @@ export function wireConn(conn) {
 export function onNet(m) {
   if (now() < N.simDropUntil || !m || !m.t) return;
   N.last = now();
+  if (N.role === 'guest' && m.an !== undefined && m.an !== N.token && m.an !== N.platz) return;   // Nachricht für ein anderes Gerät
+  if (N.role === 'host' && N.state === 'reconnecting' && N.session && m.t !== 'hello' && (!N.vier || (m.s && N.gaeste[m.s]))) resumed();   // eigene Leitung war weg, Gast ist noch da
+  if (N.role === 'host' && N.vier) { onNet4(m); return; }
   switch (m.t) {
     case 'hello':   // nur beim Gastgeber
       if (N.role !== 'host') return;
@@ -286,24 +301,34 @@ export function onNet(m) {
         N.session = Math.random().toString(36).slice(2, 10); N.other = m.name;
         netSend({ t: 'welcome', session: N.session, name: S.pname });
         resumed(); connected();
-      }
+      } else if (m.tk) netSend({ t: 'voll', an: m.tk });   // es spielt schon jemand
       break;
     case 'welcome':  // nur beim Gast
       if (N.role !== 'guest') return;
-      if (!N.session) { N.session = m.session; N.other = m.name; resumed(); connected(); }
+      if (!N.session) {
+        N.session = m.session; N.other = m.name; resumed();
+        if (m.vier) { N.vier = true; N.platz = m.platz; document.getElementById('joinMsg').textContent = T('n.here', { n: m.name }); sfx.win(); wakeOn(); lobbyZeigen(); }
+        else connected();
+      }
       else if (m.session === N.session) { resumed(); if (N.myPick && !(G && G.net)) netSend({ t: 'pick', ch: N.myPick.ch, mode: N.myPick.mode, partner: N.myPick.partner }); }
       break;
+    case 'voll': if (N.role === 'guest' && !N.session) joinFailed(T('n.full')); break;
+    case 'lobby': if (N.role === 'guest') { N.lobby = m.namen; N.lobbyBereit = m.bereit || []; lobbyZeigen(); updateWait(); } break;
+    case 'alle': if (N.role === 'guest' && !(G && G.net)) { N.alle = true; setTimeout(() => { if (N.role && !(G && G.net)) showMode(); }, 900); } break;
+    case 'zurueck': if (N.role === 'guest' && !(G && G.net)) { N.alle = false; N.myPick = null; show('scrJoin'); lobbyZeigen(); } break;
+    case 'warte': if (N.role === 'guest') { N.warteAuf = m.n; N.warteBis = now() + 1500; showNetStatus(); } break;
+    case 'nochmal': if (N.role === 'guest') { N.nochmalZahl = m.n; updateAgain(); } break;
     case 'ping': netSend({ t: 'pong', ts: m.ts }); if (N.role === 'host' && typeof m.b === 'number') N.rin.b = m.b; break;
-    case 'pong': N.rtt = N.rtt ? N.rtt * 0.7 + (now() - m.ts) * 0.3 : now() - m.ts; break;
+    case 'pong': if (m.an !== undefined && m.an !== N.platz) break; N.rtt = N.rtt ? N.rtt * 0.7 + (now() - m.ts) * 0.3 : now() - m.ts; break;
     case 'pick': N.otherPick = { ch: m.ch, mode: m.mode, name: N.other, partner: m.partner || null }; updateWait(); tryStart(); break;
-    case 'start': if (N.role === 'guest' && !(G && G.net)) startGuestMatch(m); break;
+    case 'start': if (N.role === 'guest' && !(G && G.net)) { if (m.vier) startVs4(m, 'guest'); else startGuestMatch(m); } break;
     case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; N.rin.t += m.w || 0; N.urgent = true; } break;
     case 'st': if (N.role === 'guest' && G && G.net === 'guest') applySnap(m); break;
-    case 'end': if (N.role === 'guest' && G && G.net) netEnd(m.w === 1); break;
+    case 'end': if (N.role === 'guest' && G && G.net) netEnd(N.spiegel ? m.w === 1 : m.w === 0); break;   // gespiegelt = Team rechts beim Gastgeber
     case 'again': N.again.other = true; updateAgain(); break;
     case 'away': N.otherAway = true; showNetStatus(); break;
     case 'back': N.otherAway = false; showNetStatus(); break;
-    case 'bye': netLost(T('n.left', { n: N.other || T('n.player') })); break;
+    case 'bye': netLost(T('n.left', { n: m.n || N.other || T('n.player') })); break;
   }
 }
 export function resendState() {   // nach Wiederverbindung: Gast auf den aktuellen Stand bringen
@@ -324,13 +349,21 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Auswahl & Start ----------
 export function netPick(partner) {   // partner: Tag-Team-Partner oder null (allein)
   N.myPick = { ch: S.ch, mode: S.mode, name: S.pname, partner: partner || null };
+  if (N.vier && N.role === 'host') { sendLobby(); updateWait(); show('scrWait'); tryStart(); return; }
   netSend({ t: 'pick', ch: S.ch, mode: S.mode, partner: partner || null });
   updateWait(); show('scrWait'); tryStart();
 }
 export function updateWait() {
+  if (N.vier) { const b = N.role === 'host' ? [!!N.myPick, ...[1, 2, 3].map(i => !!(N.gaeste[i] && N.gaeste[i].pick))] : N.lobbyBereit || []; document.getElementById('waitMsg').textContent = T('n.bereitVon', { a: b.filter(Boolean).length, b: 4 }); lobbyZeigen(); return; }
   document.getElementById('waitMsg').textContent = N.otherPick ? T('n.isReady', { n: N.other }) : T('n.waitFor', { n: N.other || T('n.player') });
 }
 export function tryStart() {
+  if (N.vier) {
+    if (N.role !== 'host' || !N.myPick || (G && G.net) || [1, 2, 3].some(i => !N.gaeste[i] || !N.gaeste[i].pick)) return;
+    const m = { t: 'start', vier: true, spieler: [N.myPick, ...[1, 2, 3].map(i => ({ ...N.gaeste[i].pick, name: N.gaeste[i].name }))] };
+    N.lastStart = m; N.lastEnd = null; netSend(m); N.again = { me: false, other: false }; for (const i of [1, 2, 3]) N.gaeste[i].again = false;
+    startVs4(m, 'host'); return;
+  }
   if (N.role !== 'host' || !N.myPick || !N.otherPick || (G && G.net)) return;
   const m = { t: 'start', host: { ...N.myPick }, guest: { ...N.otherPick } };
   if (m.host.partner || m.guest.partner) for (const w of [m.host, m.guest]) if (!w.partner) {   // Tag-Team, sobald einer einen Partner wählt; sonst Zufallspartner
@@ -341,6 +374,7 @@ export function tryStart() {
 }
 export function startGuestMatch(m) { N.again = { me: false, other: false }; startVs(m.guest, m.host, 'guest'); }
 export function startVs(me, them, role) {
+  setSpiegel(role === 'guest');
   const p = makeFighter(me.ch, 260, 1, false), c = makeFighter(them.ch, 380, -1, true);
   const cmb = m => m === 'monster' || m === 'normal' ? COMBOS.normal : COMBOS.leicht, dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1);
   p.combos = combosFor(me.mode, null); c.combos = combosFor(them.mode, null); p.griffe = c.griffe = griffeFor(null);   // im Mehrspieler sind alle Tricks frei
@@ -373,7 +407,7 @@ export function readRemote() {
 }
 // Gastgeber → Gast: Spielstand 30× pro Sekunde (Effekte gehen nie verloren)
 export const r1 = v => Math.round(v * 10) / 10;
-export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch, (f.schild > 0 ? 1 : 0) | (f.verliebt > 0 ? 2 : 0), f.abdruck || '', Math.round(f.schaden || 0)];
+export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch, (f.schild > 0 ? 1 : 0) | (f.verliebt > 0 ? 2 : 0), f.abdruck || '', Math.round(f.schaden || 0), f.platz ?? -1];
 export function sendSnapshot() {
   if (N.state !== 'ok') return;
   const since = G.frame - (G.lastSnap ?? -999), rate = G.phase === 'fight' ? NET.snapFight : NET.snapIdle;
@@ -384,16 +418,19 @@ export function sendSnapshot() {
   else if (G.events.length > 200) G.events.splice(0, G.events.length - 200);
 }
 // Der Gast sieht alles gespiegelt: die eigene Figur steht links
-export const mir = x => STAGE_W - x;
+export let mir = x => STAGE_W - x;
+let SG = -1;   // Richtungs-Vorzeichen: -1 = gespiegelt (Gast in Team rechts), 1 = wie beim Gastgeber
+const H = i => N.spiegel ? 1 - i : i;   // Index beim Gastgeber für die eigene Seite i
+export function setSpiegel(sp) { N.spiegel = sp; mir = sp ? x => STAGE_W - x : x => x; SG = sp ? -1 : 1; }
 export function unpack(f, a) {
-  f.x = mir(a[0]); f.y = a[1]; f.dir = -a[2]; f.state = a[3]; f.t = a[4];
+  f.x = mir(a[0]); f.y = a[1]; f.dir = SG * a[2]; f.state = a[3]; f.t = a[4];
   f.moveKey = a[5]; f.move = a[5] ? MOVES[a[5]] : null; f.hp = a[6]; f.meter = a[7]; f.walk = a[8]; if (a[9]) f.maxHp = a[9];
 }
 export function playEvent(e) {
   if (e.k === 'w') { G.words.push({ text: e.text, args: e.args, x: mir(e.x), y: e.y, col: e.col, scale: e.scale, stroke: e.stroke, t: 0, rot: (Math.random() - 0.5) * 0.4 }); crowdReact(mir(e.x)); }
-  else if (e.k === 'tn') { G.taunt = { key: e.key, w: 1 - e.w }; G.lastTaunt = e.key; crowdReact(0, true); }
+  else if (e.k === 'tn') { G.taunt = { key: e.key, w: H(e.w) }; G.lastTaunt = e.key; crowdReact(0, true); }
   else if (e.k === 'u') G.bursts.push({ x: mir(e.x), y: e.y, t: 0, life: e.life, size: e.size, col: e.col });
-  else if (e.k === 'q') G.parts.push({ type: e.type, x: mir(e.x), y: e.y, vx: -e.vx, vy: e.vy, life: e.life });
+  else if (e.k === 'q') G.parts.push({ type: e.type, col: e.col, x: mir(e.x), y: e.y, vx: SG * e.vx, vy: e.vy, life: e.life });
   else if (e.k === 'x') sfx[e.n] && sfx[e.n]();
   else if (e.k === 'b') banner(e.text, e.args, e.top);
   else if (e.k === 's') say(e.text, e.pitch, e.args);
@@ -406,25 +443,27 @@ export function setFighter(f, A, B, a, since) {
     x = lerp(A[0], B[0], a); y = lerp(A[1], B[1], a); walk = lerp(A[8], B[8], a);
     if (B[3] === A[3] && B[5] === A[5] && B[4] >= A[4]) t = lerp(A[4], B[4], a);
   }
-  f.x = mir(x); f.y = y; f.dir = -A[2]; f.state = A[3]; f.t = Math.round(t);
+  f.x = mir(x); f.y = y; f.dir = SG * A[2]; f.state = A[3]; f.t = Math.round(t);
   f.moveKey = A[5]; f.move = A[5] ? MOVES[A[5]] : null; f.hp = A[6]; f.meter = A[7]; f.walk = walk; if (A[9]) f.maxHp = A[9];
   f.schild = A[11] & 1 ? 1 : 0; f.verliebt = A[11] & 2 ? 1 : 0; f.abdruck = A[12] || null; f.schaden = A[13] || 0;
 }
 // Tag-Team beim Gast: steht laut Spielstand die andere Figur im Ring, die eigenen Objekte tauschen
-export function tagSync(side, ch) {
-  if (!G.tag || !ch || G.f[side].ch === ch || !G.bank[side] || G.bank[side].ch !== ch) return;
+export function tagSync(side, A) {   // A = Spielstand der Figur: Platz (4er) oder Tier (2er) bestimmt, wer im Ring steht
+  const k = A[14] >= 0 ? A[14] : A[10], id = f => (A[14] >= 0 ? f.platz : f.ch);
+  if (!G.tag || k == null || id(G.f[side]) === k || !G.bank[side] || id(G.bank[side]) !== k) return;
   const out = G.f[side]; G.f[side] = G.bank[side]; G.bank[side] = out; teamWechsel();
 }
 export function applyState(m, n, a, since, ohneMich) {
-  tagSync(1, m.f[0][10]); if (!ohneMich) tagSync(0, m.f[1][10]);
-  if (G.tag && m.bk) { G.bank[0].hp = m.bk[1]; G.bank[1].hp = m.bk[0]; }
+  const i0 = H(0), i1 = H(1);   // Gastgeber-Index der eigenen Seite (links) und der Gegenseite
+  tagSync(1, m.f[i1]); if (!ohneMich) tagSync(0, m.f[i0]);
+  if (G.tag && m.bk) { G.bank[0].hp = m.bk[i0]; G.bank[1].hp = m.bk[i1]; }
   const [me, them] = G.f;
-  if (!ohneMich) setFighter(me, m.f[1], n && n.f[1], a, since);
-  setFighter(them, m.f[0], n && n.f[0], a, since);
-  G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[1], m.w[0]];
+  if (!ohneMich) setFighter(me, m.f[i0], n && n.f[i0], a, since);
+  setFighter(them, m.f[i1], n && n.f[i1], a, since);
+  G.phase = m.ph === 'over' ? 'end' : m.ph; G.phaseT = m.pt; G.timer = m.tm; G.wins = [m.w[i0], m.w[i1]];
   if (G.shownSnap !== m) { G.shake = m.sh; G.shownSnap = m; }
-  G.loser = m.lo === 1 ? me : m.lo === 0 ? them : null;
-  G.projs = m.pj.map(p => ({ x: mir(p[0] + p[2] * since), y: p[1] + (p[6] || 0) * since, vx: -p[2], vy: p[6] || 0, kind: p[3], t: p[4] + since, r: p[5], gift: p[7] || 'kiss' }));
+  G.loser = m.lo === i0 ? me : m.lo === i1 ? them : null;
+  G.projs = m.pj.map(p => ({ x: mir(p[0] + p[2] * since), y: p[1] + (p[6] || 0) * since, vx: SG * p[2], vy: p[6] || 0, kind: p[3], t: p[4] + since, r: p[5], gift: p[7] || 'kiss' }));
 }
 export function applySnap(m) {
   if (!NET.interp || m.fr == null) {   // alte Methode: sofort anzeigen
@@ -469,9 +508,9 @@ export function guestInterp() {
   if (G.rclock > last.fr + NET.oppAhead) G.rclock = last.fr + NET.oppAhead;
   // eigene Figur: so aktuell wie möglich (neuester Stand + höchstens 2 Bilder Vorausberechnung)
   G.oclock = Math.min(Math.max(G.rclock, est), last.fr + 2);
-  const o = frameAt(G.rclock, 0, NET.oppAhead), me = frameAt(G.oclock, 1, 2);
+  const o = frameAt(G.rclock, H(1), NET.oppAhead), me = frameAt(G.oclock, H(0), 2);
   applyState(o.m, o.n, o.a, o.since, true);
-  tagSync(0, me.A[10]);   // eigene Figur nach dem neuesten Stand
+  tagSync(0, me.A);   // eigene Figur nach dem neuesten Stand
   setFighter(G.f[0], me.A, me.B, me.a, me.since);
   let i = S2.length - 1; while (i > 0 && S2[i].fr > G.rclock) i--;
   if (i > 1) S2.splice(0, i - 1);
@@ -480,10 +519,14 @@ export function guestInterp() {
 export function guestStep() {
   G.frame++;
   const i = readHuman();
-  const b = (i.r ? 1 : 0) | (i.l ? 2 : 0) | (i.u ? 4 : 0) | (i.d ? 8 : 0);   // links/rechts getauscht (gespiegelt)
+  const b = (N.spiegel ? (i.r ? 1 : 0) | (i.l ? 2 : 0) : (i.l ? 1 : 0) | (i.r ? 2 : 0)) | (i.u ? 4 : 0) | (i.d ? 8 : 0);   // gespiegelt: links/rechts getauscht
   const p = i.pP ? 1 : 0, k = i.kP ? 1 : 0, x = i.xP ? 1 : 0, t = i.tP ? 1 : 0;
-  if (N.state === 'ok' && (b !== N.lastBits || p || k || x || t)) { if (netSend(t ? { t: 'in', b, p, k, x, w: 1 } : { t: 'in', b, p, k, x })) N.lastBits = b; }
+  if (G.vier && G.bank[0] && G.bank[0].platz === G.ich) {   // zu viert auf der Bank: nur „rufen“ schicken (spart Nachrichten)
+    if (t && N.state === 'ok') netSend({ t: 'in', b: 0, p: 0, k: 0, x: 0, w: 1 });
+    N.lastBits = -1;
+  } else if (N.state === 'ok' && (b !== N.lastBits || p || k || x || t)) { if (netSend(t ? { t: 'in', b, p, k, x, w: 1 } : { t: 'in', b, p, k, x })) N.lastBits = b; }
   if (NET.interp) guestInterp();
+  if (G.vier) bankAnzeige();
   if (NET.trace && G.f) (window.__trG ||= []).push([performance.timeOrigin + now(), mir(G.f[1].x), mir(G.f[0].x), G.rclock ?? -1]);
   const [a, c] = G.f, mid = (a.x + c.x) / 2;
   G.camX += (Math.max(0, Math.min(STAGE_W - VW, mid - VW / 2)) - G.camX) * 0.12;
@@ -492,15 +535,22 @@ export function guestStep() {
 export function netEnd(won) {
   if (N.role === 'host') { N.lastEnd = { t: 'end', w: won ? 0 : 1 }; netSend(N.lastEnd); }
   leaveMatch();
-  save.vs ??= {}; const key = S.profile + '|' + N.other; save.vs[key] ??= [0, 0]; save.vs[key][won ? 0 : 1]++; persist();
+  const gegen = N.vier ? '🤝 ' + teamNamen(false).join(' & ') : N.other;
+  save.vs ??= {}; const key = S.profile + '|' + gegen; save.vs[key] ??= [0, 0]; save.vs[key][won ? 0 : 1]++; persist();
   document.getElementById('netEndTitle').textContent = T(won ? 'n.won' : 'n.lostMatch');
-  document.getElementById('netEndScore').textContent = S.pname + '  ' + save.vs[key][0] + ' : ' + save.vs[key][1] + '  ' + N.other;
+  document.getElementById('netEndScore').textContent = (N.vier ? teamNamen(true).join(' & ') : S.pname) + '  ' + save.vs[key][0] + ' : ' + save.vs[key][1] + '  ' + gegen;
   document.getElementById('netEndWait').textContent = '';
   if (won) { sfx.win(); say('@s.won', 1.5); }
   show('scrNetEnd');
 }
 export function updateAgain() {
   const el = document.getElementById('netEndWait');
+  if (N.vier) {
+    const n = N.role === 'host' ? (N.again.me ? 1 : 0) + [1, 2, 3].filter(i => N.gaeste[i] && N.gaeste[i].again).length : N.nochmalZahl || 0;
+    el.textContent = n ? T('n.nochmalVon', { a: n }) : '';
+    if (N.role === 'host') { netSend({ t: 'nochmal', n }); if (n === 4) { el.textContent = T('n.letsgo'); tryStart(); } }
+    return;
+  }
   if (N.again.me && N.again.other) { el.textContent = T('n.letsgo'); tryStart(); return; }
   el.textContent = N.again.me ? T('n.waitFor', { n: N.other }) : N.again.other ? T('n.again', { n: N.other }) : '';
 }
@@ -533,6 +583,7 @@ export function showJoin() {
   padEl.appendChild(del);
 })();
 document.getElementById('btnHost').onclick = () => { sfx.click(); hostRoom(); };
+document.getElementById('btnHost4').onclick = () => { sfx.click(); hostRoom(true); };
 document.getElementById('btnJoin').onclick = () => { sfx.click(); showJoin(); };
 document.getElementById('btnNetMsgOk').onclick = () => { sfx.click(); showPlay(); };
 document.getElementById('btnNetHome').onclick = () => { sfx.click(); netClose(); showPlay(); };

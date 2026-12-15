@@ -8,7 +8,8 @@ import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
 import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
-import { netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
+import { N, netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
+import { bankAnzeige } from '../netz/vier.js';
 import { MODI, MODUS_LISTE } from './modi/index.js';
 import { hasTouch } from './steuerung.js';
 import { actx, initAudio, master, say, sfx } from './ton.js';
@@ -174,7 +175,7 @@ export function showFighters(waehle, titel, ohne, allein) {   // allein: zusätz
   show('scrFighter');
 }
 export function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
-document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? showFighters(ch => netPick(ch), 'tag.partnerNet', S.ch, () => netPick(null)) : modus().waehlen(U); });
+document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? (N.vier ? netPick(null) : showFighters(ch => netPick(ch), 'tag.partnerNet', S.ch, () => netPick(null))) : modus().waehlen(U); });
 export function comboText() {
   const sp = CHARS[S.ch].special.name;
   const n = k => T('c.' + k);
@@ -297,6 +298,7 @@ export function teamWechsel() {   // Tag-Team: Anzeige nach einem Wechsel
   const [p, c] = G.f;
   drawFace('face0', p.ch); drawFace('face1', c.ch);
   if (!G.net) { document.getElementById('name0').textContent = TX(p.dname); document.getElementById('name1').textContent = CHARS[c.ch].name; }
+  if (G.vier) { document.getElementById('name0').textContent = p.dname; document.getElementById('name1').textContent = c.dname; bankAnzeige(); }   // zu viert: Name des kämpfenden Kindes
   if (G.bank[0]) drawFace('bf0', G.bank[0].ch); if (G.bank[1]) drawFace('bf1', G.bank[1].ch);
 }
 export function fightStarted(p, c) {   // Anzeige zu Kampfbeginn

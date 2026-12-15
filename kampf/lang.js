@@ -2,6 +2,7 @@
 // {n}, {s}, {r} werden ersetzt; Werte, die mit "@" beginnen, sind selbst Text-Schlüssel.
 const TEXTS = {
   de: {
+    "m.host4": "Raum für 4", "n.full": "😕 Der Raum ist schon voll", "n.bereitVon": "✅ {a} von {b} bereit", "n.nochmalVon": "🔁 {a} von 4 wollen nochmal", "n.platzFrei": "⏳ Noch {n} Plätze frei …", "n.dran": "Du bist dran!", "w.ruf": "🙋 {n} will rein!", "n.bank": "Dein Partner kämpft – mit 🙋 rufst du ihn",
     "c.tricksBtn": "📜 Tricks", "c.tricksTitel": "Deine Tricks",
     "w.verliebt": "VERLIEBT!", "w.uuuh": "Uuuuh!", "w.zurueck": "ZURÜCK!", "w.rutsch": "RUTSCH!", "c.kussTipp": "💋 mit Richtung (½ Leiste): ▶ Flugkuss, ◀ Herz-Schild, ▼ Lippenstift-Falle, in der Luft Kussregen",
     "c.griff": "▶ ◀ kurz antippen + Knopf, ▼ halten + Knopf",
@@ -38,6 +39,7 @@ const TEXTS = {
     'r.noAnswer': 'keine Antwort', 'r.closed': 'Kanal geschlossen', 'r.server': 'Server-Verbindung unterbrochen',
   },
   en: {
+    "m.host4": "Room for 4", "n.full": "😕 The room is already full", "n.bereitVon": "✅ {a} of {b} ready", "n.nochmalVon": "🔁 {a} of 4 want a rematch", "n.platzFrei": "⏳ {n} seats left …", "n.dran": "Your turn!", "w.ruf": "🙋 {n} wants in!", "n.bank": "Your partner is fighting – tap 🙋 to call",
     "c.tricksBtn": "📜 Moves", "c.tricksTitel": "Your moves",
     "w.verliebt": "IN LOVE!", "w.uuuh": "Ooooh!", "w.zurueck": "BACK!", "w.rutsch": "SLIP!", "c.kussTipp": "💋 with direction (½ bar): ▶ Flying Kiss, ◀ Heart Shield, ▼ Lipstick Trap, in the air Kiss Rain",
     "c.griff": "Tap ▶ ◀ + button, hold ▼ + button",
@@ -74,6 +76,7 @@ const TEXTS = {
     'r.noAnswer': 'no answer', 'r.closed': 'channel closed', 'r.server': 'server connection lost',
   },
   fr: {
+    "m.host4": "Salle pour 4", "n.full": "😕 La salle est déjà pleine", "n.bereitVon": "✅ {a} sur {b} prêts", "n.nochmalVon": "🔁 {a} sur 4 veulent rejouer", "n.platzFrei": "⏳ Encore {n} places …", "n.dran": "À toi !", "w.ruf": "🙋 {n} veut entrer !", "n.bank": "Ton partenaire se bat – appelle-le avec 🙋",
     "c.tricksBtn": "📜 Coups", "c.tricksTitel": "Tes coups",
     "w.verliebt": "AMOUREUX !", "w.uuuh": "Ouuuh !", "w.zurueck": "RETOUR !", "w.rutsch": "GLISSE !", "c.kussTipp": "💋 avec direction (½ jauge) : ▶ Bisou volant, ◀ Bouclier cœur, ▼ Piège à rouge, en l’air Pluie de bisous",
     "c.griff": "Touche ▶ ◀ + bouton, maintiens ▼ + bouton",
@@ -110,6 +113,7 @@ const TEXTS = {
     'r.noAnswer': 'pas de réponse', 'r.closed': 'canal fermé', 'r.server': 'connexion au serveur perdue',
   },
   it: {
+    "m.host4": "Stanza per 4", "n.full": "😕 La stanza è già piena", "n.bereitVon": "✅ {a} di {b} pronti", "n.nochmalVon": "🔁 {a} di 4 vogliono rigiocare", "n.platzFrei": "⏳ Ancora {n} posti …", "n.dran": "Tocca a te!", "w.ruf": "🙋 {n} vuole entrare!", "n.bank": "Il tuo compagno combatte – chiamalo con 🙋",
     "c.tricksBtn": "📜 Mosse", "c.tricksTitel": "Le tue mosse",
     "w.verliebt": "INNAMORATO!", "w.uuuh": "Uuuuh!", "w.zurueck": "INDIETRO!", "w.rutsch": "SCIVOLA!", "c.kussTipp": "💋 con direzione (½ barra): ▶ Bacio volante, ◀ Scudo cuore, ▼ Trappola rossetto, in aria Pioggia di baci",
     "c.griff": "Tocca ▶ ◀ + tasto, tieni ▼ + tasto",
@@ -146,6 +150,7 @@ const TEXTS = {
     'r.noAnswer': 'nessuna risposta', 'r.closed': 'canale chiuso', 'r.server': 'connessione al server persa',
   },
   ru: {
+    "m.host4": "Комната на 4", "n.full": "😕 Комната уже заполнена", "n.bereitVon": "✅ Готовы {a} из {b}", "n.nochmalVon": "🔁 Ещё раз хотят {a} из 4", "n.platzFrei": "⏳ Свободно ещё {n} мест …", "n.dran": "Твоя очередь!", "w.ruf": "🙋 {n} хочет в бой!", "n.bank": "Твой напарник дерётся – позови его 🙋",
     "c.tricksBtn": "📜 Приёмы", "c.tricksTitel": "Твои приёмы",
     "w.verliebt": "ВЛЮБЛЁН!", "w.uuuh": "У-у-у!", "w.zurueck": "НАЗАД!", "w.rutsch": "СКОЛЬЗКО!", "c.kussTipp": "💋 с направлением (½ шкалы): ▶ воздушный поцелуй, ◀ щит-сердце, ▼ помадная ловушка, в прыжке — дождь поцелуев",
     "c.griff": "Коротко ▶ ◀ + кнопка, держи ▼ + кнопка",

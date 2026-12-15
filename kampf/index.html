@@ -73,6 +73,7 @@
   <div class="row">
     <button class="card" id="btnHost"><span class="big">🏠</span><span data-t="m.host">Raum erstellen</span></button>
     <button class="card" id="btnJoin"><span class="big">🚪</span><span data-t="m.join">Beitreten</span></button>
+    <button class="card" id="btnHost4"><span class="big">🤝</span><span data-t="m.host4">Raum für 4</span></button>
   </div>
   <button class="round back" data-back="play">⬅️</button>
 </div>
@@ -81,6 +82,7 @@
   <h2 data-t="m.yourCode">Dein Code</h2>
   <div class="code" id="codeShow"></div>
   <p id="hostMsg" data-t="n.waiting">⏳ Warte auf Mitspieler …</p>
+  <div class="lobby"></div>
   <button class="round back" data-back="netcancel">⬅️</button>
 </div>
 
@@ -89,12 +91,14 @@
   <div class="code" id="codeSlots"></div>
   <div id="symPad"></div>
   <p id="joinMsg"></p>
+  <div class="lobby"></div>
   <button class="round back" data-back="netcancel">⬅️</button>
 </div>
 
 <div id="scrWait" class="screen hidden">
   <h2 id="waitTitle" data-t="m.ready">✅ Bereit!</h2>
   <p id="waitMsg"></p>
+  <div class="lobby"></div>
   <button class="round back" data-back="netcancel">⬅️</button>
 </div>
 
@@ -151,6 +155,8 @@
   <div class="trickBox"><button class="round trickZu">✖</button><h2 data-t="c.tricksTitel">Deine Tricks</h2><div id="comboInfo" class="comboInfo"></div></div>
 </div>
 
+<div id="dranMsg" class="hidden"></div>
+<div id="bankHint" data-t="n.bank">Dein Partner kämpft – mit 🙋 rufst du ihn</div>
 <div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>
 
 <div id="scrWin" class="screen hidden">

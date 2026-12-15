@@ -186,3 +186,16 @@ body.tag #bTag { display: block; }
 .trickBox h2 { margin: 4px 0 10px; }
 #trickPanel #comboInfo { background: none; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); text-align: left; gap: 8px 22px; }
 .trickBox .trickZu { position: sticky; float: right; top: 0; margin: -4px -10px 0 0; }
+
+/* Tag-Team zu viert: Warteraum, Bank-Hinweis, „Du bist dran!“ */
+.lobby { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 640px; }
+.lobby:empty { display: none; }
+.sitz { padding: 6px 14px; border-radius: 999px; font-size: 20px; background: rgba(255,255,255,.15); }
+.sitz.blau { box-shadow: inset 0 0 0 3px #42a5f5; } .sitz.rot { box-shadow: inset 0 0 0 3px #ef5350; }
+.sitz.ich { background: rgba(255,255,255,.35); font-weight: bold; }
+#bankHint { display: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  background: rgba(0,0,0,.55); color: #fff; padding: 8px 18px; border-radius: 999px; font-size: 18px; }
+body.fighting.aufBank #bankHint { display: block; }
+#dranMsg { position: fixed; top: 28%; left: 50%; transform: translateX(-50%); z-index: 7; pointer-events: none; font-size: 44px; font-weight: bold;
+  color: #ffeb3b; text-shadow: 0 4px 0 #000, 0 0 12px #000; }
+#dranMsg.hidden { display: none; }

@@ -450,7 +450,7 @@ export function simStep() {
   const [p, c] = G.f;
   if (G.hitstop > 0) { G.hitstop--; return; }
   G.phaseT++;
-  const raw = io.readHuman(), tap = raw.pP || raw.kP || raw.xP;
+  const raw = G.eingabe0 ? G.eingabe0() : io.readHuman(), tap = raw.pP || raw.kP || raw.xP;   // eingabe0: Tag-Team zu viert (Figur hört auf ihren Platz)
   if (G.phase === 'intro') {
     const TI = G.tIntro, goAt = TI ? (c.ch === 'rentier' ? 270 : 230) : 80, hintAt = TI ? 225 : 40;
     if (TI) introStep(p, c, tap);
