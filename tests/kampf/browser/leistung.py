@@ -2,7 +2,7 @@ import asyncio, subprocess, time, statistics as st
 from playwright.async_api import async_playwright
 import os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))   # Repository
-SETUPS = [('ALT (vorherige Version)', 8766, ''), ('NEU Pixel', 8765, ''), ('NEU Comic-HD (automatisch)', 8765, '&gfx=comic')]
+SETUPS = [('ALT (vorherige Version)', 8766, ''), ('NEU Pixel', 8765, ''), ('NEU Comic-HD (automatisch)', 8765, '&gfx=comic'), ('NEU Comic-HD, Kleider Stufe 3', 8765, '&gfx=comic&risse')]
 async def measure(b, port, q, throttle):
     ctx = await b.new_context(viewport={'width':1280,'height':800}); pg = await ctx.new_page()
     await pg.goto(f'http://localhost:{port}/kampf/?perf{q}'); await pg.wait_for_timeout(500)
@@ -11,6 +11,7 @@ async def measure(b, port, q, throttle):
     if await pg.is_visible('#fighterRow'): await pg.click('#fighterRow .card >> nth=0')
     await pg.click('[data-mode=monster]'); await pg.click('.st >> nth=0')
     await pg.wait_for_function('window.__K && __K.G && __K.G.phase==="fight"', timeout=20000)
+    if 'risse' in q: await pg.evaluate('__K.G.f.forEach(f => f.schaden = 300)')   # schlimmster Fall: beide ganz zerrissen
     # Zuschauer jubeln lassen + große Figuren: Gegner auf Friedrich setzen (falls vorhanden)
     cdp = await ctx.new_cdp_session(pg); await cdp.send('Emulation.setCPUThrottlingRate', {'rate': throttle})
     await pg.evaluate("window.__fw = []; window.__fd = [];")

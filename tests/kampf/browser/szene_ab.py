@@ -16,7 +16,7 @@ async def shots(port, folder):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(); ctx = await b.new_context(viewport={'width': 1200, 'height': 675}, device_scale_factor=1, locale='de-CH')
-            await ctx.add_init_script(INIT + ';window.__ohneGriffe = true;'); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await ctx.add_init_script(INIT + ';window.__ohneGriffe = true; window.__ohneRisse = true;'); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{port}/kampf/')
             for _ in range(100):   # eigene Warteschleife: die Seitenuhr ist für feste Spielzeit angehalten
                 if await pg.evaluate('!!(window.__K && window.__loop)'): break

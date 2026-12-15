@@ -20,7 +20,7 @@ export function rissPlan(tier, outfit) {
   const plan = [l('rumpf', 1, 3.4), l('armV', 1, 2.2), l('beinV', 1, 2.4), l('rumpf', 2, 4.2), l('beinH', 2, 2.2), l('armH', 2, 2), l('rumpf', 3, 3)];
   PLAENE.set(key, plan); return plan;
 }
-export const stufeVon = f => rissStufe(f.schaden);
+export const stufeVon = f => globalThis.__ohneRisse ? 0 : rissStufe(f.schaden);   // __ohneRisse: nur für Bildvergleich mit älteren Versionen
 // unregelmäßiges Loch mit dunklem Rand und zwei Fäden
 function loch(c, x, y, s, dreh, seed, innen, rand) {
   const r = zahlen('l' + seed);
@@ -30,6 +30,8 @@ function loch(c, x, y, s, dreh, seed, innen, rand) {
   c.beginPath(); for (let i = 0; i < 2; i++) { const a = dreh + 1 + i * 2.6, k = s * 0.9; c.moveTo(x + Math.cos(a) * k, y + Math.sin(a) * k * 0.8); c.lineTo(x + Math.cos(a + 0.3) * (k + 1.6), y + Math.sin(a + 0.3) * (k + 1.6) * 0.8 + 0.8); }
   c.lineWidth = 0.45; c.stroke();
 }
+// schneller Strich ohne Comic-Schattierung (Fell unter abgerissenem Ärmel/Hosenbein)
+export function strich(c, ax, ay, bx, by, w, farbe) { c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineWidth = w; c.lineCap = 'round'; c.strokeStyle = farbe; c.stroke(); }
 // Zacken-Kante quer über ein Glied (abgerissener Ärmel / Hosenbein): Stoffreste auf der Seite von A
 export function zackenKante(c, ax, ay, bx, by, w, farbe, rand) {
   const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, px = -uy, py = ux;

@@ -57,3 +57,10 @@
 - `wirftAt` (Bild oder Liste) ruft `kussWurf(f)` im Kern auf: dort entsteht das Geschoss (`kuss`, `regen`, `falle`) bzw. das Herz-Schild (`f.schild`).
 - Treffer setzen `verliebt` (Herzchen) und `abdruck` (Geschenk auf der Backe bis Rundenende); Aussehen in `grafik/szene.js` (`geschenk()` zeichnet Kussmund/Apfel/Stern selbst).
 - Netz: Figuren-Flags in `pack()[11..12]`, Geschosse mit `vy` und `gift`. Tests: `tests/kampf/kuss_node.mjs`, Netz in `mp_tagteam.py`.
+
+## Zerreißende Kleidung (Variante A)
+- Stufe 0–3 aus dem gesamten Schaden im Match (`f.schaden`, gezählt in `zaehleSchaden` im Kern; Grenzen `RISS_AB` in `inhalt/kleider/index.js`). Neues Match = heil, neue Runde = Risse bleiben. Reine Optik.
+- Kleidungsstück: `risse: { unten: '#farbe' | 'fur' | 'shirt' }` = was unter Löchern im Oberteil sichtbar ist; optional `risseExtra(c, ch, g, stufe, KH)` für Besonderes (Saum-Zacken, Knopf weg, Krawatte schief).
+- Zeichnen in `grafik/risse.js` (Löcher, Zacken-Kante), eingehängt in `grafik/figur.js` (Rumpf, Arme, Beine). Positionen fest pro Tier + Kleidung (`rissPlan`).
+- Neues Kleidungsstück: `risse` angeben, dann `tests/kampf/browser/figuren_bild.py --speichern` für die neuen Bilder; ohne Schaden darf sich kein altes Bild ändern.
+- Netz: `pack()[13]` = Schaden. Tests: `risse_node.mjs`, Bilder `risse/...` in figuren_bild, Leistung „Kleider Stufe 3“, Netz in `mp_tagteam.py`.

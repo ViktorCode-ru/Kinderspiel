@@ -51,6 +51,8 @@ async def main():
         check(ok_host, 'Gast-Flugkuss kommt beim Gastgeber an und wird beim Gast gezeigt')
         await B.wait_for_function("__K.G.f[1].verliebt > 0 && __K.G.f[1].abdruck", timeout=6000)
         check(True, 'Gast sieht Gegner verliebt mit Kussabdruck')
+        hs = await A.evaluate("__K.G.f.map(f => Math.round(f.schaden))"); await B.wait_for_timeout(300); gs = await B.evaluate("__K.G.f.map(f => Math.round(f.schaden))")
+        check(max(hs) > 0 and abs(hs[1] - gs[0]) <= 1 and abs(hs[0] - gs[1]) <= 1, f'Kleider-Schaden auf beiden Geräten gleich {hs} {gs}')
         await A.wait_for_timeout(1500)
         # K.o. der aktiven Gast-Figur → Partner springt ein
         cur = await A.evaluate("__K.G.f[1].ch"); other = await A.evaluate("__K.G.bank[1].ch")

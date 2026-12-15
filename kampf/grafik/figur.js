@@ -1,6 +1,6 @@
 import { GROUND } from '../daten/spiel.js';
 import { HC, cCirc, cEll, cEyes, cFist, cLine, cPoly, cShoe, glied, setAngry } from './comic.js';
-import { rissPlan, risseGlied, risseRumpf, stufeVon, zackenKante } from './risse.js';
+import { rissPlan, risseGlied, risseRumpf, strich, stufeVon, zackenKante } from './risse.js';
 import { STIL } from './stil.js';
 import { POSEN } from '../inhalt/angriffe/index.js';
 import { KLEIDUNG, SCHUHE } from '../inhalt/kleider/index.js';
@@ -137,7 +137,7 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
     if (STIL === 'comic') glied(c, [ox, hipY], [kx, ky], [fx, fy - 1], w / 2 + 0.4, w / 2 + 0.1, w / 2 - 0.4, pc);   // rundes Bein ohne Naht
     else { line(c, ox, hipY, kx, ky, w, pc); line(c, kx, ky, fx, fy, w - 0.5, pc); }
     if (RS && !skirt) {   // zerrissene Hose: Löcher, ab Stufe 3 vorderes Hosenbein bis zum Knie abgerissen
-      if (RS >= 3 && ox > 0) { line(c, kx, ky, fx, fy - 1, w - 1, ch.fur); zackenKante(c, kx, ky, fx, fy, w + 0.6, pc, OUT); }
+      if (RS >= 3 && ox > 0) { strich(c, kx, ky, fx, fy - 1, w - 1, ch.fur); zackenKante(c, kx, ky, fx, fy, w + 0.6, pc, OUT); }
       else risseGlied(c, f, RP, ox > 0 ? 'beinV' : 'beinH', kx, ky, fx, fy, w, ch.fur, pc);
       risseGlied(c, f, RP, ox > 0 ? 'beinV' : 'beinH', ox, hipY, kx, ky, w, ch.fur, pc);
     }
@@ -151,7 +151,7 @@ export function drawFighter(c, f, camX, groundY = GROUND, tick = 0) {
     if (STIL === 'comic' && OT.aermel !== 'kurz') glied(c, [sx, sy], [ex, ey], [wx, wy], w1 / 2 + 0.3, w1 / 2, w2 / 2, sleeve);
     else { line(c, sx, sy, ex, ey, w1, sleeve); line(c, ex, ey, wx, wy, w2, OT.aermel === 'kurz' ? ch.fur : sleeve); }   // kurze Ärmel: Fell sichtbar
     if (RS && OT.aermel !== 'kurz') {   // zerrissener Ärmel: Löcher, ab Stufe 3 vorderer Ärmel am Ellbogen abgerissen
-      if (RS >= 3 && front) { line(c, ex, ey, wx, wy, w2 - 0.6, ch.fur); zackenKante(c, ex, ey, wx, wy, w2 + 0.8, sleeve, OUT); }
+      if (RS >= 3 && front) { strich(c, ex, ey, wx, wy, w2 - 0.6, ch.fur); zackenKante(c, ex, ey, wx, wy, w2 + 0.8, sleeve, OUT); }
       risseGlied(c, f, RP, front ? 'armV' : 'armH', sx, sy, ex, ey, w1, ch.fur, sleeve);
     }
     if (front && P.point) line(c, wx, wy, wx + sin(a2) * 6.5, wy + cos(a2) * 6.5, 1.9, ch.fur);   // Zeigefinger

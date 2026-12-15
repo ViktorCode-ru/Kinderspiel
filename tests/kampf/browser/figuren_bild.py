@@ -21,6 +21,11 @@ JS = """(() => {
   const LOOK = { hoodie: '#1e88e5', hoodieDark: '#1565c0', pants: '#455a64', pantsDark: '#37474f', shirt: '#ffffff', tie: '#c62828', skirt: '#6a1b9a', scarf: '#fdd835', shoe: '#e53935', sole: '#ffffff' };
   for (const of of ['hoodie', 'tshirt', 'pulli', 'nerd', 'suit', 'vest', 'skirt', 'dress', 'gi']) for (const s of ['idle', 'walk'])
     out.push([`look/${of}/${s}`, draw('baer', f => { f.state = s; f.t = 10; f.look = { ...LOOK, outfit: of }; }, 10)]);
+  // zerreißende Kleidung: jede Stufe für jedes Kleidungsstück, Stufe 3 für jede Figur in eigener Kleidung (auch im Angriff)
+  for (const of of ['hoodie', 'tshirt', 'pulli', 'nerd', 'suit', 'vest', 'skirt', 'dress', 'gi']) for (const st of [1, 2, 3]) for (const s of ['idle', 'walk'])
+    out.push([`risse/${of}/${st}/${s}`, draw('baer', f => { f.state = s; f.t = 10; f.look = { ...LOOK, outfit: of }; f.schaden = [0, 50, 150, 270][st]; }, 10)]);
+  for (const ch of Object.keys(K.CHARS)) for (const [s, k] of [['idle'], ['attack', 'kick'], ['attack', 'punch']])
+    out.push([`risse/${ch}/3/${k || s}`, draw(ch, f => { f.state = s; f.t = 8; if (k) { f.move = K.MOVES[k]; f.moveKey = k; } f.schaden = 300; }, 8)]);
   return out;
 })()"""
 async def main():
