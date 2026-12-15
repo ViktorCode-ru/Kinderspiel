@@ -3,6 +3,9 @@
 import KLEIDUNG from './kleidung.js';
 import SCHUHE from './schuhe.js';
 export { KLEIDUNG, SCHUHE };
+// Zerreißende Kleidung: Stufe 0–3 aus dem gesamten Schaden, den eine Figur im Match eingesteckt hat (reine Optik)
+export const RISS_AB = [50, 150, 270];
+export const rissStufe = schaden => RISS_AB.filter(s => (schaden || 0) >= s).length;
 
 const FARBEN = {
   kindOben: ['#ff8f00', '#00897b', '#fdd835', '#7cb342', '#e53935', '#1e88e5', '#8e24aa', '#f06292', '#26c6da'],

@@ -372,7 +372,7 @@ export function readRemote() {
 }
 // Gastgeber → Gast: Spielstand 30× pro Sekunde (Effekte gehen nie verloren)
 export const r1 = v => Math.round(v * 10) / 10;
-export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch, (f.schild > 0 ? 1 : 0) | (f.verliebt > 0 ? 2 : 0), f.abdruck || ''];
+export const pack = f => [r1(f.x), r1(f.y), f.dir, f.state, f.t, f.moveKey || '', r1(f.hp), Math.round(f.meter), r1(f.walk), f.maxHp, f.ch, (f.schild > 0 ? 1 : 0) | (f.verliebt > 0 ? 2 : 0), f.abdruck || '', Math.round(f.schaden || 0)];
 export function sendSnapshot() {
   if (N.state !== 'ok') return;
   const since = G.frame - (G.lastSnap ?? -999), rate = G.phase === 'fight' ? NET.snapFight : NET.snapIdle;
@@ -407,7 +407,7 @@ export function setFighter(f, A, B, a, since) {
   }
   f.x = mir(x); f.y = y; f.dir = -A[2]; f.state = A[3]; f.t = Math.round(t);
   f.moveKey = A[5]; f.move = A[5] ? MOVES[A[5]] : null; f.hp = A[6]; f.meter = A[7]; f.walk = walk; if (A[9]) f.maxHp = A[9];
-  f.schild = A[11] & 1 ? 1 : 0; f.verliebt = A[11] & 2 ? 1 : 0; f.abdruck = A[12] || null;
+  f.schild = A[11] & 1 ? 1 : 0; f.verliebt = A[11] & 2 ? 1 : 0; f.abdruck = A[12] || null; f.schaden = A[13] || 0;
 }
 // Tag-Team beim Gast: steht laut Spielstand die andere Figur im Ring, die eigenen Objekte tauschen
 export function tagSync(side, ch) {

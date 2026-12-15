@@ -12,7 +12,7 @@ import { diffT, makeAI } from '../ki/ki.js';
 // ============================================================
 export function makeFighter(ch, x, dir, isCpu) {
   return { ch, sc: SCL(ch), kind: CHARS[ch].kind || 'kid', gift: 'kiss', x, y: 0, vx: 0, vy: 0, dir, state: 'idle', t: 0, move: null, moveKey: '', done: [], hp: HP, maxHp: HP, meter: 0,
-    stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, griffe: [], dmgMul: 1, projCool: 0 };
+    stun: 0, buffer: [], queued: null, walk: 0, seed: Math.random() * 6, cpu: isCpu, combos: COMBOS.normal, griffe: [], dmgMul: 1, projCool: 0, schaden: 0 };
 }
 export let G = null;   // laufendes Match
 export function setG(v) { G = v; }
@@ -432,9 +432,15 @@ function tagStep(fighting, ip, ic) {
   const c = G.f[1], b = G.bank[1];   // Computer wechselt, wenn er schwach ist und der Partner fitter
   if (b && b.hp > c.hp * 1.6 && c.hp < c.maxHp * 0.35 && canAct(c) && c.y >= 0 && rnd() < 0.02) wechsel(1);
 }
+// Schaden fürs Zerreißen der Kleidung mitzählen (jede Lebensabnahme, egal woher; neue Runde/Erholung zählt nicht)
+function zaehleSchaden(f) {
+  if (f.hpAlt === undefined || f.hp > f.hpAlt) { f.hpAlt = f.hp; return; }
+  f.schaden = (f.schaden || 0) + (f.hpAlt - f.hp); f.hpAlt = f.hp;
+}
 export function simStep() {
   if (!G || G.phase === 'over') return;
   G.frame++;
+  for (const f of G.f) zaehleSchaden(f);
   const [p, c] = G.f;
   if (G.hitstop > 0) { G.hitstop--; return; }
   G.phaseT++;
