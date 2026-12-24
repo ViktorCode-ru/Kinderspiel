@@ -63,6 +63,54 @@ export const MODELLE = {
     mund: { x: -0.0096, y: 0.704, b: 0.05, h: 0.035, oben: 0.7122, ecke: 0.706, hb: 0.016, tief: 0.019, dreh: 0 },
     kopf: { c: [-0.005, 0.80, 0.0], r: 0.14 },
   },
+  'baer_hy.glb': {   // gross, kurze Beine, dicker Bauch, Arme hängen dicht am Bauch
+    F: 1.8, versatz: [0, 0],
+    Z: { Hips: [0, 0.33, -0.04], LeftUpLeg: [0.12, 0.31, -0.03], LeftLeg: [0.16, 0.18, 0.0], LeftFoot: [0.155, 0.07, -0.04], LeftToeBase: [0.155, 0.025, 0.06], LeftToeEnd: [0.155, 0.02, 0.12],
+      RightUpLeg: [-0.12, 0.31, -0.03], RightLeg: [-0.16, 0.18, 0.0], RightFoot: [-0.155, 0.07, -0.04], RightToeBase: [-0.155, 0.025, 0.06], RightToeEnd: [-0.155, 0.02, 0.12],
+      Neck: [0, 0.70, -0.03], Head: [0, 0.75, -0.01], HeadTopEnd: [0, 1.05, 0],
+      LeftArm: [0.25, 0.66, -0.03], LeftForeArm: [0.37, 0.51, -0.01], LeftHand: [0.375, 0.42, 0.0], LeftHandMiddle1: [0.37, 0.34, 0.03],
+      RightArm: [-0.25, 0.66, -0.03], RightForeArm: [-0.37, 0.51, -0.01], RightHand: [-0.375, 0.42, 0.0], RightHandMiddle1: [-0.37, 0.34, 0.03] },
+    zone(q, armL, armR) {
+      if (Math.abs(q.x) > 0.295 && q.y < 0.64 && Math.min(armL, armR) < 0.1) return 'arm';                   // Arme und Pranken: nur an den Armknochen
+      if (q.y > 0.76) return 'kopf';                                                                         // Kopf, Ohren, Schnauze
+      if (q.y > 0.70) return Math.abs(q.x) < 0.22 ? 'hals' : 'oben';
+      if (q.y > 0.56 && Math.abs(q.x) > 0.19) return 'oben';                                                 // Schultern
+      if (q.y < 0.2) return 'bein';
+      if (q.y < 0.34) return 'rock';                                                                         // Bauchunterseite: halb Hüfte, halb Beine
+      return 'rumpf';                                                                                        // dicker Bauch: nur am Rücken
+    },
+    rock: [0.34, 0.14],
+    armSchnitt: 0.6,   // darunter liegt der Oberarm am Bauch an: diese Verbindungen lösen
+    mund: { x: 0, y: 0.80, b: 0.14, h: 0.09, oben: 0.812, ecke: 0.79, hb: 0.05, tief: 0.04, dreh: 0 },
+    kopf: { c: [0, 0.89, 0.02], r: 0.2 },
+    ikS: 0.8,    // Arme sitzen höher, als die kurzen Beine vermuten lassen
+    dick: 2.3,   // Trefferzonen: Bauch und Fell stehen weit vor
+    abst: 2.0,   // Körperabstand: der Bauch braucht Platz
+    reich: 0.15, // längere Pranken mit Krallen: trifft trotz Bauch-Abstand
+  },
+  'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
+    F: 1.6, versatz: [-0.03, 0],
+    Z: { Hips: [0, 0.34, 0], LeftUpLeg: [0.07, 0.32, 0], LeftLeg: [0.133, 0.183, 0.008], LeftFoot: [0.20, 0.07, -0.01], LeftToeBase: [0.215, 0.02, 0.07], LeftToeEnd: [0.215, 0.015, 0.115],
+      RightUpLeg: [-0.07, 0.32, 0], RightLeg: [-0.112, 0.183, 0.011], RightFoot: [-0.18, 0.07, -0.01], RightToeBase: [-0.185, 0.02, 0.07], RightToeEnd: [-0.19, 0.015, 0.115],
+      Neck: [0, 0.62, -0.01], Head: [0, 0.66, 0.0], HeadTopEnd: [0, 0.93, 0],
+      LeftArm: [0.13, 0.56, 0], LeftForeArm: [0.205, 0.45, -0.03], LeftHand: [0.235, 0.40, -0.02], LeftHandMiddle1: [0.245, 0.33, 0.0],
+      RightArm: [-0.13, 0.56, 0], RightForeArm: [-0.205, 0.45, -0.03], RightHand: [-0.235, 0.40, -0.02], RightHandMiddle1: [-0.245, 0.33, 0.0] },
+    zone(q, armL, armR) {
+      if ((Math.min(armL, armR) < 0.06 && Math.abs(q.x) > 0.15 && q.y < 0.58) || (Math.min(armL, armR) < 0.09 && Math.abs(q.x) > 0.18 && q.y < 0.45)) return 'oben';   // Arme, Hände, Fingerspitzen
+      if (q.y > 0.66) return 'kopf';                                                                         // Kopf, Ohren, Haarbüschel
+      if (q.y > 0.62) return 'hals';
+      if (q.y < 0.30) return 'bein';
+      if (q.y < 0.38) return 'rock';                                                                         // Pulli-Saum und Hosenbund
+      return 'oben';
+    },
+    rock: [0.38, 0.12],
+    // Zackenast unten am Schwanz und das absteigende Ende weg: der Schwanz endet oben in der Kurve
+    weg: q => q.z < -0.2 && ((q.x > 0.27 && q.y < 0.195) || (q.x > 0.29 && q.x < 0.42 && q.y < 0.222 && q.z < -0.295) || (q.x > 0.445 && q.y < 0.377 && q.z < -0.3)),
+    schwanz: { punkte: [[0.03, 0.285, -0.17], [0.09, 0.265, -0.21], [0.17, 0.238, -0.245], [0.25, 0.226, -0.275], [0.32, 0.25, -0.30], [0.37, 0.32, -0.32], [0.42, 0.378, -0.345]], r: 0.045, minZ: -0.165,
+      ruhe: [[0.03, 0.285, -0.17], [0.05, 0.26, -0.26], [0.07, 0.235, -0.35], [0.09, 0.235, -0.44], [0.10, 0.27, -0.52], [0.11, 0.34, -0.57], [0.12, 0.42, -0.59]] },   // Ruhelage im Spiel: nach hinten, Spitze nach oben
+    mund: null,
+    kopf: { c: [0, 0.77, 0.03], r: 0.16 },
+  },
 };
 
 export function modellEinbauen(scene, k, fg, M) {
@@ -104,6 +152,10 @@ export function modellEinbauen(scene, k, fg, M) {
   for (const n of ['Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']) ausrichten(B[n], B[KETTE[n]], Z[KETTE[n]]);
   for (const s of ['Left', 'Right']) { const h = B[s + 'Hand']; h.traverse(o => { if (o !== h && o.isBone && o.parent !== h) o.position.multiplyScalar(0.55); }); for (const c of h.children) if (c.isBone && !/Middle1/.test(c.name)) c.position.multiplyScalar(0.7); }
   upd();
+  // Schwanz: eigene Knochenkette an der Hüfte (Ruhe-Drehung wie die Hüfte), wird pro Bild nachgeführt
+  const SW = M.schwanz ? M.schwanz.punkte.map(p => V(...p).multiplyScalar(F)) : null, SK = [];
+  if (SW) { let eltern = B.Hips;
+    for (let i = 0; i < SW.length - 1; i++) { const b = new THREE.Bone(); b.name = 'Schwanz' + i; eltern.add(b); upd(); b.position.copy(eltern.worldToLocal(SW[i].clone())); upd(); SK.push(b); eltern = b; } }
   // Haut-Gewichte
   const BONES = []; k.model.traverse(o => { if (o.isBone) BONES.push(o); }); const BI = new Map(BONES.map((b, i) => [b, i]));
   const KIND = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd', LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1', RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd' };
@@ -115,16 +167,22 @@ export function modellEinbauen(scene, k, fg, M) {
   const BEIN = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
   const OBEN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
   const ARMR = SEG.filter(sg => ['RightArm', 'RightForeArm', 'RightHand'].includes(sg[3])), ARML = SEG.filter(sg => ['LeftArm', 'LeftForeArm', 'LeftHand'].includes(sg[3]));
-  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5 };
+  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5, rumpf: 0, arm: 0, schwanz: 1 };
   for (let v = 0; v < N; v++) {
     p.fromBufferAttribute(P, v); const q = p.clone().divideScalar(F);
     const armR = Math.min(...ARMR.map(([, a, c]) => segAbst(a, c))) / F, armL = Math.min(...ARML.map(([, a, c]) => segAbst(a, c))) / F;
-    const z = M.zone(q, armL, armR); ZONE[v] = ZNR[z]; let w;
-    if (z === 'hips') w = nur('Hips');
+    let sp = null;
+    if (SW && q.z < M.schwanz.minZ) { let best = 1e9; for (let i = 0; i < SW.length - 1; i++) { const a = SW[i], c = SW[i + 1]; t1.copy(c).sub(a); const t = clamp(p.clone().sub(a).dot(t1) / t1.lengthSq(), 0, 1), d = p.distanceTo(a.clone().addScaledVector(t1, t)) / F; if (d < best) { best = d; sp = [i, t]; } } if (best > M.schwanz.r) sp = null; }
+    const z = sp ? 'schwanz' : M.zone(q, armL, armR); ZONE[v] = ZNR[z]; let w;
+    if (z === 'schwanz') { const [i, t] = sp, n = SK.length; w = [[BI.get(SK[i]), 1]];
+      if (t > 0.5 && i + 1 < n) w = [[BI.get(SK[i]), 1.5 - t], [BI.get(SK[i + 1]), t - 0.5]]; else if (t < 0.5) w = [[BI.get(SK[i]), 0.5 + t], [i ? BI.get(SK[i - 1]) : BI.get(B.Hips), 0.5 - t]]; }
+    else if (z === 'hips') w = nur('Hips');
     else if (z === 'kopf') w = nur('Head');
     else if (z === 'hals') w = [[BI.get(B.Head), 0.7], [BI.get(B.Neck), 0.3]];
     else if (z === 'rock') { const r = nachAbstand(BEIN), u = clamp((M.rock[0] - q.y) / M.rock[1], 0, 1) * 0.75, s0 = r.reduce((a, x) => a + x[1], 0); w = [[BI.get(B.Hips), 1 - u], ...r.map(([b, x]) => [b, u * x / s0])]; }
     else if (z === 'becken') w = nachAbstand([...BEIN, 'Spine']);
+    else if (z === 'arm') w = nachAbstand(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']);
+    else if (z === 'rumpf') w = nachAbstand(['Hips', 'Spine', 'Spine1', 'Spine2']);
     else w = nachAbstand(z === 'bein' ? BEIN : OBEN);
     const m = new Map(); for (const [b, x] of w) m.set(b, (m.get(b) || 0) + x);
     const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = l.reduce((a, x) => a + x[1], 0);
@@ -132,15 +190,18 @@ export function modellEinbauen(scene, k, fg, M) {
   }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   // Dreiecke weg, die Unterarm/Hand mit Rumpf oder Beinen verbinden (entstehen, wo die Hand in der Ausgangshaltung den Körper berührt)
-  { const gruppe = i => { const n = BONES[si[i * 4]].name; return /ForeArm|Hand/.test(n) ? 1 : /Hips|Spine|UpLeg|Leg|Foot|Toe/.test(n) ? 2 : 0; };
-    const idx = geo.index.array, neu = []; let weg = 0;
-    for (let i = 0; i < idx.length; i += 3) { const g = [gruppe(idx[i]), gruppe(idx[i + 1]), gruppe(idx[i + 2])]; if (g.includes(1) && g.includes(2)) { weg++; continue; } neu.push(idx[i], idx[i + 1], idx[i + 2]); }
+  { const gruppe = i => { const n = BONES[si[i * 4]].name; return /ForeArm|Hand/.test(n) || (M.armSchnitt && /Arm$/.test(n) && P.getY(i) < M.armSchnitt * F) ? 1 : /Hips|Spine|UpLeg|Leg|Foot|Toe/.test(n) ? 2 : 0; };
+    const idx = geo.index.array, neu = []; let weg = 0, q3 = new THREE.Vector3();
+    const raus = M.weg ? new Uint8Array(N).map((_, i) => M.weg(q3.fromBufferAttribute(P, i).divideScalar(F)) ? 1 : 0) : null;   // Fehler im Modell herausschneiden
+    for (let i = 0; i < idx.length; i += 3) { const g = [gruppe(idx[i]), gruppe(idx[i + 1]), gruppe(idx[i + 2])]; if ((g.includes(1) && g.includes(2)) || (raus && (raus[idx[i]] || raus[idx[i + 1]] || raus[idx[i + 2]]))) { weg++; continue; } neu.push(idx[i], idx[i + 1], idx[i + 2]); }
     geo.setIndex(neu); k.dreieckeWeg = weg; }
   const skeleton = new THREE.Skeleton(BONES);
   const mat = fm.material.clone(); mat.userData.outlineParameters = { visible: false };
   const mesh = new THREE.SkinnedMesh(geo, mat); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; scene.add(mesh);
   k.model.traverse(o => { if (o.isMesh && o !== mesh) o.visible = false; });   // Modellpuppe ausblenden, Skelett bleibt
-  // Schrei-Mund: aufgeklebt, folgt dem Kopf
+  // Schrei-Mund: aufgeklebt, folgt dem Kopf (ohne Masse: kein Mund)
+  let mund = null, mundSetzen = () => {};
+  if (M.mund) {
   const U = M.mund, PX = 4000, MX = U.x * F, MY = U.y * F;
   const can = document.createElement('canvas'); can.width = U.b * PX; can.height = U.h * PX; const g = can.getContext('2d');
   const tex = new THREE.CanvasTexture(can); tex.colorSpace = THREE.SRGBColorSpace;
@@ -149,10 +210,10 @@ export function modellEinbauen(scene, k, fg, M) {
   const mg = new DecalGeometry(tmp, V(MX, MY, mz), new THREE.Euler(0, 0, U.dreh), V(U.b * F, U.h * F, 0.05 * F)), mn = mg.attributes.position.count;
   const ki = new Uint16Array(mn * 4), kw = new Float32Array(mn * 4); for (let i = 0; i < mn; i++) { ki[i * 4] = BI.get(B.Head); kw[i * 4] = 1; }
   mg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ki, 4)); mg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(kw, 4));
-  const mund = new THREE.SkinnedMesh(mg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.6 }));
+  mund = new THREE.SkinnedMesh(mg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.6 }));
   mund.material.userData.outlineParameters = { visible: false }; mund.bind(skeleton, new THREE.Matrix4()); mund.frustumCulled = false; mund.visible = false; scene.add(mund);
   let alt = -1;
-  function mundSetzen(o) {
+  mundSetzen = function (o) {
     o = Math.round(clamp(o, 0, 1) * 40) / 40; mund.visible = o > 0.02 && mesh.visible; if (o === alt) return; alt = o; if (o <= 0.02) return;
     const w = can.width, yM = (U.h / 2 - (U.oben - U.y)) * PX, yE = (U.h / 2 - (U.ecke - U.y)) * PX, xl = w / 2 - U.hb * PX, xr = w / 2 + U.hb * PX;
     const unten = yM + (0.3 + 0.7 * o) * U.tief * PX, L = xl + (xr - xl) * 0.045 * o, R = xr - (xr - xl) * 0.045 * o, bz = 0.5 * U.hb * PX;
@@ -161,6 +222,7 @@ export function modellEinbauen(scene, k, fg, M) {
     g.fillStyle = '#e46f7c'; g.beginPath(); g.ellipse(w / 2, unten + 8, bz * 1.1, 10 + 0.85 * U.tief * PX * o, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fbf6f2'; g.beginPath(); g.moveTo(xl, yE - 2); g.quadraticCurveTo(w / 2, yM * 2 - yE + 6, xr, yE - 2); g.lineTo(xr, yE + 9); g.quadraticCurveTo(w / 2, yM * 2 - yE + 17, xl, yE + 9); g.fill();
     g.restore(); pfad(); g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#2b0c08'; g.stroke(); tex.needsUpdate = true;
+  };
   }
   // Kopf frei halten: Hand oder Ellbogen im (grossen) Kopf → Oberarm seitlich wegdrehen
   const KM = B.Head.worldToLocal(V(...M.kopf.c).multiplyScalar(F)), KR = M.kopf.r * F;
@@ -174,6 +236,39 @@ export function modellEinbauen(scene, k, fg, M) {
         const bw = arm.getWorldQuaternion(new THREE.Quaternion()); arm.parent.getWorldQuaternion(_p); arm.quaternion.copy(_p.invert().multiply(_q).multiply(bw)); } }
     k.root.updateMatrixWorld(true);
   }
-  k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; k.ikS = k.fuchsR * 1.05;
-  return { mesh, mund, mundSetzen, kopfFrei, ZONE, geo };
+  // Schwanz pro Bild: Punkte federn zur Ruhelage (Hüfte als Anker), schwingen bei Bewegung nach, wedeln leicht im Stand
+  let schwanzSchritt = () => {};
+  if (SK.length) {
+    upd(); const n = SW.length, RB = SW.map(w => B.Hips.worldToLocal(w.clone())), LEN = SW.slice(1).map((w, i) => w.distanceTo(SW[i]));
+    const RU = M.schwanz.ruhe ? M.schwanz.ruhe.map(p => V(...p).multiplyScalar(F)) : SW, RW = [SW[0].clone()];   // Ruheform mit den echten Gliedlängen
+    for (let i = 1; i < n; i++) RW.push(RW[i - 1].clone().addScaledVector(RU[i].clone().sub(RU[i - 1]).normalize(), LEN[i - 1]));
+    const OFF = RW.map(w => w.clone().sub(RW[0])), BR = SW.map(() => new THREE.Vector3()), _rq = new THREE.Quaternion();   // Ruheform in Blickrichtung der Figur (nicht der Hüfte: die dreht im Kampf weit)
+    const LP = SK.map(b => b.position.clone()), pt = SW.map(w => w.clone()), alt = SW.map(w => w.clone()), R = SW.map(() => new THREE.Vector3());
+    const _hq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _d = new THREE.Vector3(), _r = new THREE.Vector3();
+    let start = true, zeit = 0;
+    schwanzSchritt = function (dt, gesp) {
+      zeit += dt; const s = gesp ? -1 : 1; B.Hips.updateWorldMatrix(true, false); B.Hips.getWorldQuaternion(_hq);
+      k.root.getWorldQuaternion(_rq);
+      for (let i = 0; i < n; i++) { BR[i].copy(RB[i]); BR[i].x *= s; B.Hips.localToWorld(BR[i]); }
+      for (let i = 0; i < n; i++) { R[i].copy(OFF[i]); R[i].x *= s; R[i].applyQuaternion(_rq).add(BR[0]); }
+      if (start || pt[0].distanceTo(R[0]) > 0.5 * F) { for (let i = 0; i < n; i++) { pt[i].copy(R[i]); alt[i].copy(R[i]); } start = false; }
+      const f = Math.min(2, dt * 60);
+      for (let i = 1; i < n; i++) {
+        const u = i / (n - 1), steif = 0.22 - 0.14 * u, wedel = Math.sin(zeit * 2.6 - i * 0.7) * 0.012 * F * u;
+        _d.copy(pt[i]).sub(alt[i]).multiplyScalar(0.86); alt[i].copy(pt[i]);
+        _r.copy(R[i]); _r.y += wedel; _r.x += wedel * 0.6 * s;
+        pt[i].add(_d).addScaledVector(_r.sub(pt[i]), steif * f); pt[i].y -= 0.0006 * F * u * f;
+      }
+      pt[0].copy(R[0]);
+      for (let i = 1; i < n; i++) { _d.copy(pt[i]).sub(pt[i - 1]); pt[i].copy(pt[i - 1]).addScaledVector(_d.normalize(), LEN[i - 1]); }
+      for (let i = 0; i < SK.length; i++) {
+        const b = SK[i]; b.position.copy(LP[i]); b.position.x *= s; b.quaternion.identity(); b.updateWorldMatrix(false, false);
+        _q.setFromUnitVectors(_r.copy(BR[i + 1]).sub(BR[i]).normalize(), _d.copy(pt[i + 1]).sub(pt[i]).normalize());   // Richtung im Modell → jetzige Richtung
+        b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_q).multiply(_hq)); b.updateWorldMatrix(false, false);
+      }
+    };
+  }
+  k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; k.ikS = M.ikS || k.fuchsR * 1.05;
+  if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
+  return { mesh, mund, mundSetzen, kopfFrei, schwanzSchritt, ZONE, geo };
 }

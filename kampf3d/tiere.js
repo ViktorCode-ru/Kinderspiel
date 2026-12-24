@@ -1,7 +1,7 @@
 // Tiere des 3D-Spiels: Namen (5 Sprachen) und Farben aus kampf/inhalt/tiere, Kampfstil je Tier (Spezifikation KS-01).
 // modell: eigenes 3D-Modell in daten/ (sonst Modellpuppe in Fellfarbe)
 export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"Ours","it":"Orso","ru":"Медведь"},
-  "stil":"ringer","emoji":"🐻","fell":"#8d5a2b","kleid":"#ff8f00","modell":null},
+  "stil":"ringer","emoji":"🐻","fell":"#8d5a2b","kleid":"#ff8f00","modell":"baer_hy.glb"},
   "gargol":{"id":"gargol","name":{"de":"Gargol","en":"Gargoyle","fr":"Gargouille","it":"Gargoyle","ru":"Гаргулья"},
   "stil":"luft","emoji":"🗿","fell":"#8e9aab","kleid":"#00897b","modell":null},
   "drache":{"id":"drache","name":{"de":"Drache","en":"Dragon","fr":"Dragon","it":"Drago","ru":"Дракон"},
@@ -17,7 +17,7 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "fuchs":{"id":"fuchs","name":{"de":"Füchsin","en":"Fox Girl","fr":"Renarde","it":"Volpina","ru":"Лисичка"},
   "stil":"kungfu","emoji":"🦊","fell":"#e67e22","kleid":"#c5e1a5","modell":"fuchs_hy.glb"},
   "ratte":{"id":"ratte","name":{"de":"Ratte Rudi","en":"Rudy Rat","fr":"Rat Raoul","it":"Ratto Rino","ru":"Крыс Кузя"},
-  "stil":"flitzer","emoji":"🐀","fell":"#9e9e9e","kleid":"#ffe0b2","modell":null},
+  "stil":"flitzer","emoji":"🐀","fell":"#9e9e9e","kleid":"#ffe0b2","modell":"ratte_hy.glb"},
   "nashorn":{"id":"nashorn","name":{"de":"Herr Horn","en":"Mr. Horn","fr":"M. Corne","it":"Prof. Corno","ru":"Г-н Рогов"},
   "stil":"ringer","emoji":"🦏","fell":"#9e9e9e","kleid":"#8d6e63","modell":null},
   "elefant":{"id":"elefant","name":{"de":"Frau Rüssel","en":"Mrs. Trunk","fr":"Mme Trompe","it":"Prof.ssa Proboscide","ru":"Г-жа Хоботова"},

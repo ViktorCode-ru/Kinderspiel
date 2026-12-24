@@ -336,7 +336,8 @@ function update(k, dt, gegner) {
   posen(k, dt, geht, vor);
   if (k.trick && k.trick.tr.ik && k.laufend && (k.trick.tr.ikTeil == null || k.trick.teil === k.trick.tr.ikTeil)) ikAnwenden(k, k.trick.tr.ik, k.laufend.time);
   // Bodenkontakt: kein Körperteil sinkt in den Boden (Zehen, Füsse, Hände, Hüfte, Kopf)
-  if (k.zustand !== 'ko' && !k.graebt) { k.root.updateMatrixWorld(true); let tief = 0; for (const b of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'Hips', 'Head']) { const bo = k.B[b]; if (bo) tief = Math.min(tief, _v.setFromMatrixPosition(bo.matrixWorld).y - (b.includes('Toe') ? 0.02 : b.includes('Foot') ? 0.06 : 0.04)); } if (tief < 0) k.root.position.y -= tief; }
+  // 3D-Figuren auch beim K.o. (grosse Köpfe)
+  if ((k.zustand !== 'ko' || k.fuchsR) && !k.graebt) { k.root.updateMatrixWorld(true); let tief = 0; for (const b of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'Hips', 'Head']) { const bo = k.B[b]; if (bo) tief = Math.min(tief, _v.setFromMatrixPosition(bo.matrixWorld).y - (b.includes('Toe') ? 0.02 : b.includes('Foot') ? 0.06 : 0.04)); } if (tief < 0) k.root.position.y -= tief; }
   k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.22, 1);
 }
 
@@ -446,7 +447,7 @@ function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu
   if (k === 'm') id = luft ? 'schild' : vorn ? 'flugkuss' : hinten ? 'kussregen' : unten ? 'falle' : 'kuss';
   else if (luft) id = k === 'p' ? 'hammer' : unten ? 'bombe' : 'airkick';
   else id = ({
-    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < nahAbst(A, Bf, 0.7) && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
+    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < nahAbst(A, Bf) + 0.15 && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
     kickboxer: () => k === 'p' ? (vorn ? 'geweih' : null) : (h.up ? 'axtkick' : hinten ? 'huftritt' : vorn ? 'weitsprung' : zuletzt.endsWith('kkk') ? 'doppeltritt' : null),
     kungfu: () => k === 'p' ? (vorn ? 'kralle' : hinten ? 'ausweichen' : zuletzt.endsWith('ppp') ? 'krallenwirbel' : null) : (h.up ? 'kranich' : zuletzt.endsWith('kkk') ? 'faechertritt' : null),
     flitzer: () => k === 'p' ? (vorn ? 'durchtauchen' : hinten ? 'kitzeln' : zuletzt.endsWith('ppp') ? 'flitzhagel' : null) : (h.up ? 'eingraben' : null),
@@ -468,13 +469,13 @@ for (const b of document.querySelectorAll('[data-k]')) {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { halt[b.dataset.k] = false; b.classList.remove('an'); if (b.dataset.k === 'down') duckAuf(); });
 }
 // Abstände nach Grösse der Figuren (3D-Figuren haben kürzere Arme als die Modellpuppe; gr = 1 bei der Puppe)
-const gr = k => k.ikS || 1;
+const gr = k => k.abstS || k.ikS || 1;   // Platzbedarf der Figur (breite Figuren haben einen eigenen Wert)
 const nahAbst = (a, b, wert = 0.55) => wert * (gr(a) + gr(b)) / 2;
 function kampfKI(dt) {
   if (window.__keinKI || SPIEL.ende) return;
   const R = Bf, d = A.x - R.x; R.denk = (R.denk || 0) - dt;
   if (R.zustand !== 'stand' || A.zustand === 'ko') { if (R.zustand !== 'luft') R.vx = 0; return; }
-  const reich = nahAbst(A, R) + 0.35 * gr(R) + 0.1;   // so nah, dass die eigenen Schläge treffen (Puppe gegen Puppe: 1,0 wie bisher)
+  const reich = nahAbst(A, R) + 0.35 * (R.ikS || 1) + 0.1;   // so nah, dass die eigenen Schläge treffen (Puppe gegen Puppe: 1,0 wie bisher)
   R.vx = Math.abs(d) > reich ? Math.sign(d) * 1.4 : 0;
   if (R.denk <= 0 && Math.abs(d) < reich + 0.6) { const w = Math.random(); if (w < 0.25) { const z = ['sturm', 'feger', 'rakete', 'wirbel', 'lowkick', 'rad'][Math.floor(Math.random() * 6)]; starteTrick(R, z, A); } else angriff(R, w < 0.65 ? 'punch' : 'kick'); R.denk = (0.7 + Math.random()) * KI_PAUSE; }
 }
@@ -1021,7 +1022,7 @@ function kontakteSchritt() {   // nach dem Bewegen beider Figuren: echte Berühr
     const d = T.gegner; if (d.zustand === 'ko') continue;
     const c = naechsterKontakt(k, d, T.tr.glieder || HAENDE); T.naechst = T.naechst == null ? c.d : Math.min(T.naechst, c.d);
     // kurze Arme (3D-Figuren): Treffer schon knapp vor der Berührung
-    if (c.d <= (T.tr.rand || 0) + (1 - gr(k)) * 0.2) { const h = T.aktiv[0]; T.gefeuert.add(h.key); T.aktiv = [];
+    if (c.d <= (T.tr.rand || 0) + Math.max(0, 1 - (k.ikS || 1)) * 0.2 + (k.reichPlus || 0)) { const h = T.aktiv[0]; T.gefeuert.add(h.key); T.aktiv = [];
       logE({ art: 'treffer', von: k.seite, zug: T.tr.id, glied: c.glied, koerper: c.teil, eindringen: +(-c.d).toFixed(3), zeitSeitStart: +(spielZeit - T.start).toFixed(3) });
       T.naechst = null;
       if (h.art === 'griff') {   // Griff sitzt: der Gegner bekommt die passende Opfer-Bewegung, gleich getaktet
@@ -1212,7 +1213,7 @@ function mundWert(k) {
   if (!T.tr.glieder) return 0;   // Ducken, Ausweichen ohne Treffer: kein Schrei
   const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
 }
-function fuchsSchritt() { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfFrei(); m.mundSetzen(mundWert(k)); } }
+function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
 window.__fuchs = { mundWert: () => mundWert(A), A };
 
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
@@ -1256,7 +1257,7 @@ function schritt(festDt, ohneBild) {
   for (const k of FIG) if (k.gesp) { spiegeln(k); k.gesp = false; }   // zurückspiegeln, bevor die Bewegung weiterläuft
   update(A, dt, Bf); update(Bf, dt, A);
   for (const k of FIG) if (k.dir < 0) { spiegeln(k); k.gesp = true; }   // rechte Figur spiegelverkehrt zeigen
-  fuchsSchritt();
+  fuchsSchritt(dt);
   const frei = k => !(k.trick && (k.trick.tr.griffWurf || k.trick.tr.nah || k.trick.tr.durch || k.trick.tr.id === 'opfer')) && !k.graebt;
   // Körper (1,85 hoch) überlappen auch, wenn einer springt
   const kAb = nahAbst(A, Bf); if (Math.abs(A.x - Bf.x) < kAb && Math.abs(A.y - Bf.y) < 1.5 && frei(A) && frei(Bf)) { const m = (A.x + Bf.x) / 2, sg = A.x < Bf.x ? -1 : 1; A.x = m + sg * kAb / 2; Bf.x = m - sg * kAb / 2; }   // Körper gehen nicht durcheinander
