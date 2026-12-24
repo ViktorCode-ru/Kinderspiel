@@ -79,10 +79,29 @@ export function modellEinbauen(scene, k, fg, M) {
   function ausrichten(b, c, ziel) { upd(); const pb = WP(b), d = ziel.clone().sub(pb), v = WP(c).sub(pb); c.position.multiplyScalar(d.length() / v.length());
     const q = new THREE.Quaternion().setFromUnitVectors(v.normalize(), d.clone().normalize()), bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
     b.quaternion.copy(pw.invert().multiply(q).multiply(bw)); upd(); }
+  // Rolle um die eigene Achse festhalten (Beine: wohin das Knie zeigt; Füsse: Sohle flach). Bezug im Knochen, gemessen in der X-Bot-Ruhehaltung.
+  upd(); const BEZUG = {};
+  for (const n of ['LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']) BEZUG[n] = V(0, 0, 1).applyQuaternion(B[n].getWorldQuaternion(new THREE.Quaternion()).invert());
+  for (const n of ['LeftFoot', 'LeftToeBase', 'RightFoot', 'RightToeBase']) BEZUG[n] = V(0, 1, 0).applyQuaternion(B[n].getWorldQuaternion(new THREE.Quaternion()).invert());
+  function knieVorn(s) {   // Richtung, in die das Knie zeigt: weg von der Linie Hüfte–Knöchel, sonst Fussrichtung
+    const h = Z[s + 'UpLeg'], kn = Z[s + 'Leg'], f = Z[s + 'Foot'], l = f.clone().sub(h), t = clamp(kn.clone().sub(h).dot(l) / l.lengthSq(), 0, 1);
+    const aus = kn.clone().sub(h.clone().addScaledVector(l, t)), fuss = Z[s + 'ToeBase'].clone().sub(f).setY(0);
+    return aus.length() > 0.012 * F ? aus.normalize().lerp(fuss.normalize(), 0.3).normalize() : fuss.normalize();
+  }
+  function ausrichtenRolle(b, c, ziel, refNeu) {   // wie ausrichten, dazu dreht der Bezug des Knochens in Richtung refNeu
+    upd(); const pb = WP(b), d = ziel.clone().sub(pb), v = WP(c).sub(pb); c.position.multiplyScalar(d.length() / v.length());
+    const bw = b.getWorldQuaternion(new THREE.Quaternion()), refAlt = BEZUG[b.name.replace('mixamorig', '').replace(/[^A-Za-z0-9]/g, '')].clone().applyQuaternion(bw);
+    const basis = (x, r) => { x = x.clone().normalize(); const y = r.clone().addScaledVector(x, -r.dot(x)).normalize(), z = x.clone().cross(y); return new THREE.Matrix4().makeBasis(x, y, z); };
+    const R = basis(d, refNeu).multiply(basis(v, refAlt).invert()), q = new THREE.Quaternion().setFromRotationMatrix(R), pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    b.quaternion.copy(pw.invert().multiply(q).multiply(bw)); upd();
+  }
   upd(); B.Hips.position.copy(B.Hips.parent.worldToLocal(Z.Hips.clone())); upd();
   for (const n of ['LeftUpLeg', 'RightUpLeg']) B[n].position.copy(B.Hips.worldToLocal(Z[n].clone())); upd();
   { const kk = (Z.Neck.y - Z.Hips.y) / (WP(B.Neck).y - WP(B.Hips).y); for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) B[n].position.multiplyScalar(kk); upd(); }
-  for (const n of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']) ausrichten(B[n], B[KETTE[n]], Z[KETTE[n]]);
+  for (const sd of ['Left', 'Right']) { const kv = knieVorn(sd);
+    ausrichtenRolle(B[sd + 'UpLeg'], B[sd + 'Leg'], Z[sd + 'Leg'], kv); ausrichtenRolle(B[sd + 'Leg'], B[sd + 'Foot'], Z[sd + 'Foot'], kv);
+    ausrichtenRolle(B[sd + 'Foot'], B[sd + 'ToeBase'], Z[sd + 'ToeBase'], V(0, 1, 0)); ausrichtenRolle(B[sd + 'ToeBase'], B[sd + 'ToeEnd'], Z[sd + 'ToeEnd'], V(0, 1, 0)); }
+  for (const n of ['Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']) ausrichten(B[n], B[KETTE[n]], Z[KETTE[n]]);
   for (const s of ['Left', 'Right']) { const h = B[s + 'Hand']; h.traverse(o => { if (o !== h && o.isBone && o.parent !== h) o.position.multiplyScalar(0.55); }); for (const c of h.children) if (c.isBone && !/Middle1/.test(c.name)) c.position.multiplyScalar(0.7); }
   upd();
   // Haut-Gewichte
@@ -112,6 +131,11 @@ export function modellEinbauen(scene, k, fg, M) {
     l.forEach(([b, x], i) => { si[v * 4 + i] = b; sw[v * 4 + i] = x / sum; });
   }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  // Dreiecke weg, die Unterarm/Hand mit Rumpf oder Beinen verbinden (entstehen, wo die Hand in der Ausgangshaltung den Körper berührt)
+  { const gruppe = i => { const n = BONES[si[i * 4]].name; return /ForeArm|Hand/.test(n) ? 1 : /Hips|Spine|UpLeg|Leg|Foot|Toe/.test(n) ? 2 : 0; };
+    const idx = geo.index.array, neu = []; let weg = 0;
+    for (let i = 0; i < idx.length; i += 3) { const g = [gruppe(idx[i]), gruppe(idx[i + 1]), gruppe(idx[i + 2])]; if (g.includes(1) && g.includes(2)) { weg++; continue; } neu.push(idx[i], idx[i + 1], idx[i + 2]); }
+    geo.setIndex(neu); k.dreieckeWeg = weg; }
   const skeleton = new THREE.Skeleton(BONES);
   const mat = fm.material.clone(); mat.userData.outlineParameters = { visible: false };
   const mesh = new THREE.SkinnedMesh(geo, mat); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; scene.add(mesh);
