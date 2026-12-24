@@ -63,30 +63,34 @@ export const MODELLE = {
     mund: { x: -0.0096, y: 0.704, b: 0.05, h: 0.035, oben: 0.7122, ecke: 0.706, hb: 0.016, tief: 0.019, dreh: 0 },
     kopf: { c: [-0.005, 0.80, 0.0], r: 0.14 },
   },
-  'baer_hy.glb': {   // gross, kurze Beine, dicker Bauch, Arme hängen dicht am Bauch
-    F: 1.8, versatz: [0, 0],
-    Z: { Hips: [0, 0.33, -0.04], LeftUpLeg: [0.12, 0.31, -0.03], LeftLeg: [0.16, 0.18, 0.0], LeftFoot: [0.155, 0.07, -0.04], LeftToeBase: [0.155, 0.025, 0.06], LeftToeEnd: [0.155, 0.02, 0.12],
-      RightUpLeg: [-0.12, 0.31, -0.03], RightLeg: [-0.16, 0.18, 0.0], RightFoot: [-0.155, 0.07, -0.04], RightToeBase: [-0.155, 0.025, 0.06], RightToeEnd: [-0.155, 0.02, 0.12],
-      Neck: [0, 0.70, -0.03], Head: [0, 0.75, -0.01], HeadTopEnd: [0, 1.05, 0],
-      LeftArm: [0.25, 0.66, -0.03], LeftForeArm: [0.37, 0.51, -0.01], LeftHand: [0.375, 0.42, 0.0], LeftHandMiddle1: [0.37, 0.34, 0.03],
-      RightArm: [-0.25, 0.66, -0.03], RightForeArm: [-0.37, 0.51, -0.01], RightHand: [-0.375, 0.42, 0.0], RightHandMiddle1: [-0.37, 0.34, 0.03] },
-    zone(q, armL, armR) {
-      if (Math.abs(q.x) > 0.295 && q.y < 0.64 && Math.min(armL, armR) < 0.1) return 'arm';                   // Arme und Pranken: nur an den Armknochen
-      if (q.y > 0.76) return 'kopf';                                                                         // Kopf, Ohren, Schnauze
-      if (q.y > 0.70) return Math.abs(q.x) < 0.22 ? 'hals' : 'oben';
-      if (q.y > 0.56 && Math.abs(q.x) > 0.19) return 'oben';                                                 // Schultern
+  'baer_hy.glb': {   // gross und kräftig, Arme waagrecht abgespreizt (Arm und Bauch sind getrennt gebaut), Stummelschwanz
+    F: 1.9, versatz: [0, 0],
+    Z: { Hips: [0, 0.30, -0.05], LeftUpLeg: [0.11, 0.28, -0.05], LeftLeg: [0.145, 0.16, -0.04], LeftFoot: [0.155, 0.06, -0.05], LeftToeBase: [0.16, 0.025, 0.05], LeftToeEnd: [0.16, 0.02, 0.11],
+      RightUpLeg: [-0.11, 0.28, -0.05], RightLeg: [-0.14, 0.16, -0.04], RightFoot: [-0.16, 0.06, -0.05], RightToeBase: [-0.165, 0.025, 0.05], RightToeEnd: [-0.165, 0.02, 0.11],
+      Neck: [0, 0.73, -0.02], Head: [0, 0.77, 0], HeadTopEnd: [0, 0.99, 0],
+      LeftArm: [0.2, 0.68, -0.03], LeftForeArm: [0.36, 0.67, -0.03], LeftHand: [0.47, 0.65, 0.03], LeftHandMiddle1: [0.53, 0.65, 0.12],
+      RightArm: [-0.2, 0.68, -0.03], RightForeArm: [-0.36, 0.67, -0.03], RightHand: [-0.47, 0.65, 0.03], RightHandMiddle1: [-0.53, 0.65, 0.12] },
+    zone(q) {
+      if (Math.abs(q.x) > 0.30 && q.y > 0.55) return 'arm';                                                  // Arme und Pranken: nur an den Armknochen
+      if (Math.abs(q.x) > 0.21 && q.y > 0.56) return 'schulter';                                             // Schultern: ohne Kopfknochen
+      if (Math.abs(q.x) > 0.12 && q.y > 0.56 && q.y < 0.68) return 'schulter';
+      if (q.y > 0.84) return 'kopf';                                                                         // Kopf, Ohren, Schnauze
+      if (q.y > 0.68 && Math.abs(q.x) < 0.21) return 'halsWeich';                                            // kein Hals: weicher Übergang Kopf → Schultern
+      if (q.z < -0.24 && q.y < 0.33 && Math.abs(q.x) < 0.07) return 'hips';                                  // Stummelschwanz
       if (q.y < 0.2) return 'bein';
-      if (q.y < 0.34) return 'rock';                                                                         // Bauchunterseite: halb Hüfte, halb Beine
-      return 'rumpf';                                                                                        // dicker Bauch: nur am Rücken
+      if (q.y < 0.32) return 'rock';                                                                         // Bauchunterseite: halb Hüfte, halb Beine
+      return 'rumpf';                                                                                        // Bauch: nur am Rücken
     },
-    rock: [0.34, 0.14],
-    armSchnitt: 0.6,   // darunter liegt der Oberarm am Bauch an: diese Verbindungen lösen
-    mund: { x: 0, y: 0.80, b: 0.14, h: 0.09, oben: 0.812, ecke: 0.79, hb: 0.05, tief: 0.04, dreh: 0 },
-    kopf: { c: [0, 0.89, 0.02], r: 0.2 },
-    ikS: 0.8,    // Arme sitzen höher, als die kurzen Beine vermuten lassen
-    dick: 2.3,   // Trefferzonen: Bauch und Fell stehen weit vor
+    rock: [0.32, 0.12],
+    schulter: [0.12, 0.30],   // Übergang Rumpf → Arm (Abstand von der Mitte)
+    hals: [0.68, 0.84],       // Übergang Schultern → Kopf (Höhe)
+    kopfSteif: 0.65,          // Kopf dreht weniger für sich allein (kein Hals)
+    mund: { x: 0, y: 0.78, b: 0.11, h: 0.06, oben: 0.791, ecke: 0.773, hb: 0.04, tief: 0.03, dreh: 0 },
+    kopf: { c: [0, 0.87, 0.03], r: 0.17 },
+    ikS: 0.85,   // Arme sitzen höher, als die kurzen Beine vermuten lassen
+    dick: 2.2,   // Trefferzonen: Bauch und Fell stehen vor
     abst: 2.0,   // Körperabstand: der Bauch braucht Platz
-    reich: 0.15, // längere Pranken mit Krallen: trifft trotz Bauch-Abstand
+    reich: 0.1,  // Pranken mit Krallen
   },
   'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
     F: 1.6, versatz: [-0.03, 0],
@@ -167,7 +171,7 @@ export function modellEinbauen(scene, k, fg, M) {
   const BEIN = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
   const OBEN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
   const ARMR = SEG.filter(sg => ['RightArm', 'RightForeArm', 'RightHand'].includes(sg[3])), ARML = SEG.filter(sg => ['LeftArm', 'LeftForeArm', 'LeftHand'].includes(sg[3]));
-  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5, rumpf: 0, arm: 0, schwanz: 1 };
+  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5, rumpf: 0, arm: 0, schwanz: 1, schulter: 0, halsWeich: 2 };
   for (let v = 0; v < N; v++) {
     p.fromBufferAttribute(P, v); const q = p.clone().divideScalar(F);
     const armR = Math.min(...ARMR.map(([, a, c]) => segAbst(a, c))) / F, armL = Math.min(...ARML.map(([, a, c]) => segAbst(a, c))) / F;
@@ -182,6 +186,9 @@ export function modellEinbauen(scene, k, fg, M) {
     else if (z === 'rock') { const r = nachAbstand(BEIN), u = clamp((M.rock[0] - q.y) / M.rock[1], 0, 1) * 0.75, s0 = r.reduce((a, x) => a + x[1], 0); w = [[BI.get(B.Hips), 1 - u], ...r.map(([b, x]) => [b, u * x / s0])]; }
     else if (z === 'becken') w = nachAbstand([...BEIN, 'Spine']);
     else if (z === 'arm') w = nachAbstand(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']);
+    else if (z === 'schulter') { const sd = q.x > 0 ? 'Left' : 'Right', u = clamp((Math.abs(q.x) - M.schulter[0]) / (M.schulter[1] - M.schulter[0]), 0, 1);   // weicher Übergang Rumpf → Arm
+      w = [[BI.get(B.Spine2), (1 - u) * 0.8], [BI.get(B.Neck), (1 - u) * 0.2], [BI.get(B[sd + 'Shoulder']), u * 0.6 * (1 - u) * 4 * 0.5 + 1e-6], [BI.get(B[sd + 'Arm']), u * u]]; }
+    else if (z === 'halsWeich') { const u = clamp((q.y - M.hals[0]) / (M.hals[1] - M.hals[0]), 0, 1), us = u * u * (3 - 2 * u); w = [[BI.get(B.Head), us], [BI.get(B.Neck), (1 - us) * 0.6], [BI.get(B.Spine2), (1 - us) * 0.4]]; }
     else if (z === 'rumpf') w = nachAbstand(['Hips', 'Spine', 'Spine1', 'Spine2']);
     else w = nachAbstand(z === 'bein' ? BEIN : OBEN);
     const m = new Map(); for (const [b, x] of w) m.set(b, (m.get(b) || 0) + x);
@@ -268,7 +275,10 @@ export function modellEinbauen(scene, k, fg, M) {
       }
     };
   }
+  // Ohne Hals: Kopf und Nacken drehen nur teilweise eigenständig, der Rest geht mit dem Oberkörper
+  const steifQ = M.kopfSteif ? ['Neck', 'Head'].map(n => [B[n], B[n].quaternion.clone()]) : [], _sq = new THREE.Quaternion();
+  function kopfSteif(gesp) { for (const [b, q0] of steifQ) { _sq.copy(q0); if (gesp) { _sq.y = -_sq.y; _sq.z = -_sq.z; } b.quaternion.slerp(_sq, M.kopfSteif); } if (steifQ.length) k.root.updateMatrixWorld(true); }
   k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; k.ikS = M.ikS || k.fuchsR * 1.05;
   if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
-  return { mesh, mund, mundSetzen, kopfFrei, schwanzSchritt, ZONE, geo };
+  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, ZONE, geo };
 }

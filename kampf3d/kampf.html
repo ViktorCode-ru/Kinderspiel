@@ -1213,7 +1213,7 @@ function mundWert(k) {
   if (!T.tr.glieder) return 0;   // Ducken, Ausweichen ohne Treffer: kein Schrei
   const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
 }
-function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
+function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
 window.__fuchs = { mundWert: () => mundWert(A), A };
 
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
