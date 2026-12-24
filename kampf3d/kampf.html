@@ -446,7 +446,7 @@ function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu
   if (k === 'm') id = luft ? 'schild' : vorn ? 'flugkuss' : hinten ? 'kussregen' : unten ? 'falle' : 'kuss';
   else if (luft) id = k === 'p' ? 'hammer' : unten ? 'bombe' : 'airkick';
   else id = ({
-    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < 0.7 && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
+    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < nahAbst(A, Bf, 0.7) && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
     kickboxer: () => k === 'p' ? (vorn ? 'geweih' : null) : (h.up ? 'axtkick' : hinten ? 'huftritt' : vorn ? 'weitsprung' : zuletzt.endsWith('kkk') ? 'doppeltritt' : null),
     kungfu: () => k === 'p' ? (vorn ? 'kralle' : hinten ? 'ausweichen' : zuletzt.endsWith('ppp') ? 'krallenwirbel' : null) : (h.up ? 'kranich' : zuletzt.endsWith('kkk') ? 'faechertritt' : null),
     flitzer: () => k === 'p' ? (vorn ? 'durchtauchen' : hinten ? 'kitzeln' : zuletzt.endsWith('ppp') ? 'flitzhagel' : null) : (h.up ? 'eingraben' : null),
@@ -467,12 +467,16 @@ for (const b of document.querySelectorAll('[data-k]')) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); halt[b.dataset.k] = true; b.classList.add('an'); druck(b.dataset.k); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { halt[b.dataset.k] = false; b.classList.remove('an'); if (b.dataset.k === 'down') duckAuf(); });
 }
+// Abstände nach Grösse der Figuren (3D-Figuren haben kürzere Arme als die Modellpuppe; gr = 1 bei der Puppe)
+const gr = k => k.ikS || 1;
+const nahAbst = (a, b, wert = 0.55) => wert * (gr(a) + gr(b)) / 2;
 function kampfKI(dt) {
   if (window.__keinKI || SPIEL.ende) return;
   const R = Bf, d = A.x - R.x; R.denk = (R.denk || 0) - dt;
   if (R.zustand !== 'stand' || A.zustand === 'ko') { if (R.zustand !== 'luft') R.vx = 0; return; }
-  R.vx = Math.abs(d) > 1.0 ? Math.sign(d) * 1.4 : 0;
-  if (R.denk <= 0 && Math.abs(d) < 1.6) { const w = Math.random(); if (w < 0.25) { const z = ['sturm', 'feger', 'rakete', 'wirbel', 'lowkick', 'rad'][Math.floor(Math.random() * 6)]; starteTrick(R, z, A); } else angriff(R, w < 0.65 ? 'punch' : 'kick'); R.denk = (0.7 + Math.random()) * KI_PAUSE; }
+  const reich = nahAbst(A, R) + 0.35 * gr(R) + 0.1;   // so nah, dass die eigenen Schläge treffen (Puppe gegen Puppe: 1,0 wie bisher)
+  R.vx = Math.abs(d) > reich ? Math.sign(d) * 1.4 : 0;
+  if (R.denk <= 0 && Math.abs(d) < reich + 0.6) { const w = Math.random(); if (w < 0.25) { const z = ['sturm', 'feger', 'rakete', 'wirbel', 'lowkick', 'rad'][Math.floor(Math.random() * 6)]; starteTrick(R, z, A); } else angriff(R, w < 0.65 ? 'punch' : 'kick'); R.denk = (0.7 + Math.random()) * KI_PAUSE; }
 }
 document.getElementById('bModus').onclick = e => {
   modus = modus === 'kampf' ? 'vergleich' : 'kampf'; neu(); vT = 0; vI = 0;
@@ -974,7 +978,7 @@ function trickSchritt(k, dt, gegner) {
     if (!k.graebt && war) { effekt('💥', k.x, 0.2, 0.3, 0.2, 0.5); for (const sx of [-1, 1]) effekt('💨', k.x + sx * 0.3, 0.15, 0.5, 0.3, 0.5); } }
   if (tr.konter && !T.konterAus && T.teil === 0 && ct > tr.konter[1]) { logE({ art: 'kein-angriff', von: k.seite, zug: tr.id }); trickEnde(k, 'fertig'); return; }
   if (tr.staub && T.warLuft && !T.gelandet && k.y === 0) { T.gelandet = true; k.laufend.time = Math.max(k.laufend.time, tr.staub - 0.02); effekt('💨', k.x - 0.35, 0.2, 0.6, 0.3, 0.6); effekt('💨', k.x + 0.35, 0.2, 0.6, 0.3, 0.6); }
-  if (gegner && !tr.griffWurf && !tr.durch && !k.graebt && T.tr.id !== 'opfer' && (gegner.x - k.x) * k.dir < (tr.nah ? 0.38 : tr.halteAbstand || 0.55) && (gegner.x - k.x) * k.dir > -0.3 && Math.abs(gegner.y - k.y) < 1.5) k.x = gegner.x - k.dir * (tr.nah ? 0.38 : tr.halteAbstand || 0.55);   // nicht in den Gegner hineinlaufen
+  if (gegner && !tr.griffWurf && !tr.durch && !k.graebt && T.tr.id !== 'opfer' && (gegner.x - k.x) * k.dir < nahAbst(k, gegner, tr.nah ? 0.38 : tr.halteAbstand || 0.55) && (gegner.x - k.x) * k.dir > -0.3 && Math.abs(gegner.y - k.y) < 1.5) k.x = gegner.x - k.dir * nahAbst(k, gegner, tr.nah ? 0.38 : tr.halteAbstand || 0.55);   // nicht in den Gegner hineinlaufen
   // Treffer-Fenster: kurz vor bis kurz nach dem gemessenen Treffer-Bild; ausgelöst wird erst bei echter Berührung
   T.aktiv = [];
   for (const [i, h] of (tr.treffer || []).entries()) if (h[0] === T.teil && !T.gefeuert.has('t' + i)) {
@@ -1016,7 +1020,8 @@ function kontakteSchritt() {   // nach dem Bewegen beider Figuren: echte Berühr
   for (const k of FIG) { const T = k.trick; if (!T || !T.aktiv.length || !T.gegner) continue;
     const d = T.gegner; if (d.zustand === 'ko') continue;
     const c = naechsterKontakt(k, d, T.tr.glieder || HAENDE); T.naechst = T.naechst == null ? c.d : Math.min(T.naechst, c.d);
-    if (c.d <= (T.tr.rand || 0)) { const h = T.aktiv[0]; T.gefeuert.add(h.key); T.aktiv = [];
+    // kurze Arme (3D-Figuren): Treffer schon knapp vor der Berührung
+    if (c.d <= (T.tr.rand || 0) + (1 - gr(k)) * 0.2) { const h = T.aktiv[0]; T.gefeuert.add(h.key); T.aktiv = [];
       logE({ art: 'treffer', von: k.seite, zug: T.tr.id, glied: c.glied, koerper: c.teil, eindringen: +(-c.d).toFixed(3), zeitSeitStart: +(spielZeit - T.start).toFixed(3) });
       T.naechst = null;
       if (h.art === 'griff') {   // Griff sitzt: der Gegner bekommt die passende Opfer-Bewegung, gleich getaktet
@@ -1178,6 +1183,23 @@ function fussKurve(name, schritt = 0.05) { const k = A, c = k.lib[name], m = new
 window.__t = { fussKurve, reichweite, starte: id => zeigeTrick(id), TRICKS, konter, freierKampf, zeigeTrefferBild, laufe };
 
 
+// ---------- Spiegeln: die rechte Figur zeigt die Haltung spiegelverkehrt (wie in Kampfspielen üblich) ----------
+// Links und rechts tauschen, Drehungen an der Körpermitte spiegeln (x → −x im Modell). Zweimal spiegeln = zurück.
+function spiegelPaare(k) {
+  if (k.spPaare) return k.spPaare; const P = [];
+  for (const [n, b] of Object.entries(k.B)) { if (n.startsWith('Left')) { const r = k.B['Right' + n.slice(4)]; if (r) P.push([b, r]); } else if (!n.startsWith('Right')) P.push([b, null]); }
+  return (k.spPaare = P);
+}
+function spiegeln(k) {
+  const q = (x) => { x.y = -x.y; x.z = -x.z; return x; };
+  for (const [a, b] of spiegelPaare(k)) {
+    if (!b) { q(a.quaternion); if (a === k.B.Hips) a.position.x = 2 * k.hipsBind.x - a.position.x; continue; }
+    const qa = q(a.quaternion.clone()), qb = q(b.quaternion.clone()); a.quaternion.copy(qb); b.quaternion.copy(qa);
+  }
+  k.root.updateMatrixWorld(true);
+}
+window.__spiegeln = n => spiegeln(n === 'A' ? A : Bf);
+
 // ---------- Füchsin pro Bild: Arme aus dem Kopf, Mund beim Angriff, Treffer und Jubel ----------
 function mundWert(k) {
   const st = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a))), z = k.zustand;
@@ -1231,10 +1253,13 @@ function schritt(festDt, ohneBild) {
     if (false) { const m = (A.x + Bf.x) / 2, s = A.x < Bf.x ? -1 : 1; A.x = m + s * 0.275; Bf.x = m - s * 0.275; }
   }
   if (puffer) { if (spielZeit - puffer.t > 0.35) puffer = null; else if (druck(puffer.taste, puffer)) puffer = null; }
-  update(A, dt, Bf); update(Bf, dt, A); fuchsSchritt();
+  for (const k of FIG) if (k.gesp) { spiegeln(k); k.gesp = false; }   // zurückspiegeln, bevor die Bewegung weiterläuft
+  update(A, dt, Bf); update(Bf, dt, A);
+  for (const k of FIG) if (k.dir < 0) { spiegeln(k); k.gesp = true; }   // rechte Figur spiegelverkehrt zeigen
+  fuchsSchritt();
   const frei = k => !(k.trick && (k.trick.tr.griffWurf || k.trick.tr.nah || k.trick.tr.durch || k.trick.tr.id === 'opfer')) && !k.graebt;
   // Körper (1,85 hoch) überlappen auch, wenn einer springt
-  if (Math.abs(A.x - Bf.x) < 0.55 && Math.abs(A.y - Bf.y) < 1.5 && frei(A) && frei(Bf)) { const m = (A.x + Bf.x) / 2, sg = A.x < Bf.x ? -1 : 1; A.x = m + sg * 0.275; Bf.x = m - sg * 0.275; }   // Körper gehen nicht durcheinander
+  const kAb = nahAbst(A, Bf); if (Math.abs(A.x - Bf.x) < kAb && Math.abs(A.y - Bf.y) < 1.5 && frei(A) && frei(Bf)) { const m = (A.x + Bf.x) / 2, sg = A.x < Bf.x ? -1 : 1; A.x = m + sg * kAb / 2; Bf.x = m - sg * kAb / 2; }   // Körper gehen nicht durcheinander
   halteSchritt(); kontakteSchritt(); halteSchritt();
   if (FLUEGEL) { const k = A, p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); FLUEGEL.g.position.copy(p); FLUEGEL.g.position.z = p.z; FLUEGEL.g.rotation.set(0, k.root.rotation.y, 0); FLUEGEL.g.visible = k.model.visible;
     const luft = k.y > 0.05 || k.schwebt, f = k.fl != null ? k.fl * 0.9 : Math.sin(spielZeit * (luft ? 16 : 3)) * (luft ? 0.6 : 0.12);
