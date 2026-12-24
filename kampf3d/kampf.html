@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Pausenhof-Champions 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="claude:search" content="Demo der fünf Kampfstile des Schulhof-Kampfspiels mit Modellpuppen: Ringer, Kickboxer (Huf-Tritt, Axt-Tritt, Geweihstoss), Kung-Fu (Krallenhieb, Ausweichen und Konter, Fächer-Tritte, Kranich), Flitzer (Durchtauchen, Eingraben, Kitzel-Attacke), Luftkämpfer (Flügelschlag, Schweben, Sturzflug, Luftwirbel).">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1b33; overflow: hidden; font-family: system-ui, sans-serif; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #wrap { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #hud { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 16px; pointer-events: none; }
+  .p { flex: 1; max-width: 44%; }
+  .p.r { text-align: right; }
+  .name { font-weight: 800; font-size: 17px; text-shadow: 0 2px 0 #000; }
+  .quelle { font-size: 13px; opacity: .95; text-shadow: 0 1px 0 #000; }
+  .bar { height: 12px; background: rgba(0,0,0,.45); border: 2px solid #fff; border-radius: 8px; overflow: hidden; margin-top: 4px; }
+  .bar div { height: 100%; width: 100%; background: linear-gradient(#ffe082, #ffb300); transition: width .2s; }
+  .p.r .bar div { margin-left: auto; }
+  #schritt { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(0,0,0,.55); padding: 6px 16px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+  #top { position: fixed; right: 12px; top: 106px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  #top button { font: inherit; font-size: 14px; padding: 8px 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.88); color: #222; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  #top button.an { background: #fff59d; }
+  #pad { position: fixed; left: 14px; bottom: 14px; display: none; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 58px); gap: 6px; }
+  #acts { position: fixed; right: 14px; bottom: 14px; display: none; grid-template-columns: repeat(2, 66px); gap: 8px; }
+  body.kampf #pad, body.kampf #acts { display: grid; }
+  #pad button, #acts button { font: inherit; font-size: 26px; border: 0; border-radius: 16px; background: rgba(255,255,255,.85); color: #222; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  #acts button { height: 66px; }
+  #pad button.an, #acts button.an { transform: translateY(3px); background: #fff59d; }
+  #liste { position: fixed; left: 12px; top: 64px; bottom: 12px; width: min(380px, 86vw); background: rgba(28,26,54,.94); border-radius: 16px; padding: 10px 12px; overflow: auto; display: none; z-index: 7; }
+  #liste.offen { display: block; }
+  #liste h2 { font-size: 17px; margin: 2px 0 8px; }
+  .zeile { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.07); margin-bottom: 6px; cursor: pointer; }
+  .zeile:hover, .zeile.an { background: rgba(255,245,157,.25); }
+  .zeile b { font-size: 15px; } .zeile .g { font-size: 14px; text-align: right; white-space: nowrap; }
+  .zeile .q { grid-column: 1 / -1; font-size: 12px; opacity: .8; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+  .b-gut { background: #2e7d32; } .b-aehnlich { background: #9a6b00; } .b-eigen { background: #6a1b9a; }
+  body.kampf #liste { bottom: 160px; }
+  #stile { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; z-index: 6; }
+  #stile button { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.85); color: #222; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  #stile button.an { background: #fff59d; }
+  body.kampf #stile { display: none; }
+  #laden { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; background: #1d1b33; z-index: 9; }
+  #panel { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
+  #panel.offen { display: flex; }
+  #box { background: #2c2858; border-radius: 18px; padding: 16px 18px; width: min(860px, 94vw); max-height: 88vh; overflow: auto; color: #fff; user-select: text; }
+  #box h2 { margin: 0 0 6px; font-size: 20px; }
+  #box p { margin: 4px 0 10px; font-size: 14px; line-height: 1.45; opacity: .92; }
+  .spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .spalte { background: rgba(255,255,255,.07); border-radius: 12px; padding: 10px 12px; }
+  .spalte h3 { margin: 2px 0 8px; font-size: 16px; }
+  .spalte input[type=text] { font: inherit; font-size: 15px; width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 0; margin-bottom: 8px; }
+  .wahl { display: block; text-align: center; padding: 12px; border: 2px dashed rgba(255,255,255,.5); border-radius: 10px; cursor: pointer; font-size: 15px; }
+  .wahl.drueber { background: rgba(255,245,157,.2); }
+  .clip { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 6px; align-items: center; font-size: 13px; margin-top: 6px; }
+  .clip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clip select { font: inherit; font-size: 14px; padding: 4px; border-radius: 6px; }
+  .hinweis { font-size: 12px; opacity: .8; margin-top: 6px; }
+  #zu { font: inherit; font-size: 16px; padding: 10px 18px; border: 0; border-radius: 999px; background: #ffd54f; color: #222; margin-top: 12px; }
+#bModus, #bLeben, #bTempo, #stile, #liste { display: none !important; }
+.siege { font-size: 15px; letter-spacing: 3px; color: #ffd54f; text-shadow: 0 1px 2px #0008; margin-top: 2px; }
+#banner { position: fixed; left: 0; right: 0; top: 34%; text-align: center; font: 900 clamp(34px, 8vw, 72px) system-ui, sans-serif; color: #fff; text-shadow: 0 4px 0 #0006, 0 0 18px #ff9a3c; pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .25s, transform .25s; z-index: 30; }
+#banner.zeigen { opacity: 1; transform: scale(1); } #banner.weg { opacity: 0; transform: scale(1.3); }
+#ende { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0007; z-index: 40; }
+#ende.auf { display: flex; } #ende .karte { background: #fff8ef; border-radius: 22px; padding: 22px 28px; text-align: center; max-width: 90vw; box-shadow: 0 10px 40px #0006; }
+#ende h2 { color: #2b1d12; margin: 0 0 8px; font-size: clamp(24px, 5vw, 40px); } #endeSterne { font-size: 44px; letter-spacing: 6px; min-height: 10px; }
+#ende .knoepfe { display: flex; gap: 12px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+#ende button { font: 700 20px system-ui, sans-serif; padding: 12px 22px; border: 0; border-radius: 14px; background: #ff9a3c; color: #fff; cursor: pointer; }
+#ende button + button { background: #5c6bc0; } #endeHinweis { font-size: 11px; opacity: .6; margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<div id="hud">
+  <div class="p"><div class="name" id="nameA">Ringer</div><div class="quelle" id="quelleA">Modellpuppe, gedrungen</div><div class="bar"><div id="hpA"></div></div><div class="siege" id="siegeA"></div></div>
+  <div class="p r"><div class="name" id="nameB">Gegner</div><div class="quelle" id="quelleB">Modellpuppe</div><div class="bar"><div id="hpB"></div></div><div class="siege" id="siegeB"></div></div>
+</div>
+<div id="schritt">Lade Bewegungen …</div>
+<div id="stile"></div>
+<div id="top">
+  <button id="bMenu">🏠</button><button id="bListe" style="display:none">📜</button>
+  <button id="bModus">🥊 Zum Kampf-Modus</button>
+  <button id="bLeben" class="an">💫 Natürliche Bewegung: an</button>
+  <button id="bTempo">🐢 Zeitlupe: aus</button>
+</div>
+<div id="pad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
+<div id="acts"><button data-k="punch">👊</button><button data-k="kick">🦶</button><button data-k="kuss" style="grid-column: span 2">💋</button></div>
+<div id="panel"><div id="box">
+  <h2>Animationen laden und vergleichen</h2>
+  <p>Lade für beide Seiten möglichst dieselben Bewegungen: Stehen (Kampfhaltung), Gehen vor und zurück, Sprung, Treffer, zwei Schläge, zwei Tritte, K.o. und Jubel. Die Dateien bleiben auf deinem Gerät und werden nirgends hochgeladen. Die Rolle wird aus dem Dateinamen geraten, du kannst sie anpassen. Mixamo: FBX, „Without Skin“, „In Place“ wo angeboten. Meshy: FBX oder GLB mit Mixamo-Skelett.</p>
+  <div class="spalten">
+    <div class="spalte" data-s="A"><h3>Links (A)</h3><input type="text" value="Mixamo" data-name="A"><label class="wahl">📂 Dateien wählen oder hierher ziehen<input type="file" multiple accept=".fbx,.glb,.gltf" hidden></label><div class="liste"></div></div>
+    <div class="spalte" data-s="B"><h3>Rechts (B)</h3><input type="text" value="Meshy" data-name="B"><label class="wahl">📂 Dateien wählen oder hierher ziehen<input type="file" multiple accept=".fbx,.glb,.gltf" hidden></label><div class="liste"></div></div>
+  </div>
+  <div class="hinweis">Ohne Clips nutzt eine Seite die eingebaute Bewegung (Gliederpuppe mit Mixamo-Stand und -Gang aus den Three.js-Beispielen, Angriffe als Posen per Code). Die Schicht „Natürliche Bewegung“ wirkt auf beide Seiten gleich.</div>
+  <div class="hinweis">Geladene Dateien bleiben in diesem Browser auf deinem Gerät gespeichert und sind beim nächsten Öffnen automatisch wieder da.</div>
+  <button id="zu">✔ Fertig</button> <button id="vergessen" style="font:inherit;font-size:14px;padding:8px 14px;border:0;border-radius:999px;margin-left:8px">🗑 Alle geladenen Dateien vergessen</button>
+</div></div>
+<div id="liste"><h2>📜 Züge des Kampfstils <span style="font-weight:400;font-size:13px;opacity:.8">– antippen zum Vorführen</span></h2><div id="zeilen"></div></div>
+<div id="laden">⏳</div>
+<div id="banner"></div>
+<div id="ende"><div class="karte"><h2 id="endeTitel"></h2><div id="endeSterne"></div><div class="knoepfe"><button id="bNochmal"></button><button id="bMenu2"></button></div><p id="endeHinweis"></p></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { T, LANG } from './lang.js';
+import './texte3d.js';
+import { TIERE, STILE as STILE3 } from './tiere.js';
+document.getElementById('laden').textContent = T('d3.laden'); document.getElementById('schritt').textContent = ''; document.documentElement.lang = LANG;
+
+// ---------- Kampfstil (aus der Adresse, z. B. ?stil=kickboxer) ----------
+const STILE = {
+  ringer: { name: 'Ringer', tiere: 'Bär, Elefant, Nashorn, Wildschwein, Ziegenbock', farbe: '#5ec8f2', bau: 'gedrungen und breit' },
+  kickboxer: { name: 'Kickboxer', tiere: 'Lama, Rentier', farbe: '#7ed957', bau: 'lang, lange Beine' },
+  kungfu: { name: 'Kung-Fu', tiere: 'Fuchs, Luchs, Wolf', farbe: '#b388ff', bau: 'schlank und wendig' },
+  flitzer: { name: 'Flitzer', tiere: 'Ratte, Erdmännchen', farbe: '#ffd54f', bau: 'klein und flink' },
+  luft: { name: 'Luftkämpfer', tiere: 'Drache, Gargol', farbe: '#4dd0c8', bau: 'mit Flügeln' },
+};
+// ---------- Wahl aus dem Menü (Adresse): Tier, Gegner, Stärke, Profil ----------
+const PAR = new URLSearchParams(location.search);
+const TIER_A = TIERE[PAR.get('tier')] ? PAR.get('tier') : 'fuchs';
+let TIER_B = TIERE[PAR.get('gegner')] ? PAR.get('gegner') : null;
+if (!TIER_B) { const ids = Object.keys(TIERE).filter(i => i !== TIER_A); TIER_B = ids[Math.floor(Math.random() * ids.length)]; }
+const KI_STUFE = ['leicht', 'mittel', 'schwer'].includes(PAR.get('stufe')) ? PAR.get('stufe') : 'mittel';
+const KI_PAUSE = { leicht: 1.8, mittel: 1, schwer: 0.55 }[KI_STUFE];   // Denkpause des Computers
+const PROFIL = (PAR.get('profil') || '').slice(0, 24);
+const STIL = TIERE[TIER_A].stil, STIL_B = TIERE[TIER_B].stil;
+const tierName = id => TIERE[id].name[LANG] || TIERE[id].name.en;
+// ---------- Bühne ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.getElementById('wrap').appendChild(renderer.domElement);
+const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.08, 0.06, 0.12] });
+const scene = new THREE.Scene();
+const VIEW_H = 4.1;
+const camera = new THREE.OrthographicCamera(-5, 5, VIEW_H, 0, 0.1, 100); camera.position.set(0, 0, 30);
+const bgTex = await new THREE.TextureLoader().loadAsync('daten/schulhof.jpg'); bgTex.colorSpace = THREE.SRGBColorSpace;
+const BG_H = 6.6, BG_W = BG_H * bgTex.image.width / bgTex.image.height, GROUND = 0.871;
+const bg = new THREE.Mesh(new THREE.PlaneGeometry(BG_W, BG_H), new THREE.MeshBasicMaterial({ map: bgTex }));
+bg.position.set(0, BG_H / 2 - BG_H * (1 - GROUND), -10); scene.add(bg);
+const xMin = -BG_W / 2 + 1, xMax = BG_W / 2 - 1;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7fb0, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-3, 6, 8); scene.add(sun);
+const stufen = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+stufen.minFilter = stufen.magFilter = THREE.NearestFilter; stufen.needsUpdate = true;
+function toon(obj, farben) {
+  obj.traverse(o => { if (!o.isMesh) return; const alt = o.material, f = farben[alt.name];
+    o.material = new THREE.MeshToonMaterial({ color: f ? new THREE.Color(f) : alt.color, gradientMap: stufen }); o.material.name = alt.name; });
+}
+
+// ---------- Hilfen: Posen und Federn ----------
+const E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x * Math.PI / 180, y * Math.PI / 180, z * Math.PI / 180));
+const P = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, E(...v)]));
+const ID = new THREE.Quaternion();
+const weich = t => t * t * (3 - 2 * t);
+class Feder { constructor(steif = 90, daempf = 11) { Object.assign(this, { w: 0, v: 0, steif, daempf }); }
+  schritt(ziel, dt) { this.v += ((ziel - this.w) * this.steif - this.v * this.daempf) * dt; this.w += this.v * dt; return this.w; }
+  stoss(v) { this.v += v; } }
+const rauschen = (t, s) => Math.sin(t * 1.3 + s) * 0.5 + Math.sin(t * 2.17 + s * 2) * 0.3 + Math.sin(t * 3.71 + s * 3) * 0.2;
+
+const STAND = P({ RightArm: [0, 45, 0], RightForeArm: [0, 125, 0], LeftArm: [0, -55, 0], LeftForeArm: [0, 0, 120], Spine: [8, 0, 0], RightUpLeg: [-20, 0, 0], RightLeg: [30, 0, 0], LeftUpLeg: [15, 0, 0], LeftLeg: [15, 0, 0] });
+const ANGRIFF = {   // eingebaute Angriffe (Posen per Code), je zwei Varianten: vordere / hintere Hand bzw. Bein
+  punch: [
+    { name: 'Jab (links)', dauer: 0.32, treffer: 0.11, dmg: 8, keys: [[0, null], [0.05, P({ LeftArm: [0, -45, 0], LeftForeArm: [0, 0, 130] })], [0.11, P({ LeftArm: [0, -88, 0], LeftForeArm: [0, 0, 5], Spine: [6, 0, 0] })], [0.17, P({ LeftArm: [0, -88, 0], LeftForeArm: [0, 0, 5], Spine: [6, 0, 0] })], [0.32, null]] },
+    { name: 'Cross (rechts)', dauer: 0.42, treffer: 0.16, dmg: 12, keys: [[0, null], [0.07, P({ RightArm: [0, 30, 0], RightForeArm: [0, 135, 0], Spine: [2, 0, 0] })], [0.15, P({ RightArm: [0, 88, 0], RightForeArm: [0, 5, 0], Spine: [14, 0, 0] })], [0.24, P({ RightArm: [0, 88, 0], RightForeArm: [0, 5, 0], Spine: [14, 0, 0] })], [0.42, null]] },
+  ],
+  kick: [
+    { name: 'Tritt vorderes Bein', dauer: 0.5, treffer: 0.2, dmg: 12, keys: [[0, null], [0.09, P({ RightUpLeg: [-75, 0, 0], RightLeg: [100, 0, 0], Spine: [-5, 0, 0] })], [0.19, P({ RightUpLeg: [-90, 0, 0], RightLeg: [5, 0, 0], Spine: [-18, 0, 0], LeftLeg: [10, 0, 0] })], [0.29, P({ RightUpLeg: [-90, 0, 0], RightLeg: [5, 0, 0], Spine: [-18, 0, 0], LeftLeg: [10, 0, 0] })], [0.4, P({ RightUpLeg: [-60, 0, 0], RightLeg: [90, 0, 0] })], [0.5, null]] },
+    { name: 'Tritt hinteres Bein', dauer: 0.62, treffer: 0.27, dmg: 18, keys: [[0, null], [0.12, P({ LeftUpLeg: [-60, 0, 0], LeftLeg: [110, 0, 0], RightUpLeg: [0, 0, 0], RightLeg: [10, 0, 0], Spine: [-4, 0, 0] })], [0.25, P({ LeftUpLeg: [-92, 0, 0], LeftLeg: [5, 0, 0], RightUpLeg: [0, 0, 0], RightLeg: [10, 0, 0], Spine: [-20, 0, 0] })], [0.37, P({ LeftUpLeg: [-92, 0, 0], LeftLeg: [5, 0, 0], RightUpLeg: [0, 0, 0], RightLeg: [10, 0, 0], Spine: [-20, 0, 0] })], [0.5, P({ LeftUpLeg: [-40, 0, 0], LeftLeg: [90, 0, 0] })], [0.62, null]] },
+  ],
+};
+const LUFT = P({ RightUpLeg: [-70, 0, 0], RightLeg: [95, 0, 0], LeftUpLeg: [-55, 0, 0], LeftLeg: [100, 0, 0], RightArm: [0, 70, 0], RightForeArm: [0, 80, 0], LeftArm: [0, -70, 0], LeftForeArm: [0, 0, 80] });
+const HOCKE = P({ RightUpLeg: [-55, 0, 0], RightLeg: [95, 0, 0], RightFoot: [-35, 0, 0], LeftUpLeg: [-45, 0, 0], LeftLeg: [90, 0, 0], LeftFoot: [-40, 0, 0], Spine: [22, 0, 0], RightArm: [0, -35, 0], LeftArm: [0, 35, 0], RightForeArm: [0, 30, 0], LeftForeArm: [0, 0, 30] });
+const TAUMEL = P({ Spine: [-18, 0, 0], Spine1: [-8, 0, 0], Neck: [-22, 0, 0], RightArm: [0, -10, 25], LeftArm: [0, 20, -35], RightForeArm: [0, 50, 0], LeftForeArm: [0, 0, 40], LeftUpLeg: [28, 0, 0], LeftLeg: [12, 0, 0], RightUpLeg: [-12, 0, 0], RightLeg: [22, 0, 0] });
+const JUBEL = P({ RightArm: [0, 165, 0], LeftArm: [0, -165, 0], RightForeArm: [0, 10, 0], LeftForeArm: [0, 0, 10] });
+
+// ---------- Figuren: zweimal dieselbe Gliederpuppe, damit nur die Bewegung verschieden ist ----------
+const gltf = await new GLTFLoader().loadAsync('daten/Xbot.glb');
+const BOX = new THREE.Box3().setFromObject(gltf.scene);
+const EIGEN = { stand: gltf.animations.find(a => a.name === 'idle'), gehen: gltf.animations.find(a => a.name === 'walk') };
+let LEBEN = true, ZEIT = 1;
+const ROLLEN = { stand: 'Stehen (Kampfhaltung)', vor: 'Gehen vorwärts', zurueck: 'Gehen rückwärts', sprung: 'Sprung', landung: 'Landung', treffer: 'Treffer', schlag1: 'Schlag 1 (vorne)', schlag2: 'Schlag 2 (hinten)', tritt1: 'Tritt 1 (vorne)', tritt2: 'Tritt 2 (hinten)', ko: 'K.o.', sieg: 'Jubel', '': '– nicht nutzen –' };
+
+// Ruhehaltung eines Skeletts relativ zu seiner Wurzel: Bind-Pose der Haut, sonst Grundstellung der Knochen
+const kurz = n => n.replace(/^.*mixamorig\d*:?/i, '').replace(/^.*:/, '').replace(/[^A-Za-z0-9]/g, '');
+function ruhePose(wurzel, clips = []) {
+  // Grundstellung der Knochen (bei Mixamo die T-Pose); gibt es einen T-Pose-Clip, dann dessen erstes Bild
+  const tp = clips.find(c => /t.?pose/i.test(c.name)); let mx;
+  if (tp) { mx = new THREE.AnimationMixer(wurzel); mx.clipAction(tp).play(); mx.setTime(0); }
+  wurzel.updateMatrixWorld(true);
+  const inv = wurzel.matrixWorld.clone().invert(), r = {};
+  wurzel.traverse(o => { const n = kurz(o.name); if (!o.isBone || r[n]) return;
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(); inv.clone().multiply(o.matrixWorld).decompose(p, q, new THREE.Vector3()); r[n] = { q, p, quelle: tp ? 'T-Pose-Clip' : 'Grundstellung' }; });
+  if (mx) { mx.stopAllAction(); mx.uncacheRoot(wurzel); }
+  return r;
+}
+class Figur {
+  constructor(seite, farbe, x, dir) {
+    this.seite = seite;
+    this.model = skelClone(gltf.scene);
+    const s = 1.85 / (BOX.max.y - BOX.min.y), box = BOX;
+    this.model.scale.setScalar(s); this.model.position.y = -box.min.y * s;
+    this.root = new THREE.Group(); this.root.add(this.model); scene.add(this.root);
+    toon(this.model, { 'asdf1:Beta_HighLimbsGeoSG2': farbe, Beta_Joints_MAT: '#2d2a6e' });
+    this.B = {}; this.model.traverse(o => { if (o.isBone) this.B[o.name.replace('mixamorig', '').replace(/[^A-Za-z0-9]/g, '')] = o; });
+    this.hipsBind = this.B.Hips.position.clone();
+    // Ruhehaltung (T-Pose) merken: Grundlage für die Übertragung fremder Clips
+    this.model.updateMatrixWorld(true); const mq = this.model.getWorldQuaternion(new THREE.Quaternion()).invert();
+    this.model.updateMatrixWorld(true);
+    const hp = this.B.Hips.parent, mInv = this.model.matrixWorld.clone().invert();
+    this.hipsElterM = mInv.clone().multiply(hp.matrixWorld);
+    this.hipsElter = new THREE.Quaternion(); this.hipsElterM.decompose(new THREE.Vector3(), this.hipsElter, new THREE.Vector3());
+    const rp = ruhePose(this.model); this.rest = {};
+    for (const [n, b] of Object.entries(this.B)) this.rest[n] = { welt: rp[n].q, pos: rp[n].p };
+    for (const [n, b] of Object.entries(this.B)) { const e = this.rest[kurz(b.parent.name)]; this.rest[n].lokal = (e ? e.welt : this.hipsElter).clone().invert().multiply(this.rest[n].welt); }
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.lib = {};   // Rolle → AnimationClip (geladen)
+    Object.assign(this, { x, dir, start: { x, dir }, y: 0, vy: 0, vx: 0, schub: 0, zustand: 'stand', t: 0, hp: 100, var: 0, kette: {}, laufend: null, offs: {} });
+    this.f = { lehn: new Feder(70, 9), dip: new Feder(140, 12), arm: new Feder(60, 7), kopf: new Feder(110, 9), kipp: new Feder(80, 8) };
+    this.T = Math.random() * 10; this.phase = 0; this.yAlt = 0;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25 }));
+    m.position.z = -1; scene.add(m); this.schatten = m;
+    this.spiele(EIGEN.stand);
+  }
+  hat(r) { return !!this.lib[r]; }
+  spiele(clip, ueber = 0.18, einmal = false, tempo = 1) {
+    if (!clip) return; const a = this.mixer.clipAction(clip);
+    if (this.laufend === a) { a.timeScale = tempo; return; }
+    a.reset(); a.timeScale = tempo; a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = einmal; a.enabled = true; a.setEffectiveWeight(1);
+    a.play(); if (this.laufend) this.laufend.crossFadeTo(a, ueber, false); this.laufend = a;
+  }
+  setze(z) { this.zustand = z; this.t = 0; }
+  kannHandeln() { return ['stand', 'landung'].includes(this.zustand) || (this.zustand === 'landung' && this.t > 0.08); }
+}
+const FUCHS_GLB = [TIER_A, TIER_B].some(t => TIERE[t].modell === 'fuchs_hy.glb') ? await new GLTFLoader().loadAsync('daten/fuchs_hy.glb') : null;
+// ---------- Füchsin (Hunyuan3D-Modell) auf das Skelett einer Figur setzen ----------
+function fuchsEinbauen(k, fg, F) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), B = k.B, WP = b => b.getWorldPosition(new THREE.Vector3());
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  k.mixer.stopAllAction(); k.mixer.uncacheRoot(k.model); k.laufend = null;   // sonst setzt der Mixer später die X-Bot-Masse zurück
+  k.root.position.set(0, 0, 0); k.root.rotation.set(0, 0, 0); k.root.updateMatrixWorld(true);
+  const hipsAlt = B.Hips.position.clone();
+  let fm = null; fg.scene.updateMatrixWorld(true); fg.scene.traverse(o => { if (o.isMesh && !fm) fm = o; });
+  const geo = fm.geometry.clone(); geo.applyMatrix4(fm.matrixWorld); geo.translate(-0.055, 0, -0.03); geo.scale(F, F, F);
+  const Z0 = {
+    Hips: [0, 0.42, 0], LeftUpLeg: [0.075, 0.40, 0], LeftLeg: [0.062, 0.222, 0.005], LeftFoot: [0.062, 0.085, -0.02], LeftToeBase: [0.064, 0.025, 0.08], LeftToeEnd: [0.066, 0.02, 0.12],
+    RightUpLeg: [-0.075, 0.40, 0], RightLeg: [-0.12, 0.222, 0.005], RightFoot: [-0.165, 0.085, -0.02], RightToeBase: [-0.175, 0.025, 0.08], RightToeEnd: [-0.18, 0.02, 0.12],
+    Neck: [0, 0.695, 0.0], Head: [0, 0.745, 0.01], HeadTopEnd: [0, 0.98, 0.0],
+    LeftArm: [0.095, 0.64, 0.0], LeftForeArm: [0.178, 0.585, 0.03], LeftHand: [0.25, 0.53, 0.055], LeftHandMiddle1: [0.292, 0.545, 0.065],
+    RightArm: [-0.095, 0.64, 0.0], RightForeArm: [-0.182, 0.575, 0.03], RightHand: [-0.268, 0.52, 0.055], RightHandMiddle1: [-0.31, 0.527, 0.065] };
+  const Z = {}; for (const [n, p] of Object.entries(Z0)) Z[n] = V(...p).multiplyScalar(F);
+  const KETTE = { LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd',
+    LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1', RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd' };
+  const upd = () => k.root.updateMatrixWorld(true);
+  function ausrichten(b, c, ziel) { upd(); const pb = WP(b), d = ziel.clone().sub(pb), v = WP(c).sub(pb); c.position.multiplyScalar(d.length() / v.length());
+    const q = new THREE.Quaternion().setFromUnitVectors(v.normalize(), d.clone().normalize()), bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    b.quaternion.copy(pw.invert().multiply(q).multiply(bw)); upd(); }
+  upd(); B.Hips.position.copy(B.Hips.parent.worldToLocal(Z.Hips.clone())); upd();
+  for (const n of ['LeftUpLeg', 'RightUpLeg']) B[n].position.copy(B.Hips.worldToLocal(Z[n].clone())); upd();
+  { const kk = (Z.Neck.y - Z.Hips.y) / (WP(B.Neck).y - WP(B.Hips).y); for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) B[n].position.multiplyScalar(kk); upd(); }
+  for (const n of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']) ausrichten(B[n], B[KETTE[n]], Z[KETTE[n]]);
+  for (const s of ['Left', 'Right']) { const h = B[s + 'Hand']; h.traverse(o => { if (o !== h && o.isBone && o.parent !== h) o.position.multiplyScalar(0.55); }); for (const c of h.children) if (c.isBone && !/Middle1/.test(c.name)) c.position.multiplyScalar(0.7); }
+  upd();
+  // Haut-Gewichte (Abstand zu den Knochen; Schwanz an der Hüfte, Kopf und Haare am Kopf, Rock halb Hüfte, halb Beine)
+  const BONES = []; k.model.traverse(o => { if (o.isBone) BONES.push(o); }); const BI = new Map(BONES.map((b, i) => [b, i]));
+  const KIND = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd', LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1', RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd' };
+  const SEG = Object.keys(KIND).map(n => [BI.get(B[n]), WP(B[n]), WP(B[KIND[n]]), n]);
+  const P = geo.attributes.position, N = P.count, si = new Uint16Array(N * 4), sw = new Float32Array(N * 4), p = new THREE.Vector3(), t1 = new THREE.Vector3();
+  const nur = n => [[BI.get(B[n]), 1]];
+  const segAbst = (a, c) => { t1.copy(c).sub(a); const l = t1.lengthSq(), t = l ? clamp(p.clone().sub(a).dot(t1) / l, 0, 1) : 0; return p.distanceTo(a.clone().addScaledVector(t1, t)); };
+  const nachAbstand = (erlaubt) => SEG.filter(sg => erlaubt.includes(sg[3])).map(([b, a, c]) => [b, 1 / Math.pow(segAbst(a, c) / F + 0.01, 5)]).sort((x, y) => y[1] - x[1]).slice(0, 4);
+  const BEIN = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+  const OBEN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
+  const ARMR = SEG.filter(sg => ['RightArm', 'RightForeArm', 'RightHand'].includes(sg[3])), ARML = SEG.filter(sg => ['LeftArm', 'LeftForeArm', 'LeftHand'].includes(sg[3]));
+  for (let v = 0; v < N; v++) {
+    p.fromBufferAttribute(P, v); const q = p.clone().divideScalar(F); let w;   // q: Masse des Originals (Meter bei F = 1)
+    const armR = Math.min(...ARMR.map(([, a, c]) => segAbst(a, c))) / F, armL = Math.min(...ARML.map(([, a, c]) => segAbst(a, c))) / F;
+    const haar = q.y > 0.655 && q.x > -0.245 && q.z > -0.17;
+    const schwanz = !haar && q.y > 0.3 && q.y < 0.86 && ((q.z < -0.065 && q.y < 0.62 && q.x < 0.1 && armL > 0.08 && armR > 0.08) || q.z < -0.17 || (q.x < -0.16 && armR > 0.085 && q.z < -0.03));
+    if (schwanz) w = nur('Hips');
+    else if (q.y > 0.735 || (q.y > 0.655 && (Math.abs(q.x) > 0.125 || q.z < -0.06))) w = q.y > 0.735 || Math.abs(q.x) > 0.125 || q.z < -0.06 ? nur('Head') : [[BI.get(B.Head), 0.7], [BI.get(B.Neck), 0.3]];
+    else if (q.y < 0.475 && q.y > 0.36) { const r = nachAbstand(BEIN), u = clamp((0.475 - q.y) / 0.16, 0, 1) * 0.75, s0 = r.reduce((a, x) => a + x[1], 0); w = [[BI.get(B.Hips), 1 - u], ...r.map(([b, x]) => [b, u * x / s0])]; }
+    else w = nachAbstand(q.y < 0.36 ? BEIN : OBEN);
+    const m = new Map(); for (const [b, x] of w) m.set(b, (m.get(b) || 0) + x);
+    const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = l.reduce((a, x) => a + x[1], 0);
+    l.forEach(([b, x], i) => { si[v * 4 + i] = b; sw[v * 4 + i] = x / sum; });
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const skeleton = new THREE.Skeleton(BONES);
+  const mat = fm.material.clone(); mat.userData.outlineParameters = { visible: false }; const mesh = new THREE.SkinnedMesh(geo, mat); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; scene.add(mesh);
+  k.model.traverse(o => { if (o.isMesh && o !== mesh) o.visible = false; });   // Modellpuppe ausblenden, Skelett bleibt
+  // Mund zum Schreien (aufgeklebt, folgt dem Kopf)
+  const MX = -0.025 * F, MY = 0.752 * F, MW = 0.08, MH = 0.06, PX = 4000;
+  const can = document.createElement('canvas'); can.width = MW * PX; can.height = MH * PX; const g = can.getContext('2d');
+  const tex = new THREE.CanvasTexture(can); tex.colorSpace = THREE.SRGBColorSpace;
+  const tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); tmp.updateMatrixWorld(true);
+  const hit = new THREE.Raycaster(V(MX, MY, 2), V(0, 0, -1)).intersectObject(tmp)[0], mz = hit ? hit.point.z : 0.12 * F;
+  const mg = new DecalGeometry(tmp, V(MX, MY, mz), new THREE.Euler(0, 0, 0), V(MW * F, MH * F, 0.05 * F)), mn = mg.attributes.position.count;
+  const ki = new Uint16Array(mn * 4), kw = new Float32Array(mn * 4); for (let i = 0; i < mn; i++) { ki[i * 4] = BI.get(B.Head); kw[i * 4] = 1; }
+  mg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ki, 4)); mg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(kw, 4));
+  const mund = new THREE.SkinnedMesh(mg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.6 }));
+  mund.material.userData.outlineParameters = { visible: false }; mund.bind(skeleton, new THREE.Matrix4()); mund.frustumCulled = false; mund.visible = false; scene.add(mund);
+  let alt = -1;
+  function mundSetzen(o) {
+    o = Math.round(clamp(o, 0, 1) * 40) / 40; mund.visible = o > 0.02 && mesh.visible; if (o === alt) return; alt = o; if (o <= 0.02) return;
+    const w = can.width, yM = (MH / 2 - 0.015) * PX, yE = (MH / 2 - 0.019) * PX, xl = w / 2 - 0.034 * PX, xr = w / 2 + 0.034 * PX;
+    const unten = yM + (0.3 + 0.7 * o) * 0.04 * PX, L = xl + (xr - xl) * 0.045 * o, R = xr - (xr - xl) * 0.045 * o;
+    const pfad = () => { g.beginPath(); g.moveTo(xl, yE); g.quadraticCurveTo(w / 2, yM * 2 - yE + 6, xr, yE); g.bezierCurveTo(R + 4, yE + (unten - yE) * 0.75, w / 2 + 70, unten, w / 2, unten); g.bezierCurveTo(w / 2 - 70, unten, L - 4, yE + (unten - yE) * 0.75, xl, yE); g.closePath(); };
+    g.clearRect(0, 0, w, can.height); pfad(); g.fillStyle = '#5c1717'; g.fill(); g.save(); pfad(); g.clip();
+    g.fillStyle = '#e46f7c'; g.beginPath(); g.ellipse(w / 2, unten + 8, 66, 12 + 34 * o, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fbf6f2'; g.beginPath(); g.moveTo(xl, yE - 2); g.quadraticCurveTo(w / 2, yM * 2 - yE + 6, xr, yE - 2); g.lineTo(xr, yE + 9); g.quadraticCurveTo(w / 2, yM * 2 - yE + 17, xl, yE + 9); g.fill();
+    g.restore(); pfad(); g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#2b0c08'; g.stroke(); tex.needsUpdate = true;
+  }
+  // Kopf frei halten: Hand oder Ellbogen im grossen Kopf → Oberarm seitlich wegdrehen
+  const KM = B.Head.worldToLocal(V(-0.02 * F, 0.865 * F, 0)), KR = 0.165 * F;
+  function kopfFrei() {
+    k.root.updateMatrixWorld(true); const _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
+    for (const s of ['Left', 'Right']) { const arm = B[s + 'Arm'];
+      for (let i = 0; i < 16; i++) { if (i) k.root.updateMatrixWorld(true); const c = B.Head.localToWorld(KM.clone());
+        const S = WP(arm), E = WP(B[s + 'ForeArm']), H = WP(B[s + 'Hand']), M = E.clone().lerp(H, 0.5);
+        const ziel = H.distanceTo(c) < KR + 0.035 * F ? H : M.distanceTo(c) < KR + 0.04 * F ? M : E.distanceTo(c) < KR + 0.045 * F ? E : null; if (!ziel) break;
+        const ax = c.clone().sub(S).cross(ziel.clone().sub(S)); if (ax.lengthSq() < 1e-10) ax.set(0, 0, 1); ax.normalize(); _q.setFromAxisAngle(ax, 4 * Math.PI / 180);
+        const bw = arm.getWorldQuaternion(new THREE.Quaternion()); arm.parent.getWorldQuaternion(_p); arm.quaternion.copy(_p.invert().multiply(_q).multiply(bw)); } }
+    k.root.updateMatrixWorld(true);
+  }
+  k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; k.ikS = 0.62 * F / 1.5;
+  return { mesh, mund, mundSetzen, kopfFrei };
+}
+
+const A = new Figur('A', TIERE[TIER_A].fell, -1.6, 1), Bf = new Figur('B', TIERE[TIER_B].fell, 1.6, -1);
+const MODELLE = []; for (const [k, t] of [[A, TIER_A], [Bf, TIER_B]]) if (TIERE[t].modell === 'fuchs_hy.glb') MODELLE.push([k, fuchsEinbauen(k, FUCHS_GLB, 1.5)]);
+const hatModell = k => MODELLE.some(m => m[0] === k);
+function stilForm(k, STIL) { if (hatModell(k)) return;
+if (STIL === 'ringer') { k.model.scale.x *= 1.3; k.model.scale.z *= 1.3; k.dick = 1.3; }   // gedrungen und breit
+if (STIL === 'kickboxer') { k.model.scale.y *= 1.07; k.model.position.y *= 1.07; k.model.scale.x *= 0.88; k.model.scale.z *= 0.88; }   // lang mit langen Beinen
+if (STIL === 'flitzer') { k.model.scale.multiplyScalar(0.78); k.model.position.y *= 0.78; }   // klein
+}
+stilForm(A, STIL); stilForm(Bf, STIL_B);
+const FLUEGEL = STIL === 'luft' && !hatModell(A) ? (() => {   // einfache Flügel am Rücken (folgen dem Oberkörper)
+  const form = new THREE.Shape([[0, 0], [0.35, 0.5], [0.95, 0.62], [0.82, 0.22], [1.0, -0.05], [0.6, -0.12], [0.62, -0.42], [0.25, -0.25]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const mat = new THREE.MeshToonMaterial({ color: '#1f7a74', side: THREE.DoubleSide }), g = new THREE.Group(); scene.add(g);
+  const fl = [1, -1].map(s => { const m = new THREE.Mesh(new THREE.ShapeGeometry(form), mat); const h = new THREE.Group(); h.add(m); m.scale.set(s * 0.8, 0.8, 1); h.position.set(s * 0.06, 0, -0.14); g.add(h); return [h, s]; });
+  return { g, fl };
+})() : null;
+const FIG = [A, Bf];
+document.getElementById('laden').remove();
+document.getElementById('nameA').textContent = tierName(TIER_A); document.getElementById('quelleA').textContent = (STILE3[STIL].name[LANG] || STILE3[STIL].name.en) + ' · ' + (hatModell(A) ? T('d3.modell') : T('d3.puppe'));
+document.getElementById('nameB').textContent = tierName(TIER_B); document.getElementById('quelleB').textContent = (STILE3[STIL_B].name[LANG] || STILE3[STIL_B].name.en) + ' · ' + (hatModell(Bf) ? T('d3.modell') : T('d3.puppe'));
+document.title = 'Füchsin: Kampf-Demo';
+document.getElementById('stile').style.display = 'none'; document.getElementById('stile').innerHTML = Object.entries(STILE).map(([id, s]) => `<button data-stil="${id}" class="${id === STIL ? 'an' : ''}">${s.name}</button>`).join('');
+for (const b of document.querySelectorAll('[data-stil]')) b.onclick = () => { location.search = '?stil=' + b.dataset.stil; };
+
+// ---------- Aktionen (im echten Spiel steuert das der Spielkern) ----------
+const SPRUNG_V = 7.4, ANLAUF = 0.15, LANDUNG = 0.2;
+function angriff(k, art) {   // Grundangriffe laufen als Tricks: gleiche Berührungs-Prüfung, gleiches Tempo-Gesetz
+  const g = k === A ? Bf : A, T = k.trick;
+  const folge = T && T.tr.basis && T.gefeuert.size > 0;   // nach dem Treffer darf der nächste Angriff die Rückbewegung abbrechen
+  if (k.y > 0.05 || (!folge && (T || !['stand', 'landung'].includes(k.zustand)))) return;
+  const c = k.kette[art]; k.var = c && spielZeit - c.zeit < 1.2 ? (c.var + 1) % 2 : 0; k.kette[art] = { zeit: spielZeit, var: k.var };
+  if (T) k.trick = null;
+  const GB = { ringer: [['jab', 'pranke'], ['stampftritt']], kickboxer: [['jab', 'cross'], ['fronttritt', 'rundtritt']], kungfu: [['jab', 'cross'], ['tritt1', 'tritt2']], flitzer: [['flinkfaust'], ['knoechel']], luft: [['jab', 'cross'], ['tritt1', 'tritt2']] }[STIL];
+  if (starteTrick(k, k === A ? (art === 'punch' ? GB[0][k.var % GB[0].length] : GB[1][k.var % GB[1].length]) : art === 'punch' ? (k.var ? 'cross' : 'jab') : (k.var ? 'tritt2' : 'tritt1'), g) && folge) k.trick.nachsetzen = 2.2;   // Folgeschlag: kleiner Schritt nach
+}
+function landeClip(k) {   // Landung: Clip auf das Bild setzen, in dem die Füsse den Boden berühren, dann abfedern
+  if (!k.lib.sprung) return; const a = k.mixer.clipAction(k.lib.sprung);
+  if (k.laufend !== a) k.spiele(k.lib.sprung, 0.06, true, META.sprung.landTempo);
+  k.laufend.time = Math.max(k.laufend.time, META.sprung.landClip); k.laufend.timeScale = META.sprung.landTempo;
+}
+function springe(k) {
+  if (!['stand', 'landung'].includes(k.zustand)) return;
+  k.setze('anlauf'); k.vx = 0;   // erst in die Hocke, dann hoch
+  if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.tempo); k.laufend.time = META.sprung.ab; }
+}
+function getroffen(k, staerke, von) {
+  if (k.trick && k.trick.tr.panzer && staerke < 10) { logE({ art: 'standfest', von: k.seite, zug: k.trick.tr.id }); k.f.lehn.stoss(-12); k.f.kopf.stoss(-25); return; }
+  if (k.trick && k.trick.tr.id !== 'opfer') { logE({ art: 'unterbrochen', von: k.seite, zug: k.trick.tr.id, nach: +(spielZeit - k.trick.start).toFixed(3) }); k.trick = null; k.schwer = false; }
+  k.geplant = null;
+  k.setze('taumeln'); k.taumelDauer = 0.35 + staerke * 0.025;
+  k.schub = von * (0.3 + staerke * 0.07);           // wird ein Stück zurückgestossen (leichte Treffer wenig, damit Kombos sitzen)
+  k.f.lehn.stoss(-40 - staerke * 4); k.f.kopf.stoss(-60 - staerke * 5); k.f.arm.stoss(30 + staerke * 3); k.f.kipp.stoss(von * k.dir * (2 + staerke * 0.25));
+  if (k.lacht && k.lib.lachen) { k.taumelDauer = 1.2; k.schub *= 0.3; k.spiele(k.lib.lachen, 0.1, true); k.laufend.time = 1.2; }   // gekitzelt: lacht (Mixamo «Laughing»)
+  else if (k.lib.treffer) { k.taumelDauer = Math.max(k.taumelDauer, 0.7); k.spiele(k.lib.treffer, 0.08, true); }
+}
+
+// ---------- Pro Bild: Zustände, Physik, Clips, Posen, natürliche Bewegung ----------
+function update(k, dt, gegner) {
+  k.t += dt; k.T += dt; k.mixer.update(dt);
+  if (k.laufend && k.laufend.getClip().name === 'leer' && k.leerBasis) for (const [bo, f, v] of k.leerBasis) if (bo) bo[f].fromArray(v);
+  if (k.trick) trickSchritt(k, dt, gegner);
+  const z = k.zustand;
+  // Physik
+  if (z === 'anlauf' && (k.lib.sprung ? (k.laufend && k.laufend.getClip() === k.lib.sprung && k.laufend.time >= META.sprung.absprungClip) || k.t > 0.6 : k.t >= ANLAUF)) { k.vy = SPRUNG_V; k.y = 0.001; k.setze('luft'); if (k.laufend && k.laufend.getClip() === k.lib.sprung) k.laufend.timeScale = META.sprung.luftTempo; }   // Absprung erst, wenn die Füsse im Clip den Boden verlassen
+  if (k.y > 0 || k.vy > 0) { k.vy -= (k.schwer && k.vy < 0 ? 40 : 22) * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0 && k.zustand === 'luft') { k.vx = 0; k.setze('landung'); k.f.dip.stoss(-11); k.f.lehn.stoss(25); landeClip(k); } }
+  if (k.zustand === 'landung' && k.t > (k.landLang || (k.lib.sprung ? META.sprung.landung : LANDUNG))) { k.setze('stand'); k.landLang = 0; }
+  if (k.zustand === 'taumeln' && k.t > k.taumelDauer) k.setze('stand');
+  if (['punch', 'kick'].includes(k.zustand) && k.t >= k.def.dauer) k.setze('stand');
+  k.schub *= Math.pow(0.02, dt);
+  k.x = Math.min(xMax, Math.max(xMin, k.x + (k.vx + k.schub) * dt));
+  if (gegner && modus === 'kampf' && !['ko', 'sieg', 'trick'].includes(k.zustand)) k.dir = gegner.x > k.x ? 1 : -1;
+  // Grund-Clip je Zustand
+  const geht = Math.abs(k.vx) > 0.1 && k.y === 0 && ['stand'].includes(k.zustand), vor = k.vx * k.dir > 0;
+  if (k.zustand === 'stand') {
+    if (geht) { const c = vor ? (k.lib.vor || EIGEN.gehen) : (k.lib.zurueck || k.lib.vor || EIGEN.gehen); const tp = vor ? (k.lib.vor ? META.vor.tempo : 1) : (k.lib.zurueck ? META.zurueck.tempo : 1); k.spiele(c, 0.2, false, (!vor && !k.lib.zurueck ? -1 : 1) * Math.min(2.2, Math.max(0.6, Math.abs(k.vx) / tp))); }
+    else k.spiele(k.lib.stand || EIGEN.stand, 0.25);
+  }
+  if (k.zustand === 'aufstehen' && k.laufend && k.laufend.time >= k.aufBis - 0.02) { k.setze('stand'); k.f.dip.stoss(-6); }
+  if (k.zustand === 'duck') { k.vx = 0; k.spiele(k.lib.duckIdle || k.lib.stand, 0.15); }
+  if (k.zustand === 'ko' && k.lib.ko) k.spiele(k.lib.ko, 0.1, true);
+  if (k.zustand === 'sieg' && k.lib.sieg) k.spiele(k.lib.sieg, 0.25);
+  // Stellung im Raum
+  k.root.position.set(k.x, k.y, 0);
+  k.root.rotation.y = k.dir * (Math.PI / 2 - 0.4) + (k.trick && k.trick.tr.gier && k.trick.teil >= 0 ? k.trick.tr.gier * Math.PI / 180 : 0);   // Mixamo-Paare, die seitlich aufgenommen sind
+  k.root.rotation.z = 0;
+  if (k.zustand === 'ko' && !k.lib.ko) { k.root.rotation.z = k.dir * Math.min(1.45, k.t * 4); k.root.position.y = Math.min(0.25, k.t); }
+  // Hüfte des Clips: nur auf und ab, vor/zurück macht das Spiel
+  k.B.Hips.position.x = k.hipsBind.x; k.B.Hips.position.z = k.hipsBind.z;
+  posen(k, dt, geht, vor);
+  if (k.trick && k.trick.tr.ik && k.laufend && (k.trick.tr.ikTeil == null || k.trick.teil === k.trick.tr.ikTeil)) ikAnwenden(k, k.trick.tr.ik, k.laufend.time);
+  // Bodenkontakt: kein Körperteil sinkt in den Boden (Zehen, Füsse, Hände, Hüfte, Kopf)
+  if (k.zustand !== 'ko' && !k.graebt) { k.root.updateMatrixWorld(true); let tief = 0; for (const b of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'Hips', 'Head']) { const bo = k.B[b]; if (bo) tief = Math.min(tief, _v.setFromMatrixPosition(bo.matrixWorld).y - (b.includes('Toe') ? 0.02 : b.includes('Foot') ? 0.06 : 0.04)); } if (tief < 0) k.root.position.y -= tief; }
+  k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.22, 1);
+}
+
+function posen(k, dt, geht, vor) {
+  const o = k.offs, z = k.zustand, eigenStand = !k.lib.stand;
+  for (const b in o) o[b] = null;
+  const add = (b, x, y, zz, w = 1) => { if (!w) return; const q = E(x * w, y * w, zz * w); o[b] = (o[b] || ID).clone().multiply(q); };
+  const mische = (pose, w) => { if (w <= 0) return; for (const b in pose) o[b] = (o[b] || ID).clone().slerp(pose[b], w); };
+  // 1) Kampfhaltung (nur wenn kein eigener Steh-Clip geladen ist)
+  if (eigenStand && !['ko'].includes(z)) for (const b in STAND) { const bein = b.includes('Leg'); if (geht && bein) continue; o[b] = STAND[b].clone(); }
+  // 2) eingebaute Angriffe (wenn kein Clip)
+  if ((z === 'punch' || z === 'kick') && !k.def.clip) {
+    const keys = k.def.keys, t = Math.min(k.t, k.def.dauer); let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const [t0, p0] = keys[i], [t1, p1] = keys[i + 1], f = weich((t - t0) / (t1 - t0 || 1));
+    for (const b of new Set([...Object.keys(p0 || {}), ...Object.keys(p1 || {})])) { const q0 = (p0 && p0[b]) || o[b] || ID, q1 = (p1 && p1[b]) || o[b] || ID; o[b] = q0.clone().slerp(q1, f); }
+  }
+  // 3) Sprung: Anlauf in die Hocke, Luft, Landung (eingebaut, wenn kein Sprung-Clip)
+  if (!k.lib.sprung) {
+    if (z === 'anlauf') mische(HOCKE, weich(Math.min(1, k.t / ANLAUF)));
+    if (z === 'luft') { mische(HOCKE, Math.max(0, 1 - k.t * 8)); mische(LUFT, Math.min(1, k.t * 5) * (k.vy > -2 ? 1 : 0.7)); }
+  }
+  if (z === 'landung' && !k.lib.landung && !k.lib.sprung) mische(HOCKE, 0.75 * (1 - weich(Math.min(1, k.t / LANDUNG))));
+  // 4) Treffer: aus dem Gleichgewicht (eingebaut, wenn kein Treffer-Clip)
+  if (z === 'taumeln' && !k.lib.treffer) mische(TAUMEL, Math.sin(Math.min(1, k.t / k.taumelDauer) * Math.PI) * 1.1);
+  if (z === 'sieg' && !k.lib.sieg) mische(JUBEL, Math.min(1, k.t * 3));
+  // 5) Natürliche Bewegung: Atmen, Gewicht, Nachwippen, Federn
+  if (LEBEN && z !== 'ko') {
+    const T = k.T, ruhe = z === 'stand' && !geht ? 1 : z === 'stand' ? 0.4 : ['punch', 'kick'].includes(z) ? 0.3 : 0.15;
+    const atem = Math.sin(T * Math.PI * 2 * 0.32);
+    add('Spine1', -1.2 * atem, 0, 0); add('Spine2', -1.8 * atem, 0, 0); add('LeftShoulder', 0, 0, 1.6 * atem); add('RightShoulder', 0, 0, -1.6 * atem);
+    // Tänzeln in den Knien (Füße bleiben am Boden)
+    const feder = (1 - Math.cos(T * Math.PI * 2 * 1.9)) / 2, knieF = eigenStand ? feder * 6 * ruhe : 0;
+    // Federn: Landung / Anlauf geben in die Knie
+    const dip = k.f.dip.schritt(z === 'anlauf' && k.lib.sprung ? -0.6 : 0, dt), knie = knieF - dip * 3.2;
+    if (!geht && !['luft', 'kick', 'anlauf'].includes(z)) for (const s of ['Right', 'Left']) { add(s + 'UpLeg', -knie, 0, 0); add(s + 'Leg', knie * 2, 0, 0); add(s + 'Foot', -knie, 0, 0); }
+    k.root.position.y -= feder * 0.03 * ruhe * (eigenStand ? 1 : 0.3) + Math.max(0, -dip) * 0.045;
+    // Unruhe: Gewicht, Kopf, Hände
+    add('Hips', 0, 0, 3 * rauschen(T * 0.6, 1) * ruhe); add('Spine', 0, 3 * rauschen(T * 0.5, 2) * ruhe, 0);
+    add('Neck', 2.5 * rauschen(T * 0.7, 3), 4 * rauschen(T * 0.4, 4), 0);
+    add('RightArm', 0, 3 * rauschen(T * 1.1, 5) * ruhe, 0); add('LeftArm', 0, -3 * rauschen(T * 1.0, 6) * ruhe, 0);
+    // Gehen: Auf und Ab mit jedem Schritt, nach vorne/hinten lehnen, beim Anhalten nachwippen
+    if (geht) k.phase += Math.abs(k.vx) * dt * 3.3;
+    const bob = geht ? Math.abs(Math.sin(k.phase)) : 0;
+    k.root.position.y += bob * 0.045 - 0.02 * (geht ? 1 : 0);
+    const lehnZiel = geht ? (vor ? 7 : -5) : 0, lehn = k.f.lehn.schritt(lehnZiel, dt);
+    add('Spine', lehn, 0, 0);
+    const arm = k.f.arm.schritt(geht ? (vor ? 6 : -4) : 0, dt); add('RightArm', 0, -arm, 0); add('LeftArm', 0, arm, 0);
+    const kopf = k.f.kopf.schritt(0, dt); add('Neck', kopf, 0, 0);
+    k.root.rotation.z += k.f.kipp.schritt(0, dt) * 0.03;   // kurz aus dem Lot nach einem Treffer
+  }
+  for (const b in o) if (o[b] && k.B[b]) k.B[b].quaternion.multiply(o[b]);
+}
+
+function trefferPruefen(a, d) {
+  const z = a.zustand; if (!['punch', 'kick'].includes(z) || a.getroffen || d.zustand === 'ko') return;
+  const reich = z === 'kick' ? 1.35 : 1.05;
+  if (a.t >= a.def.treffer && Math.abs(d.x - a.x) < reich && Math.abs(d.y - a.y) < 0.8) {
+    a.getroffen = true; d.hp -= a.def.dmg;
+    if (d.hp <= 0) { d.hp = 0; d.setze('ko'); a.setze('sieg'); rundeVorbei(a); }
+    else getroffen(d, a.def.dmg, a.dir);
+  }
+}
+function neu() { for (const k of FIG) { k.gehaltenVon = null; k.root.quaternion.identity(); k.graebt = false; k.schwebt = false; k.model.visible = true; k.fl = null; Object.assign(k, { hp: 100, vx: 0, vy: 0, y: 0, schub: 0, x: k.start.x, dir: k.start.dir, trick: null, schwer: false, geplant: null, kette: {} }); k.setze('stand'); } }
+
+// ---------- Vergleichs-Vorführung: beide machen gleichzeitig dasselbe ----------
+let modus = 'vergleich', vT = 0, vI = 0;
+const beide = f => FIG.forEach(f);
+const SCHRITTE = [
+  [0, 'Stehen: Atmen, Tänzeln, kleine Unruhe', () => beide(k => k.vx = 0)],
+  [3, 'Gehen vorwärts: Auf und Ab, nach vorne lehnen', () => beide(k => k.vx = k.dir * 0.7)],
+  [4.4, 'Anhalten: nachwippen', () => beide(k => k.vx = 0)],
+  [5.6, 'Gehen rückwärts', () => beide(k => k.vx = -k.dir * 0.7)],
+  [7, 'Anhalten', () => beide(k => k.vx = 0)],
+  [8, 'Sprung: erst Hocke, dann hoch, Landung abfedern', () => beide(k => springe(k))],
+  [10, 'Schlag – Schlag (vordere, dann hintere Hand)', () => beide(k => angriff(k, 'punch'))],
+  [10.5, null, () => beide(k => angriff(k, 'punch'))],
+  [11.5, 'Tritt – Tritt (vorderes, dann hinteres Bein)', () => beide(k => angriff(k, 'kick'))],
+  [12.15, null, () => beide(k => angriff(k, 'kick'))],
+  [13.4, 'Leichter Treffer: kurz aus dem Gleichgewicht', () => beide(k => getroffen(k, 8, -k.dir))],
+  [15, 'Starker Treffer: taumelt zurück', () => beide(k => getroffen(k, 18, -k.dir))],
+  [17, 'Zurück an den Platz', () => beide(k => k.vx = (k.start.x - k.x) > 0 ? 1.4 : -1.4)],
+  [18.2, null, () => beide(k => { k.vx = 0; })],
+  [19, 'K.o. und Jubel', () => { Bf.setze('ko'); A.setze('sieg'); }],
+  [23.5, 'von vorne …', () => { neu(); vT = 0; vI = 0; }],
+];
+function vergleichSchritt(dt) {
+  vT += dt;
+  while (vI < SCHRITTE.length && vT >= SCHRITTE[vI][0]) { const [, txt, f] = SCHRITTE[vI++]; if (txt) document.getElementById('schritt').textContent = txt; f(); if (vI === 0) break; }
+  for (const k of FIG) if (k.zustand === 'stand' && Math.abs(k.x - k.start.x) > 0.02 && vT > 18.2 && vT < 19.1) k.x += (k.start.x - k.x) * Math.min(1, dt * 3);
+}
+
+// ---------- Kampf-Modus: du steuerst links, rechts kämpft der Computer ----------
+const halt = {};
+function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu Kombos aus den letzten Tasten; zu früh gedrückt = kurz gemerkt
+  if (modus !== 'kampf' || taste === 'left' || taste === 'right') return true;
+  if (taste === 'down') { if (['stand', 'landung'].includes(A.zustand) && !A.trick) A.setze('duck'); return true; }
+  if (taste === 'up') { springe(A); return true; }
+  const k = taste === 'punch' ? 'p' : taste === 'kick' ? 'k' : 'm';
+  if (!puf) { folge.push({ k, t: spielZeit }); while (folge.length && spielZeit - folge[0].t > 1.0) folge.shift(); }
+  const h = puf ? puf.halt : { ...halt };
+  const frei = A.trick ? (A.trick.tr.basis && A.trick.gefeuert.size > 0) : ['stand', 'landung', 'luft', 'anlauf', 'duck'].includes(A.zustand);
+  if (!frei) { if (!puf) puffer = { taste, t: spielZeit, halt: h }; return false; }
+  const vorn = A.dir > 0 ? h.right : h.left, hinten = A.dir > 0 ? h.left : h.right, unten = h.down, luft = A.y > 0.05;
+  const zuletzt = folge.map(f => f.k).join('');
+  let id = null;
+  if (DUCK && (unten || A.zustand === 'duck') && k !== 'm' && !luft) { const d = DUCK[STIL][k === 'p' ? 0 : 1]; if (d) { if (A.trick) A.trick = null; starteTrick(A, d.id, Bf); return true; } }
+  if (k === 'm') id = luft ? 'schild' : vorn ? 'flugkuss' : hinten ? 'kussregen' : unten ? 'falle' : 'kuss';
+  else if (luft) id = k === 'p' ? 'hammer' : unten ? 'bombe' : 'airkick';
+  else id = ({
+    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < 0.7 && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
+    kickboxer: () => k === 'p' ? (vorn ? 'geweih' : null) : (h.up ? 'axtkick' : hinten ? 'huftritt' : vorn ? 'weitsprung' : zuletzt.endsWith('kkk') ? 'doppeltritt' : null),
+    kungfu: () => k === 'p' ? (vorn ? 'kralle' : hinten ? 'ausweichen' : zuletzt.endsWith('ppp') ? 'krallenwirbel' : null) : (h.up ? 'kranich' : zuletzt.endsWith('kkk') ? 'faechertritt' : null),
+    flitzer: () => k === 'p' ? (vorn ? 'durchtauchen' : hinten ? 'kitzeln' : zuletzt.endsWith('ppp') ? 'flitzhagel' : null) : (h.up ? 'eingraben' : null),
+    luft: () => k === 'p' ? (h.up ? 'schweben' : hinten ? 'fluegelschlag' : zuletzt.endsWith('ppp') ? 'luftwirbel' : null) : (h.up ? 'sturzflug' : null),
+  })[STIL]();
+  if (id === 'hammer' && A.vy > 1) { A.geplant = { id, in: A.vy / 22 }; return true; }   // Hammer erst ab dem höchsten Punkt: die Fäuste kommen beim Fallen
+  if (id) { const kette = A.trick && A.trick.gefeuert.size > 0; folge.length = 0; if (A.trick) A.trick = null; if (starteTrick(A, id, Bf) && kette) A.trick.nachsetzen = 2.2; }
+  else angriff(A, k === 'p' ? 'punch' : 'kick');
+  return true;
+}
+let puffer = null;
+const folge = [];
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'punch', s: 'kick', d: 'kuss' };
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (!k || e.repeat) return; halt[k] = true; druck(k); });
+addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) halt[k] = false; if (k === 'down') duckAuf(); });
+function duckAuf() { if (A.zustand === 'duck') A.setze('stand'); }
+for (const b of document.querySelectorAll('[data-k]')) {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); halt[b.dataset.k] = true; b.classList.add('an'); druck(b.dataset.k); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { halt[b.dataset.k] = false; b.classList.remove('an'); if (b.dataset.k === 'down') duckAuf(); });
+}
+function kampfKI(dt) {
+  if (window.__keinKI || SPIEL.ende) return;
+  const R = Bf, d = A.x - R.x; R.denk = (R.denk || 0) - dt;
+  if (R.zustand !== 'stand' || A.zustand === 'ko') { if (R.zustand !== 'luft') R.vx = 0; return; }
+  R.vx = Math.abs(d) > 1.0 ? Math.sign(d) * 1.4 : 0;
+  if (R.denk <= 0 && Math.abs(d) < 1.6) { const w = Math.random(); if (w < 0.25) { const z = ['sturm', 'feger', 'rakete', 'wirbel', 'lowkick', 'rad'][Math.floor(Math.random() * 6)]; starteTrick(R, z, A); } else angriff(R, w < 0.65 ? 'punch' : 'kick'); R.denk = (0.7 + Math.random()) * KI_PAUSE; }
+}
+document.getElementById('bModus').onclick = e => {
+  modus = modus === 'kampf' ? 'vergleich' : 'kampf'; neu(); vT = 0; vI = 0;
+  document.body.classList.toggle('kampf', modus === 'kampf');
+  e.target.textContent = modus === 'kampf' ? '▶️ Zur Vorführung' : '🥊 Zum Kampf-Modus';
+  document.getElementById('schritt').textContent = modus === 'kampf' ? T('d3.steuer') : '';
+};
+document.getElementById('bLeben').onclick = e => { LEBEN = !LEBEN; e.target.classList.toggle('an', LEBEN); e.target.textContent = '💫 Natürliche Bewegung: ' + (LEBEN ? 'an' : 'aus'); };
+document.getElementById('bTempo').onclick = e => { ZEIT = ZEIT === 1 ? 0.35 : 1; e.target.classList.toggle('an', ZEIT < 1); e.target.textContent = '🐢 Zeitlupe: ' + (ZEIT < 1 ? 'an' : 'aus'); };
+
+// ---------- Eigene Animationsdateien laden (bleiben auf dem Gerät) ----------
+const fbx = new FBXLoader(), glb = new GLTFLoader();
+const RATEN = [[/idle|stand|guard|stance|ready|haltung/i, 'stand'], [/back|backward|r(ü|u)ck/i, 'zurueck'], [/walk|step|gehen|forward/i, 'vor'], [/land/i, 'landung'], [/jump|sprung/i, 'sprung'],
+  [/hit|react|impact|stagger|treffer/i, 'treffer'], [/death|dying|knock|ko\b|defeat/i, 'ko'], [/victory|cheer|win|jubel|celebrat/i, 'sieg'],
+  [/kick|tritt/i, 'tritt'], [/punch|jab|cross|hook|uppercut|schlag/i, 'schlag']];
+function rolleRaten(name, k) {
+  for (const [re, r] of RATEN) if (re.test(name)) {
+    if (r === 'schlag' || r === 'tritt') return k.lib[r + '1'] ? r + '2' : r + '1';
+    return r;
+  }
+  return '';
+}
+function knochen(name, k) {   // Track-Name aus der Datei → Knochen unserer Figur
+  const n = name.replace(/^.*mixamorig\d*:?/i, '').replace(/^.*:/, '').replace(/[^A-Za-z0-9]/g, '');
+  return k.B[n] || null;
+}
+function anpassen(clip, k, quelle, alleClips = []) {
+  // Bewegung auf unser Skelett übertragen. Gerechnet wird über die Drehung jedes Knochens
+  // gegenüber seiner Ruhehaltung (T-Pose) – so passen auch Dateien, deren Knochen anders ausgerichtet sind.
+  const Q = {}; quelle.traverse(o => { const n = kurz(o.name); if (k.B[n] && !Q[n]) Q[n] = o; });
+  const namen = Object.keys(Q); if (!namen.length) return { clip: new THREE.AnimationClip(clip.name, 0, []), fehlt: clip.tracks.length, gesamt: clip.tracks.length };
+  quelle.updateMatrixWorld(true);
+  const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+  const qInv = () => wq(quelle).invert();
+  const rp = ruhePose(quelle, alleClips), srcRest = {}; for (const n of namen) srcRest[n] = (rp[n] ? rp[n].q : ID).clone().invert();
+  const bind = rp.Hips ? rp.Hips.quelle : 'Grundstellung', hipsRestY = rp.Hips && Math.abs(rp.Hips.p.y) > 1e-4 ? rp.Hips.p.y : null;
+  const qWurzelInv = new THREE.Matrix4(), hv = new THREE.Vector3(), elterInv = k.hipsElterM.clone().invert();
+  // Ziel-Knochen in Reihenfolge Eltern vor Kindern
+  const reihe = []; k.B.Hips.traverse(o => { if (o.isBone) reihe.push(o); });
+  const mixer = new THREE.AnimationMixer(quelle), act = mixer.clipAction(clip); act.play();
+  const FPS = 30, n = Math.max(2, Math.round(clip.duration * FPS) + 1), zeiten = new Float32Array(n);
+  const werte = Object.fromEntries(reihe.map(b => [b.name, new Float32Array(n * 4)])), hy = new Float32Array(n * 3);
+  const welt = new Map(), tmp = new THREE.Quaternion();
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(clip.duration, i / FPS); zeiten[i] = t; mixer.setTime(t); quelle.updateMatrixWorld(true);
+    const iq = qInv(); welt.clear();
+    for (const b of reihe) {
+      const nm = kurz(b.name), r = k.rest[nm], elter = welt.get(b.parent) || (k.rest[kurz(b.parent.name)] || { welt: k.hipsElter }).welt;
+      let w;
+      if (Q[nm]) { const sw = iq.clone().multiply(wq(Q[nm])); w = sw.multiply(srcRest[nm]).multiply(r.welt); }   // Änderung gegenüber T-Pose übernehmen
+      else w = elter.clone().multiply(r.lokal);
+      welt.set(b, w);
+      tmp.copy(elter).invert().multiply(w).normalize(); tmp.toArray(werte[b.name], i * 4);
+    }
+    let f = 1; if (Q.Hips && hipsRestY) { qWurzelInv.copy(quelle.matrixWorld).invert(); hv.setFromMatrixPosition(Q.Hips.matrixWorld).applyMatrix4(qWurzelInv); f = hv.y / hipsRestY; }
+    hy.set([k.hipsBind.x, k.hipsBind.y * f, k.hipsBind.z], i * 3);
+  }
+  mixer.stopAllAction(); mixer.uncacheRoot(quelle);
+  const spuren = reihe.filter(b => Q[kurz(b.name)] || reihe.indexOf(b) === 0).map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', zeiten, werte[b.name]));
+  spuren.push(new THREE.VectorKeyframeTrack(k.B.Hips.name + '.position', zeiten, hy));
+  const gesamt = new Set(clip.tracks.map(t => t.name.slice(0, t.name.lastIndexOf('.')))).size;
+  return { clip: new THREE.AnimationClip(clip.name, clip.duration, spuren), fehlt: Math.max(0, gesamt - namen.length), gesamt, bind };
+}
+// Geladene Dateien im Browser dieses Geräts merken (IndexedDB), damit sie beim nächsten Öffnen wieder da sind
+const SPEICHER = (() => { let db = null;
+  const auf = () => db || (db = new Promise((ok, nein) => { const r = indexedDB.open('bewegungsvergleich', 1); r.onupgradeneeded = () => r.result.createObjectStore('clips'); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); }));
+  const tx = async (modus, f) => { const d = await auf(); return new Promise((ok, nein) => { const t = d.transaction('clips', modus), st = t.objectStore('clips'), r = f(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => nein(t.error); }); };
+  return {
+    setze: (sch, wert) => tx('readwrite', st => st.put(wert, sch)).catch(() => {}),
+    rolle: async (sch, rolle) => { try { const alt = await tx('readonly', st => st.get(sch)); if (alt) await tx('readwrite', st => st.put({ ...alt, rolle }, sch)); } catch {} },
+    alle: () => tx('readonly', st => st.getAll()).catch(() => []),
+    leeren: () => tx('readwrite', st => st.clear()).catch(() => {}),
+  }; })();
+async function ladeDateien(dateien, k, liste, gemerkt = {}) {
+  for (const d of dateien) {
+    const zeile = document.createElement('div'); zeile.className = 'clip'; zeile.innerHTML = '<span></span><select></select>';
+    zeile.querySelector('span').textContent = '⏳ ' + d.name; liste.appendChild(zeile);
+    try {
+      const url = URL.createObjectURL(d), endung = d.name.split('.').pop().toLowerCase();
+      const res = endung === 'fbx' ? await fbx.loadAsync(url).catch(e => { throw new Error(/version not supported/i.test(e.message) ? 'altes FBX-Format (6.1) – bitte als „FBX Binary“ herunterladen' : e.message); }) : await glb.loadAsync(url); URL.revokeObjectURL(url);
+      const anims = res.animations || [];
+      const bewegt = c => c.duration > 0.1 && c.tracks.some(t => t.times.length > 2);
+      if (!anims.some(bewegt)) throw new Error('keine Bewegung in der Datei – das ist nur die Figur (T-Pose). Bitte eine Animation herunterladen.');
+      const echte = anims.filter(c => !/t.?pose/i.test(c.name) && bewegt(c)), c0 = (echte.length ? echte : anims).reduce((a, b) => (b.duration > a.duration ? b : a));
+      const { clip, fehlt, gesamt } = anpassen(c0, k, res.scene || res, anims);
+      if (clip.tracks.length < 2) throw new Error('Skelett passt nicht (Knochennamen unbekannt)');
+      const sch = k.seite + '/' + d.name, rolle = sch in gemerkt ? gemerkt[sch] : rolleRaten(d.name + ' ' + c0.name, k);
+      if (!(sch in gemerkt)) SPEICHER.setze(sch, { seite: k.seite, name: d.name, datei: d, rolle });
+      zeile.querySelector('span').textContent = d.name + (fehlt ? ` (${gesamt - fehlt}/${gesamt} Spuren)` : '');
+      const sel = zeile.querySelector('select');
+      sel.innerHTML = Object.entries(ROLLEN).map(([r, t]) => `<option value="${r}">${t}</option>`).join('');
+      sel.value = rolle; zeile.clip = clip; zeile.rolle = rolle;
+      if (rolle) k.lib[rolle] = clip;
+      sel.onchange = () => { if (zeile.rolle && k.lib[zeile.rolle] === clip) delete k.lib[zeile.rolle]; zeile.rolle = sel.value; if (sel.value) k.lib[sel.value] = clip; SPEICHER.rolle(sch, sel.value); zeigeQuelle(); neu(); };
+    } catch (e) { zeile.querySelector('span').textContent = '⚠️ ' + d.name + ': ' + e.message; zeile.querySelector('select').remove(); }
+  }
+  zeigeQuelle(); neu();
+}
+function zeigeQuelle() {
+  for (const k of FIG) {
+    const n = Object.keys(k.lib).length;
+    document.getElementById('quelle' + k.seite).textContent = n ? `${n} eigene Clips: ${Object.keys(k.lib).map(r => ROLLEN[r].split(' (')[0]).join(', ')}` : 'noch keine Clips – eingebaute Bewegung';
+  }
+}
+for (const sp of document.querySelectorAll('.spalte')) {
+  const k = sp.dataset.s === 'A' ? A : Bf, liste = sp.querySelector('.liste'), wahl = sp.querySelector('.wahl'), inp = wahl.querySelector('input');
+  inp.onchange = () => ladeDateien([...inp.files], k, liste);
+  wahl.addEventListener('dragover', e => { e.preventDefault(); wahl.classList.add('drueber'); });
+  wahl.addEventListener('dragleave', () => wahl.classList.remove('drueber'));
+  wahl.addEventListener('drop', e => { e.preventDefault(); wahl.classList.remove('drueber'); ladeDateien([...e.dataTransfer.files], k, liste); });
+  sp.querySelector('[data-name]').oninput = e => document.getElementById('name' + sp.dataset.s).textContent = sp.dataset.s + ': ' + e.target.value;
+}
+document.getElementById('zu').onclick = () => document.getElementById('panel').classList.remove('offen');
+
+function hueftSkala(k, c) { if (k.fuchsR) for (const t of c.tracks) if (t.name.endsWith('.position')) for (let i = 0; i < t.values.length; i++) t.values[i] *= k.fuchsR; return c; }   // kürzere Beine: Hüfte im gleichen Verhältnis
+// ---------- Mixamo-Bewegungen laden (umgewandelt in ein eigenes Format, keine Mixamo-Rohdateien) ----------
+const META = { vor: { tempo: 1.06 }, zurueck: { tempo: 0.66 }, sprung: { ab: 0.35, tempo: 2, absprungClip: 0.87, luftTempo: 0.78, landClip: 1.4, landTempo: 1.2, landung: 0.45 } };   // Zeiten aus der Fusshöhe im Clip gemessen
+try {
+  const daten = await (await fetch('daten/mixamo.json')).json();
+  for (const [r, m] of Object.entries(daten.messung || {})) if (m) { const ab = Math.max(0, m.zeit - 0.35); META[r] = { ab, treffer: m.zeit - ab, dauer: Math.min(m.dauer, m.zeit + 0.45) - ab }; }   // Ausholen auf 0,35 s gekürzt
+  for (const k of FIG) for (const [rolle, j] of Object.entries(daten.clips)) {
+    const c = THREE.AnimationClip.parse(j); hueftSkala(k, c);
+    if (rolle === 'sprung') for (const t of c.tracks) if (t.name.endsWith('.position')) for (let i = 1; i < t.values.length; i += 3) t.values[i] = Math.min(t.values[i], k.hipsBind.y);   // Höhe macht das Spiel, der Clip liefert Hocke und Abfedern
+    k.lib[rolle] = c;
+  }
+  document.getElementById('schritt').textContent = 'Vorführung startet …';
+} catch (e) { document.getElementById('schritt').textContent = '⚠️ Bewegungen nicht gefunden – eingebaute Bewegung'; }
+
+// ---------- Tricks: Mixamo-Clips (umgewandelt) und selbst gebaute Bewegungen ----------
+const TD = await (await fetch('daten/tricks.json')).json().catch(() => null);
+if (TD) for (const k of FIG) for (const [n, j] of Object.entries(TD.clips)) k.lib[n] = hueftSkala(k, THREE.AnimationClip.parse(j));
+const SD = await (await fetch('daten/stil.json')).json().catch(() => null);   // weitere Mixamo-Bewegungen für die Kampfstile (umgewandelt)
+if (SD) { for (const k of FIG) for (const [n, j] of Object.entries(SD.clips)) k.lib[n] = hueftSkala(k, THREE.AnimationClip.parse(j)); if (TD) Object.assign(TD.weg, SD.weg); }
+// Clips, deren Höhe die Spiel-Physik übernimmt: Hüfthöhe aus dem Clip entfernen (sonst schwebt die Figur ohne Absprung)
+for (const k of FIG) for (const n of ['rakete', 'muehle', 'airkick']) { const c = k.lib[n]; if (c) for (const t of c.tracks) if (t.name.endsWith('.position')) for (let i = 1; i < t.values.length; i += 3) t.values[i] = k.hipsBind.y; }
+
+// Selbst gebaut: Posen als Drehungen auf die Kampfhaltung, Hüfthöhe als eigene Spur
+const SITZ = P({ RightUpLeg: [-85, 0, 0], LeftUpLeg: [-85, 0, 0], RightLeg: [15, 0, 0], LeftLeg: [15, 0, 0], Spine: [-14, 0, 0], RightArm: [0, 110, 0], LeftArm: [0, -110, 0], RightForeArm: [0, 20, 0], LeftForeArm: [0, 0, 20] });
+const SITZ2 = P({ RightUpLeg: [-80, 0, 0], LeftUpLeg: [-80, 0, 0], RightLeg: [25, 0, 0], LeftLeg: [25, 0, 0], Spine: [10, 0, 0], RightArm: [0, 60, 0], LeftArm: [0, -60, 0] });
+const HAMMER_AUF = P({ RightUpLeg: [-60, 0, 0], RightLeg: [90, 0, 0], LeftUpLeg: [-45, 0, 0], LeftLeg: [95, 0, 0], Spine: [-12, 0, 0], RightArm: [0, 150, 0], LeftArm: [0, -150, 0], RightForeArm: [0, 70, 0], LeftForeArm: [0, 0, 70] });
+const HAMMER_AB = P({ RightUpLeg: [-55, 0, 0], RightLeg: [80, 0, 0], LeftUpLeg: [-40, 0, 0], LeftLeg: [85, 0, 0], Spine: [28, 0, 0], RightArm: [0, 75, 0], LeftArm: [0, -75, 0], RightForeArm: [0, 5, 0], LeftForeArm: [0, 0, 5] });
+function baueClip(k, name, keys, huefte, dauer) {
+  const stand = k.lib.stand, basis = {};
+  for (const t of stand.tracks) if (t.name.endsWith('.quaternion')) basis[t.name.slice(0, -11)] = new THREE.Quaternion().fromArray(t.values, 0);
+  const n = Math.round(dauer * 30) + 1, zeiten = Float32Array.from({ length: n }, (_, i) => i / 30), spuren = [];
+  const pose = (t, b) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const [t0, p0] = keys[i], [t1, p1] = keys[i + 1], f = weich(Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))); return ((p0 && p0[b]) || ID).clone().slerp((p1 && p1[b]) || ID, f); };
+  for (const [kurzName, bone] of Object.entries(k.B)) {
+    const b0 = basis[bone.name]; if (!b0) continue; const v = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) b0.clone().multiply(pose(zeiten[i], kurzName)).toArray(v, i * 4);
+    spuren.push(new THREE.QuaternionKeyframeTrack(bone.name + '.quaternion', zeiten, v));
+  }
+  const hp = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const t = zeiten[i]; let j = 0; while (j < huefte.length - 2 && t > huefte[j + 1][0]) j++; const [a, fa] = huefte[j], [b, fb] = huefte[j + 1], f = weich(Math.min(1, Math.max(0, (t - a) / (b - a)))); hp.set([k.hipsBind.x, k.hipsBind.y * (fa + (fb - fa) * f), k.hipsBind.z], i * 3); }
+  spuren.push(new THREE.VectorKeyframeTrack(k.B.Hips.name + '.position', zeiten, hp));
+  return new THREE.AnimationClip(name, dauer, spuren);
+}
+for (const k of FIG) if (k.lib.stand) {
+  k.lib.bombe = baueClip(k, 'bombe',
+    [[0, null], [0.15, HOCKE], [0.4, LUFT], [0.6, SITZ], [0.78, SITZ], [0.95, SITZ2], [1.3, HOCKE], [1.7, null]],
+    [[0, 1], [0.15, 0.8], [0.4, 0.95], [0.6, 0.95], [0.78, 0.5], [0.95, 0.57], [1.12, 0.52], [1.35, 0.78], [1.7, 1]], 1.7);
+  k.lib.leer = baueClip(k, 'leer', [[0, null], [4, null]], [[0, 1], [4, 1]], 4);
+  k.leerBasis = k.lib.leer.tracks.map(t => [k.model.getObjectByName(t.name.split('.')[0]), t.name.endsWith('.position') ? 'position' : 'quaternion', Array.from(t.values.slice(0, t.name.endsWith('.position') ? 3 : 4))]);   // der Mixer schreibt gleichbleibende Werte nur einmal: jedes Bild selbst zurücksetzen
+  k.lib.hammer2 = baueClip(k, 'hammer2', [[0, LUFT], [0.12, HAMMER_AUF], [0.28, HAMMER_AB], [1.0, HAMMER_AB], [1.2, LUFT]], [[0, 1], [1.2, 1]], 1.2);
+}
+
+// Grundangriffe aus den Mixamo-Clips: Treffer-Bild gemessen, Ausholen auf die Ziel-Zeit verkürzt
+const BASIS = [['jab', 'Jab (vordere Hand)', 'schlag1', 0.12, 8, ['LeftHand', 'RightHand']], ['cross', 'Cross (hintere Hand)', 'schlag2', 0.16, 12, ['LeftHand', 'RightHand']],
+  ['tritt1', 'Tritt (vorderes Bein)', 'tritt1', 0.2, 12, ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']], ['tritt2', 'Roundhouse (hinteres Bein)', 'tritt2', 0.22, 16, ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']]];
+const HAENDE = ['LeftHand', 'RightHand', 'LeftForeArm', 'RightForeArm'], FUESSE = ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg', 'LeftToeBase', 'RightToeBase'];
+
+// Trick-Liste. teile = [Clip, ab, bis]; treffer = [Teil, Clip-Zeit, Schaden]; start = Zeit bis zum Treffer in Sekunden
+const TRICKS = [
+  ...BASIS.map(([id, name, clip, start, dmg, glieder]) => { const m = META[clip] || { ab: 0, treffer: 0.35, dauer: 0.8 }, h = m.ab + m.treffer;
+    return { id, name, griff: id === 'jab' || id === 'cross' ? '👊 (abwechselnd)' : '🦶 (abwechselnd)', basis: true, teile: [[clip, Math.max(0, h - 0.4), h + 0.4]], treffer: [[0, h, dmg]], start, nach: 1.6, glieder, stand: 'gut', quelle: (TD ? '' : '') + 'Mixamo-Grundbewegung' }; }),
+  { id: 'sturm', name: 'Sturmfaust', griff: '▶ + 👊', teile: [['sturm', 0.75, 1.75]], treffer: [[0, 1.13, 14]], start: 0.2, dash: [0.75, 1.13, 4.5], glieder: HAENDE, abstand: 2.0, stand: 'aehnlich', quelle: 'A Cross Punch + Vorstoss vom Spiel' },
+  { id: 'rad', name: 'Rad', griff: '▶ + 🦶', teile: [['rad', 0.9, 3.0]], treffer: [[0, 1.63, 8], [0, 2.3, 8]], start: 0.3, nach: 1.6, weg: ['rad', 0.55], glieder: [...FUESSE, ...HAENDE], abstand: 1.7, stand: 'gut', quelle: 'Male Doing A Cartwheel' },
+  { id: 'spezial', name: 'Feuerball (Spezialangriff)', griff: '◀ + 👊', teile: [['feuerball', 1.6, 3.0]], geschoss: [[0, 2.3, '🔥', 12]], start: 0.25, abstand: 3.2, stand: 'gut', quelle: 'Street Fighter Hadouken (Bewegung)' },
+  { id: 'ansturm', name: 'Ansturm (Spezialangriff Sprint)', griff: '◀ + 👊 bei Sprint-Tieren', teile: [['ansturm', 0.3, 1.0]], treffer: [[0, 0.85, 14]], start: 0.25, dash: [0.3, 0.85, 5], glieder: ['Head', 'Spine2', 'LeftArm', 'RightArm', ...HAENDE], abstand: 2.2, stand: 'aehnlich', quelle: 'Running To Tackle (gekürzt, sonst liegt die Figur am Boden)' },
+  { id: 'rakete', name: 'Raketentritt', griff: '◀ + 🦶', teile: [['rakete', 0, 0.667]], treffer: [[0, 0.45, 12]], start: 0.24, nach: 1.4, abheben: true, hoch: true, glieder: FUESSE, abstand: 1.0, stand: 'gut', quelle: 'Flying Bicycle Kick (Höhe aus der Spiel-Physik)' },
+  { id: 'rolle', name: 'Purzelbaum', griff: '▼ + 👊', teile: [['rolle1', 1.0, 2.3, 2.2], ['rolle2', 0.2, 1.1]], treffer: [[1, 0.47, 16]], start: 0.12, nach: 1.4, weg: ['rolle1', 0.45], hoch: true, glieder: HAENDE, abstand: 2.0, stand: 'gut', quelle: 'Dive Roll From Standing + Standing Left Uppercut Punch' },
+  { id: 'feger', name: 'Bodenfeger', griff: '▼ + 🦶', teile: [['feger', 0.45, 1.6]], treffer: [[0, 0.87, 10]], start: 0.22, nach: 1.4, weg: ['feger', 0.6], umfallen: true, glieder: FUESSE, abstand: 1.3, stand: 'gut', quelle: 'Front Leg Sweep' },
+  { id: 'hammer', name: 'Himmelshammer', griff: 'in der Luft 👊', teile: [['hammer2', 0, 1.2]], treffer: [[0, 0.28, 12, 1.0]], start: 0.18, nach: 1, nurLuft: true, glieder: HAENDE, abstand: 1.0, stand: 'eigen', quelle: 'Selbst gebaut: beide Fäuste von oben nach unten' },
+  { id: 'salto', name: 'Salto-Tritt', griff: '▲ + 🦶 (am Boden)', teile: [['salto', 0.1, 2.4]], treffer: [[0, 1.33, 16]], phasen: [[0.55, 2.0], [9, 1.0]], weg: ['salto', 0.32], glieder: FUESSE, abstand: 1.9, stand: 'gut', quelle: 'Front Flip To Kick (Sprung aus der Bewegung selbst)' },
+  { id: 'bombe', name: 'Popo-Bombe', griff: 'in der Luft ▼ + 🦶', teile: [['bombe', 0, 1.7]], treffer: [[0, 0.78, 16]], sprung: [0.15, 7.2], dash: [0.15, 0.7, 1.2], umfallen: true, staub: 0.78, glieder: ['Hips', 'LeftUpLeg', 'RightUpLeg', ...FUESSE], abstand: 1.15, stand: 'eigen', quelle: 'Selbst gebaut (keine passende Mixamo-Bewegung)' },
+  { id: 'wirbel', name: 'Wirbelfaust', griff: 'Kombo 👊 👊 👊', teile: [['wirbel', 0.25, 1.9]], treffer: [[0, 0.5, 5], [0, 0.85, 5], [0, 1.2, 5], [0, 1.5, 6]], start: 0.15, nach: 1.4, glieder: HAENDE, abstand: 1.0, stand: 'gut', quelle: 'Quad Punch Combo' },
+  { id: 'muehle', name: 'Windmühle', griff: 'Kombo 🦶 👊 🦶', teile: [['muehle', 0.35, 1.6]], treffer: [[0, 0.7, 8], [0, 1.37, 10]], start: 0.2, nach: 1.6, abheben: true, weg: ['muehle', 0.4], glieder: FUESSE, abstand: 1.5, stand: 'gut', quelle: 'Flying Hurricane Kick (Höhe aus der Spiel-Physik)' },
+  { id: 'lowkick', name: 'Tiefer Tritt', griff: 'geduckt 🦶 (Grundangriff)', teile: [['lowkick', 0.3, 1.1]], treffer: [[0, 0.6, 6]], start: 0.16, nach: 1.5, glieder: FUESSE, abstand: 1.1, stand: 'gut', quelle: 'Mma Low Kick' },
+  { id: 'airkick', name: 'Sprungtritt', griff: 'in der Luft 🦶 (Grundangriff)', teile: [['airkick', 0.25, 0.9]], treffer: [[0, 0.45, 8]], start: 0.15, nurLuft: true, glieder: FUESSE, abstand: 1.1, stand: 'gut', quelle: 'Flying Sidekick From A Run (nur der Teil in der Luft)' },
+  { id: 'wurf', name: 'Wurf', griff: 'ganz nah 👊 (Grundangriff)', teile: [['wurf', 1.0, 4.6]], greifen: [0, 1.25], rand: 0.15, schadenBei: 3.4, dmgWurf: 18, start: 0.15, griffWurf: 'wurfOpfer', glieder: HAENDE, abstand: 0.75, stand: 'aehnlich', quelle: 'Shoulder Throw Aggressor + Victim (Abstand und Drehung von Hand angepasst)' },
+  { id: 'kuss', name: 'Schmatzer', griff: '💋', teile: [['kuss', 1.0, 2.6]], kuss: [[0, 1.57]], start: 0.3, rand: 0.04, nah: true, dash: [1.0, 1.6, 1.2], glieder: ['Head'], abstand: 0.9, stand: 'gut', quelle: 'Kissing A Shorter Person For A Short Period' },
+  { id: 'flugkuss', name: 'Flugkuss', griff: '▶ + 💋', teile: [['flugkuss', 2.0, 3.4]], geschoss: [[0, 2.5, '💋', 0]], start: 0.25, abstand: 3.2, stand: 'gut', quelle: 'Blowing A Kiss' },
+  { id: 'kussregen', name: 'Kussregen', griff: '◀ + 💋', teile: [['flugkuss', 1.9, 3.4]], geschoss: [[0, 2.2, '💋', 0], [0, 2.5, '💋', 0], [0, 2.8, '💋', 0]], start: 0.2, nach: 1.6, abstand: 3.2, stand: 'aehnlich', quelle: 'Blowing A Kiss, schneller, drei Küsse' },
+  { id: 'falle', name: 'Lippenstift-Falle', griff: '▼ + 💋', teile: [['falle', 0.5, 1.9]], geschoss: [[0, 0.87, '💄', 0, true]], start: 0.2, abstand: 3.0, stand: 'aehnlich', quelle: 'Throwing An Object From A Standard Pose' },
+  { id: 'schild', name: 'Herz-Schild', griff: 'in der Luft 💋', teile: [['schild', 0, 1.0], ['schild', 0, 1.0]], herz: true, stand: 'aehnlich', quelle: 'Center Block + Herz' },
+];
+// ---------- Ringer: Posen über Ziele für Hände, Füsse, Hüfte und Oberkörper (Koordinaten der Figur: [seitlich, hoch, vorne] in Metern) ----------
+const RH0 = { w: 0 }, LEER = 'leer';
+function TR_KOPIE(id) { const t = TRICKS.find(x => x.id === id); return JSON.parse(JSON.stringify({ ...t, glieder: t.glieder })); }
+const RINGER = [
+  { id: 'pranke', name: 'Prankenhieb', griff: '👊 (abwechselnd mit Jab)', basisVon: 'schlag2', start: 0.2, dmg: 13, glieder: HAENDE, stand: 'gut', quelle: 'Back Hand Cross, schwerer: mehr Schaden, etwas mehr Ausholen', panzer: false },
+  { id: 'stampftritt', name: 'Stampftritt', griff: '🦶', basisVon: 'tritt1', start: 0.24, dmg: 13, glieder: FUESSE, stand: 'gut', quelle: 'Front Snap Kick, schwerer: stösst weiter zurück' },
+  { id: 'stampfer', name: 'Stampfer', griff: 'Kombo 🦶 🦶 🦶', dauer: 1.0, beben: [[0.45, 1, 1.5, 10]], panzer: true, umfallen: true, abstand: 1.2, start: 0.45, stand: 'eigen', quelle: 'Selbst gebaut: Knie hoch, Fuss stampft, Bodenwelle nach vorne (Springen weicht aus)',
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 0, h: 1.0, LH: [0.3, 1.3, 0.2], RH: [-0.3, 1.3, 0.2], LF: [0.18, 0, 0.12], RF: [-0.18, 0, -0.12] },
+      { t: 0.32, lean: -6, h: 1.0, LH: [0.5, 1.4, 0.05], RH: [-0.5, 1.35, 0.0], LF: [0.18, 0, 0.0], RF: [-0.16, 0.62, 0.28] },
+      { t: 0.45, lean: 14, h: 0.88, LH: [0.42, 1.15, 0.25], RH: [-0.42, 1.1, 0.25], LF: [0.2, 0, -0.08], RF: [-0.18, 0, 0.38] },
+      { t: 0.75, lean: 10, h: 0.9, LH: [0.35, 1.15, 0.25], RH: [-0.35, 1.15, 0.25], LF: [0.2, 0, -0.08], RF: [-0.18, 0, 0.38] }, { t: 1.0, w: 0 }] },
+  { id: 'umarmung', name: 'Bärenumarmung', griff: '▶ + 👊 (ganz nah)', dauer: 2.5, greifen: [0, 0.24], rand: 0.12, start: 0.24, panzer: true, abstand: 0.7, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: packen, ganz an sich ziehen, hochheben und dreimal drücken (der Gegner biegt sich nach hinten), absetzen',
+    druck: [[0.85, 6], [1.25, 6], [1.65, 7]],
+    ik: [{ t: 0, w: 0 }, { t: 0.08, w: 1, lean: 8, h: 0.98, LH: [0.3, 1.25, 0.3], RH: [-0.3, 1.25, 0.3], LF: [0.2, 0, 0.18], RF: [-0.2, 0, -0.18] },
+      { t: 0.22, lean: 20, h: 0.94, LH: [0.34, 1.22, 0.62], RH: [-0.34, 1.22, 0.62] },
+      { t: 0.36, lean: 12, h: 0.95, LH: [0.06, 1.15, 0.6], RH: [-0.06, 1.15, 0.6] },
+      { t: 0.6, lean: -18, h: 0.98, LH: [0.05, 1.22, 0.55], RH: [-0.05, 1.22, 0.55] },
+      { t: 0.85, lean: -26, LH: [0.0, 1.25, 0.5], RH: [-0.0, 1.25, 0.5] }, { t: 1.05, lean: -16, LH: [0.05, 1.22, 0.55], RH: [-0.05, 1.22, 0.55] },
+      { t: 1.25, lean: -26, LH: [0.0, 1.25, 0.5], RH: [-0.0, 1.25, 0.5] }, { t: 1.45, lean: -16, LH: [0.05, 1.22, 0.55], RH: [-0.05, 1.22, 0.55] },
+      { t: 1.65, lean: -28, LH: [0.0, 1.26, 0.5], RH: [-0.0, 1.26, 0.5] },
+      { t: 2.05, lean: 12, h: 0.94, LH: [0.08, 1.12, 0.58], RH: [-0.08, 1.12, 0.58] },
+      { t: 2.25, lean: 4, h: 0.98, LH: [0.3, 1.2, 0.35], RH: [-0.3, 1.2, 0.35] }, { t: 2.5, w: 0, LF: [0.2, 0, 0.18], RF: [-0.2, 0, -0.18] }],
+    opfer: [{ t: 0.24, x: 0.52, y: 1.0, a: 0, biege: 0, LH: [0.25, 1.3, 0.3], RH: [-0.25, 1.3, 0.3], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1], z: 0 },
+      { t: 0.45, x: 0.4, y: 1.15, a: -6, biege: -40 },
+      { t: 0.6, x: 0.38, y: 1.3, a: -4, biege: -50, LH: [0.35, 1.55, -0.1], RH: [-0.35, 1.6, -0.05], LF: [0.14, 0.15, 0.2], RF: [-0.14, 0.22, 0.05], z: 1 },
+      { t: 0.85, biege: -75 }, { t: 1.05, biege: -50 }, { t: 1.25, biege: -78 }, { t: 1.45, biege: -50 }, { t: 1.65, biege: -82, z: 1 },
+      { t: 2.05, x: 0.5, y: 1.0, a: 0, biege: -15, LH: [0.22, 1.25, 0.25], RH: [-0.22, 1.25, 0.25], LF: [0.15, 0, 0.12], RF: [-0.15, 0, -0.12], z: 0 },
+      { t: 2.45, x: 0.75, y: 1.0, a: -6, biege: 0 }] },
+  { id: 'heben', name: 'Hochheben mit Bauchklatscher', griff: '▲ + 👊 (ganz nah)', dauer: 3.0, greifen: [0, 0.24], rand: 0.12, start: 0.24, panzer: true, abstand: 0.7, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: packen, über den Kopf stemmen, auf den Boden klatschen; Aufstehen mit Mixamo «Getting Up From Back»',
+    druck: [[1.56, 20, 'aufprall']],
+    ik: [{ t: 0, w: 0 }, { t: 0.08, w: 1, lean: 10, h: 0.96, LH: [0.3, 1.2, 0.3], RH: [-0.3, 1.2, 0.3], LF: [0.22, 0, 0.18], RF: [-0.22, 0, -0.2] },
+      { t: 0.22, lean: 30, h: 0.82, LH: [0.14, 0.98, 0.56], RH: [-0.14, 0.98, 0.56] },
+      { t: 0.6, lean: -4, h: 0.92, LH: [0.16, 1.5, 0.32], RH: [-0.16, 1.5, 0.32] },
+      { t: 0.98, lean: -6, h: 1.0, LH: [0.2, 1.95, 0.08], RH: [-0.2, 1.95, 0.08] },
+      { t: 1.3, lean: -8, h: 1.0, LH: [0.22, 1.97, 0.05], RH: [-0.22, 1.97, 0.05] },
+      { t: 1.42, lean: 18, h: 0.95, LH: [0.2, 1.75, 0.62], RH: [-0.2, 1.75, 0.62] },
+      { t: 1.56, lean: 45, h: 0.78, LH: [0.2, 0.6, 0.85], RH: [-0.2, 0.6, 0.85] },
+      { t: 2.1, lean: 30, h: 0.82, LH: [0.2, 0.6, 0.7], RH: [-0.2, 0.6, 0.7] },
+      { t: 2.6, lean: 6, h: 0.97, LH: [0.3, 1.25, 0.3], RH: [-0.3, 1.25, 0.3] }, { t: 3.0, w: 0, LF: [0.22, 0, 0.18], RF: [-0.22, 0, -0.2] }],
+    opfer: [{ t: 0.24, x: 0.6, y: 1.0, a: 0, LH: [0.25, 1.3, 0.3], RH: [-0.25, 1.3, 0.3], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1], z: 0 },
+      { t: 0.6, x: 0.42, y: 1.5, a: 70, LH: [0.3, 1.4, 0.2], RH: [-0.3, 1.4, 0.25], LF: [0.15, 0.1, 0.2], RF: [-0.15, 0.15, 0.0], z: 1 },
+      { t: 0.98, x: -0.16, y: 1.95, a: 90 }, { t: 1.3, x: -0.16, y: 1.97, a: 92 }, { t: 1.42, x: 0.75, y: 1.98, a: 90 },
+      { t: 1.56, x: 1.2, y: 0.2, a: 90, LH: [0.4, 1.45, 0.15], RH: [-0.4, 1.45, 0.15], LF: [0.2, 0.0, 0.15], RF: [-0.2, 0.05, 0.1], z: 0 },
+      { t: 1.66, y: 0.3 }, { t: 1.78, y: 0.19 }, { t: 2.3, x: 1.2, y: 0.19, a: 90 },
+      { t: 2.95, x: 1.2, y: 0.19, a: 90 }] },
+  { id: 'sumo', name: 'Sumo-Schub', griff: 'Kombo 👊 👊 👊', dauer: 1.9, panzer: true, schieben: 2.6, start: 0.26, abstand: 0.95, glieder: HAENDE, dash: [0.12, 1.45, 1.1], stand: 'eigen', quelle: 'Selbst gebaut: tiefer, breiter Stand, viermal mit der flachen Hand schieben',
+    treffer: [[0, 0.26, 6], [0, 0.6, 6], [0, 0.94, 6], [0, 1.3, 9]],
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 16, h: 0.86, LH: [0.24, 1.25, 0.3], RH: [-0.24, 1.25, 0.3], LF: [0.26, 0, 0.3], RF: [-0.26, 0, -0.3] },
+      { t: 0.26, RH: [-0.16, 1.3, 0.76], LH: [0.24, 1.22, 0.22] }, { t: 0.43, RH: [-0.24, 1.22, 0.24], LH: [0.2, 1.25, 0.35] },
+      { t: 0.6, LH: [0.16, 1.3, 0.76], RH: [-0.24, 1.22, 0.22] }, { t: 0.77, LH: [0.24, 1.22, 0.24], RH: [-0.2, 1.25, 0.35] },
+      { t: 0.94, RH: [-0.16, 1.3, 0.76], LH: [0.24, 1.22, 0.22] }, { t: 1.11, RH: [-0.24, 1.22, 0.24], LH: [0.2, 1.25, 0.3] },
+      { t: 1.3, lean: 24, LH: [0.14, 1.3, 0.8], RH: [-0.14, 1.3, 0.8] }, { t: 1.6, lean: 12, LH: [0.24, 1.25, 0.32], RH: [-0.24, 1.25, 0.32] }, { t: 1.9, w: 0, LF: [0.26, 0, 0.3], RF: [-0.26, 0, -0.3] }] },
+  { id: 'erdbeben', name: 'Erdbeben-Stampfer', griff: '▲ + 🦶', dauer: 1.6, panzer: true, sprung: [0.2, 5.2], staub: 0.9, umfallen: true, abstand: 1.3, beben: [[0.9, 1, 2.3, 12], [0.9, -1, 2.3, 12]], start: 0.7, stand: 'eigen', quelle: 'Selbst gebaut: hoch springen, mit beiden Füssen landen, Bodenwelle nach beiden Seiten',
+    ik: [{ t: 0, w: 0 }, { t: 0.18, w: 1, lean: 20, h: 0.78, LH: [0.3, 0.75, 0.35], RH: [-0.3, 0.75, 0.35], LF: [0.24, 0, 0.1], RF: [-0.24, 0, -0.1] },
+      { t: 0.32, lean: -6, h: 1.0, LH: [0.26, 2.0, 0.1], RH: [-0.26, 2.0, 0.1], LF: [0.2, 0.45, 0.2], RF: [-0.2, 0.45, 0.1] },
+      { t: 0.88, lean: 0, h: 1.0, LH: [0.28, 1.95, 0.12], RH: [-0.28, 1.95, 0.12], LF: [0.24, 0.2, 0.15], RF: [-0.24, 0.2, -0.05] },
+      { t: 0.9, lean: 34, h: 0.72, LH: [0.32, 0.55, 0.45], RH: [-0.32, 0.55, 0.45], LF: [0.3, 0, 0.22], RF: [-0.3, 0, -0.22] },
+      { t: 1.25, lean: 24, h: 0.8, LH: [0.32, 0.65, 0.42], RH: [-0.32, 0.65, 0.42] }, { t: 1.6, w: 0, LF: [0.24, 0, 0.12], RF: [-0.24, 0, -0.12] }] },
+];
+for (const r of RINGER) {
+  r.ringer = true;
+  if (r.basisVon) { const m = META[r.basisVon] || { ab: 0, treffer: 0.35 }, h = m.ab + m.treffer; Object.assign(r, { basis: true, teile: [[r.basisVon, Math.max(0, h - 0.45), h + 0.45]], treffer: [[0, h, r.dmg]], nach: 1.4, abstand: r.basisVon === 'tritt1' ? 1.0 : 0.85 }); }
+  else r.teile = [[LEER, 0, r.dauer, 1]];
+  if (r.greifen) r.griffWurf = 'halten';
+}
+// Vorhandene Züge, die die Ringer behalten: Schulterwurf und Rammstoss (Ansturm)
+Object.assign(TRICKS.find(t => t.id === 'wurf'), { name: 'Schulterwurf', ringer: true, panzer: true });
+Object.assign(TRICKS.find(t => t.id === 'ansturm'), { name: 'Rammstoss (Spezialangriff)', griff: '◀ + 👊', ringer: true, panzer: true, quelle: 'Running To Tackle: mit Schulter oder Kopf voran' });
+TRICKS.push(...RINGER);
+const mitte = (clip, vor = 0.4, nach = 0.4) => { const m = META[clip] || { ab: 0, treffer: 0.35 }, h = m.ab + m.treffer; return [h, [clip, Math.max(0, h - vor), h + nach]]; };
+const grund = (id, name, griff, clip, start, dmg, glieder, extra = {}) => { const [h, teil] = mitte(clip); return { id, name, griff, basis: true, teile: [teil], treffer: [[0, h, dmg]], start, nach: 1.5, glieder, stand: 'gut', ...extra }; };
+const BEIN = FUESSE;
+const STIL_ZUEGE = [
+  // ----- Kickboxer: Tritte mit Reichweite -----
+  grund('fronttritt', 'Fronttritt', '🦶 (abwechselnd)', 'tritt1', 0.2, 11, BEIN, { abstand: 1.15, quelle: 'Front Snap Kick: hält den Gegner auf Abstand', schieben: 2.2 }),
+  grund('rundtritt', 'Rundtritt', '🦶 (abwechselnd)', 'tritt2', 0.22, 14, BEIN, { abstand: 1.05, quelle: 'Roundhouse Kick' }),
+  { id: 'huftritt', name: 'Huf-Tritt nach hinten', griff: '◀ + 🦶', dauer: 1.1, start: 0.34, abstand: 1.05, glieder: BEIN, schieben: 3, stand: 'eigen', quelle: 'Selbst gebaut: umdrehen, nach vorne beugen, hinteres Bein schlägt nach hinten aus (wie ein Esel)',
+    treffer: [[0, 0.34, 16, 0.46]],
+    ik: [{ t: 0, w: 0, dreh: 0 }, { t: 0.12, w: 1, dreh: 100, lean: 15, h: 1.0, LH: [0.3, 1.2, 0.3], RH: [-0.3, 1.2, 0.3], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1] },
+      { t: 0.24, dreh: 180, lean: 55, h: 0.95, LH: [0.2, 0.85, 0.45], RH: [-0.2, 0.85, 0.45], LF: [0.14, 0, 0.12], RF: [-0.15, 0.45, -0.2] },
+      { t: 0.34, lean: 66, RF: [-0.14, 1.0, -1.15] }, { t: 0.5, lean: 60, RF: [-0.14, 0.95, -1.05] },
+      { t: 0.68, lean: 25, RF: [-0.15, 0.1, -0.15] }, { t: 0.88, dreh: 0, lean: 5, h: 1.0, LH: [0.3, 1.2, 0.3], RH: [-0.3, 1.2, 0.3], LF: [0.15, 0, 0.12], RF: [-0.15, 0, -0.12] }, { t: 1.1, w: 0 }] },
+  { id: 'axtkick', name: 'Axt-Tritt', griff: '▲ + 🦶', dauer: 1.0, start: 0.36, abstand: 0.75, rand: 0.05, glieder: BEIN, stand: 'eigen', quelle: 'Selbst gebaut: gestrecktes Bein hoch über den Kopf, Ferse saust nach unten',
+    treffer: [[0, 0.36, 15, 0.5]],
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 0, h: 1.0, LH: [0.3, 1.3, 0.25], RH: [-0.3, 1.3, 0.25], LF: [0.15, 0, -0.05], RF: [-0.15, 0, -0.1] },
+      { t: 0.28, lean: -18, RF: [-0.14, 1.95, 0.45], LH: [0.4, 1.2, -0.05], RH: [-0.4, 1.25, 0.0] },
+      { t: 0.42, lean: 12, RF: [-0.14, 1.0, 0.85] }, { t: 0.56, lean: 10, RF: [-0.15, 0.08, 0.6] },
+      { t: 0.8, lean: 4, LH: [0.3, 1.3, 0.25], RH: [-0.3, 1.3, 0.25], LF: [0.15, 0, -0.05], RF: [-0.15, 0, 0.25] }, { t: 1.0, w: 0 }] },
+  { id: 'geweih', name: 'Geweihstoss', griff: '▶ + 👊', dauer: 1.05, start: 0.34, abstand: 1.5, glieder: ['Head', 'Neck', 'HeadTopEnd'], dash: [0.12, 0.38, 4.2], schieben: 3.2, panzer: true, stand: 'eigen', quelle: 'Selbst gebaut: Kopf runter, mit Hörnern oder Geweih voran stossen (ein Jab hält ihn nicht auf)',
+    treffer: [[0, 0.34, 12, 0.46]],
+    ik: [{ t: 0, w: 0 }, { t: 0.12, w: 1, lean: 45, h: 0.9, LH: [0.3, 0.9, -0.25], RH: [-0.3, 0.9, -0.25], LF: [0.15, 0, 0.3], RF: [-0.15, 0, -0.35] },
+      { t: 0.34, lean: 72, h: 0.85, LF: [0.15, 0, 0.5], RF: [-0.15, 0.1, -0.5] }, { t: 0.55, lean: 60 },
+      { t: 0.85, lean: 10, h: 1.0, LH: [0.3, 1.3, 0.25], RH: [-0.3, 1.3, 0.25], LF: [0.15, 0, 0.12], RF: [-0.15, 0, -0.12] }, { t: 1.05, w: 0 }] },
+  { id: 'doppeltritt', name: 'Doppeltritt', griff: 'Kombo 🦶 🦶 🦶', teile: [mitte('tritt1', 0.3, 0.2)[1], mitte('tritt2', 0.3, 0.4)[1]], treffer: [[0, mitte('tritt1')[0], 9], [1, mitte('tritt2')[0], 12]], start: 0.18, nach: 1.6, abstand: 1.05, dash: [0, 0.5, 1.6], glieder: BEIN, stand: 'gut', quelle: 'Front Snap Kick + Roundhouse Kick direkt hintereinander' },
+  { id: 'weitsprung', name: 'Weitsprung-Tritt', griff: '▶ + 🦶', teile: [['airkick', 0.2, 0.95, 1.1]], treffer: [[0, 0.45, 13, 0.8]], sprung: [0.0, 5.4], leicht: true, dash: [0.0, 0.9, 3.0], start: 0.3, abstand: 2.0, glieder: BEIN, stand: 'gut', quelle: 'Flying Sidekick: weiter Sprung mit gestrecktem Bein' },
+  // ----- Kung-Fu: schnelle Serien, Krallen, Ausweichen -----
+  { id: 'kralle', name: 'Krallenhieb', griff: '▶ + 👊', dauer: 0.75, start: 0.2, abstand: 0.82, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: Pfote von oben schräg nach unten',
+    treffer: [[0, 0.2, 10, 0.32]],
+    ik: [{ t: 0, w: 0 }, { t: 0.08, w: 1, lean: -8, h: 0.95, RH: [-0.3, 1.8, 0.05], LH: [0.3, 1.25, 0.3], LF: [0.15, 0, 0.2], RF: [-0.15, 0, -0.2] },
+      { t: 0.2, lean: 18, RH: [-0.1, 1.35, 0.75] }, { t: 0.32, lean: 22, RH: [0.05, 0.95, 0.55] }, { t: 0.75, w: 0 }] },
+  { ...TR_KOPIE('wirbel'), id: 'krallenwirbel', name: 'Krallenwirbel', griff: 'Kombo 👊 👊 👊', teile: [['wirbel', 0.25, 1.9, 1.35]], dash: [0.3, 1.7, 1.5], start: 0.12, quelle: 'Quad Punch Combo, schneller' },
+  { id: 'ausweichen', name: 'Ausweichen und Konter', griff: '◀ + 👊', dauer: 1.3, konter: [0.05, 0.6, 0.62], dash: [0.76, 0.92, 2.6], start: 0.85, abstand: 0.95, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: lauern; greift der Gegner an, weicht die Figur nach hinten aus und schlägt mit der flachen Hand zurück',
+    treffer: [[0, 0.88, 16, 1.02]],
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: -6, h: 0.9, LH: [0.2, 1.45, 0.45], RH: [-0.25, 1.2, 0.25], LF: [0.15, 0, 0.3], RF: [-0.15, 0, -0.3] },
+      { t: 0.6, lean: -6 }, { t: 0.62, lean: -32, h: 0.86, LH: [0.3, 1.35, 0.1], RH: [-0.3, 1.1, 0.0] }, { t: 0.76, lean: -30 },
+      { t: 0.88, lean: 20, h: 0.92, RH: [-0.08, 1.35, 0.85], LH: [0.25, 1.2, 0.15], LF: [0.15, 0, 0.45] }, { t: 1.05, lean: 12 }, { t: 1.3, w: 0 }] },
+  { id: 'faechertritt', name: 'Fächer-Tritte', griff: 'Kombo 🦶 🦶 🦶', dauer: 1.3, dash: [0.3, 0.85, 1.3], start: 0.24, abstand: 1.0, glieder: BEIN, stand: 'eigen', quelle: 'Selbst gebaut: drei schnelle Tritte mit demselben Bein, tief, mittel, hoch',
+    treffer: [[0, 0.24, 5, 0.34], [0, 0.52, 6, 0.62], [0, 0.82, 9, 0.94]],
+    ik: [{ t: 0, w: 0 }, { t: 0.08, w: 1, lean: -4, h: 0.95, LH: [0.3, 1.3, 0.25], RH: [-0.3, 1.3, 0.25], LF: [0.15, 0, -0.1], RF: [-0.15, 0, -0.15] },
+      { t: 0.24, RF: [-0.14, 0.3, 1.0] }, { t: 0.38, RF: [-0.15, 0.45, 0.3] }, { t: 0.52, lean: -14, RF: [-0.14, 0.95, 1.05] }, { t: 0.66, RF: [-0.15, 0.7, 0.3] },
+      { t: 0.82, lean: -26, RF: [-0.14, 1.45, 0.92] }, { t: 1.0, lean: -5, RF: [-0.15, 0, 0.0] }, { t: 1.3, w: 0 }] },
+  { id: 'kranich', name: 'Kranich-Sprungtritt', griff: '▲ + 🦶', dauer: 1.3, sprung: [0.45, 4.6], leicht: true, dash: [0.45, 0.8, 2.2], start: 0.62, abstand: 1.3, glieder: BEIN, stand: 'eigen', quelle: 'Selbst gebaut: auf einem Bein mit erhobenen Armen, dann Sprung mit Tritt nach oben',
+    treffer: [[0, 0.62, 14, 0.8]],
+    ik: [{ t: 0, w: 0 }, { t: 0.12, w: 1, lean: -2, h: 1.0, LH: [0.55, 1.75, 0.05], RH: [-0.55, 1.75, 0.05], LF: [0.12, 0, 0.0], RF: [-0.14, 0.55, 0.25] },
+      { t: 0.42, h: 0.92, LH: [0.6, 1.8, 0.0], RH: [-0.6, 1.8, 0.0] }, { t: 0.5, LF: [0.12, 0.4, 0.15], RF: [-0.14, 0.4, 0.2] },
+      { t: 0.62, lean: -18, RF: [-0.12, 1.35, 0.85], LF: [0.14, 0.45, 0.0], LH: [0.45, 1.5, 0.1], RH: [-0.45, 1.4, -0.1] }, { t: 0.85, lean: -5, RF: [-0.15, 0.3, 0.3] }, { t: 1.3, w: 0 }] },
+  // ----- Flitzer: klein und schnell -----
+  grund('flinkfaust', 'Flinkfaust', '👊', 'schlag1', 0.08, 5, HAENDE, { abstand: 0.7, quelle: 'Jab, sehr schnell, wenig Schaden', nach: 2 }),
+  { ...TR_KOPIE('lowkick'), id: 'knoechel', name: 'Knöcheltritt', griff: '🦶', basis: true, abstand: 0.85, start: 0.12, quelle: 'Mma Low Kick, schnell', treffer: [[0, 0.6, 5]] },
+  { id: 'durchtauchen', name: 'Durchtauchen', griff: '▶ + 👊', teile: [['rolle1', 1.0, 2.3, 2.4], mitte('schlag1', 0.3, 0.35)[1]], treffer: [[1, mitte('schlag1')[0], 8]], durch: true, drehVor: 1, weg: ['rolle1', 0.75], start: 0.1, abstand: 0.8, glieder: HAENDE, stand: 'gut', quelle: 'Dive Roll: unter dem Gegner durch, dann von hinten ein Jab' },
+  { id: 'eingraben', name: 'Eingraben', griff: '▲ + 🦶', teile: [[LEER, 0, 1.25, 1], ['rolle2', 0.25, 1.1]], ikTeil: 0, graben: [0.25, 1.22], treffer: [[1, 0.47, 14]], hoch: true, start: 0.1, abstand: 1.6, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: eingraben, unter dem Boden zum Gegner, auftauchen mit Aufwärtshaken (Standing Uppercut)',
+    ik: [{ t: 0, w: 0, sink: 0 }, { t: 0.15, w: 1, lean: 35, h: 0.45, LH: [0.15, 0.15, 0.35], RH: [-0.15, 0.2, 0.4], LF: [0.12, 0, 0.1], RF: [-0.12, 0, -0.1], sink: 0 },
+      { t: 0.25, LH: [0.15, 0.05, 0.4], RH: [-0.15, 0.3, 0.3] }, { t: 0.5, sink: 1.05 }, { t: 1.05, sink: 1.05 }, { t: 1.22, sink: 0, lean: 15, h: 0.55 }, { t: 1.25, w: 1 }] },
+  { id: 'kitzeln', name: 'Kitzel-Attacke', griff: '◀ + 👊 (ganz nah)', dauer: 1.5, lachen: true, dash: [0.3, 1.2, 0.6], start: 0.3, abstand: 0.62, glieder: HAENDE, rand: 0.04, stand: 'eigen', quelle: 'Selbst gebaut: blitzschnelle Finger am Bauch, der Gegner muss lachen',
+    treffer: [[0, 0.3, 2, 0.42], [0, 0.5, 2, 0.62], [0, 0.7, 2, 0.82], [0, 0.9, 2, 1.02], [0, 1.1, 3, 1.22]],
+    ik: [{ t: 0, w: 0 }, { t: 0.12, w: 1, lean: 12, h: 0.78, LH: [0.15, 0.85, 0.35], RH: [-0.15, 0.85, 0.35], LF: [0.12, 0, 0.12], RF: [-0.12, 0, -0.12], z: 0 },
+      { t: 0.28, LH: [0.1, 0.92, 0.5], RH: [-0.1, 0.85, 0.5], z: 1.4 }, { t: 1.22, z: 1.4 }, { t: 1.3, z: 0 }, { t: 1.5, w: 0 }] },
+  { id: 'flitzhagel', name: 'Flitzer-Hagel', griff: 'Kombo 👊 👊 👊', teile: [mitte('schlag1', 0.25, 0.15)[1].concat([1.5]), mitte('schlag1', 0.2, 0.15)[1].concat([1.5]), mitte('schlag1', 0.2, 0.35)[1].concat([1.4])], treffer: [[0, mitte('schlag1')[0], 4], [1, mitte('schlag1')[0], 4], [2, mitte('schlag1')[0], 6]], dash: [0, 9, 1.6], start: 0.1, abstand: 1.2, glieder: HAENDE, stand: 'gut', quelle: 'Jab dreimal ganz schnell, dabei nach vorne flitzen' },
+  // ----- Luftkämpfer: Flügel und Luft -----
+  { id: 'fluegelschlag', name: 'Flügelschlag', griff: '◀ + 👊', dauer: 0.9, geschoss: [[0, 0.32, '🌬️', 5, false, 2.6]], schieben: 3, start: 0.32, abstand: 2.0, stand: 'eigen', quelle: 'Selbst gebaut: Arme und Flügel schlagen nach vorne, ein Windstoss schiebt den Gegner weg',
+    ik: [{ t: 0, w: 0 }, { t: 0.14, w: 1, lean: -15, h: 0.98, LH: [0.65, 1.75, -0.3], RH: [-0.65, 1.75, -0.3], LF: [0.15, 0, 0.15], RF: [-0.15, 0, -0.2], fl: 1 },
+      { t: 0.32, lean: 18, LH: [0.3, 1.2, 0.65], RH: [-0.3, 1.2, 0.65], fl: -1 }, { t: 0.6, lean: 10 }, { t: 0.9, w: 0, fl: 0 }] },
+  { id: 'schweben', name: 'Schweben', griff: '▲ + 👊', dauer: 2.0, sprung: [0.12, 6.2], leicht: true, schweben: [0.5, 1.75], geschoss: [[0, 0.9, '🌬️', 5, false, 2.6], [0, 1.35, '🌬️', 5, false, 2.6]], schieben: 2.5, start: 0.9, abstand: 2.2, stand: 'eigen', quelle: 'Selbst gebaut: hoch fliegen, kurz in der Luft stehen, mit den Flügeln Windstösse nach vorne schicken',
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 15, h: 0.85, LH: [0.4, 1.0, 0.2], RH: [-0.4, 1.0, 0.2], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1] },
+      { t: 0.35, lean: -4, h: 1.0, LH: [0.65, 1.55, -0.1], RH: [-0.65, 1.55, -0.1], LF: [0.12, 0.25, 0.1], RF: [-0.12, 0.2, -0.05] },
+      { t: 0.8, LH: [0.65, 1.75, -0.25], RH: [-0.65, 1.75, -0.25] }, { t: 0.9, LH: [0.3, 1.25, 0.6], RH: [-0.3, 1.25, 0.6] }, { t: 1.25, LH: [0.65, 1.75, -0.25], RH: [-0.65, 1.75, -0.25] }, { t: 1.35, LH: [0.3, 1.25, 0.6], RH: [-0.3, 1.25, 0.6] },
+      { t: 1.75, LH: [0.5, 1.5, 0.0], RH: [-0.5, 1.5, 0.0], LF: [0.15, 0.1, 0.12], RF: [-0.15, 0.1, -0.1] }, { t: 2.0, w: 0 }] },
+  { id: 'sturzflug', name: 'Sturzflug', griff: '▲ + 🦶', dauer: 1.6, sprung: [0.12, 7.2], leicht: true, schweben: [0.5, 0.72], sturz: [0.72, -5.5], dash: [0.4, 1.5, 3.2], start: 0.85, abstand: 1.6, glieder: BEIN, umfallen: true, stand: 'eigen', quelle: 'Selbst gebaut: hoch fliegen, kurz stehen, dann schräg nach unten mit den Füssen voran',
+    treffer: [[0, 0.74, 16, 1.5]],
+    ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 15, h: 0.85, LH: [0.4, 1.0, 0.2], RH: [-0.4, 1.0, 0.2], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1] },
+      { t: 0.4, lean: -5, h: 1.0, LH: [0.65, 1.7, -0.2], RH: [-0.65, 1.7, -0.2], LF: [0.12, 0.35, 0.15], RF: [-0.12, 0.3, 0.0] },
+      { t: 0.72, lean: -25, LH: [0.55, 1.6, -0.45], RH: [-0.55, 1.6, -0.45], LF: [0.14, 0.15, 0.7], RF: [-0.14, 0.45, 0.35] }, { t: 1.5, lean: -25 }, { t: 1.6, w: 0 }] },
+  { id: 'luftwirbel', name: 'Luftwirbel', griff: 'Kombo 👊 👊 👊', dauer: 1.15, sprung: [0.04, 4.0], leicht: true, dash: [0.22, 0.82, 1.3], schweben: [0.28, 0.8], start: 0.34, abstand: 0.9, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: in der Luft zweimal um sich selbst drehen, Arme und Flügel weit ausgestreckt',
+    treffer: [[0, 0.34, 7, 0.48], [0, 0.62, 7, 0.76]],
+    ik: [{ t: 0, w: 0, dreh: 0 }, { t: 0.06, w: 1, lean: 10, h: 0.88, LH: [0.4, 1.1, 0.2], RH: [-0.4, 1.1, 0.2], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1], dreh: 0 },
+      { t: 0.22, lean: 0, h: 1.0, LH: [0.8, 1.1, 0.1], RH: [-0.8, 1.1, 0.1], LF: [0.12, 0.2, 0.05], RF: [-0.12, 0.2, -0.05] }, { t: 0.82, dreh: 720 }, { t: 1.15, w: 0, dreh: 720 }] },
+];
+if (SD && SD.messung.duckRunter) {}
+for (const r of STIL_ZUEGE) if (!r.teile) r.teile = [[LEER, 0, r.dauer, 1]];
+TRICKS.push(...STIL_ZUEGE);
+// ---------- Mixamo-Bewegungen statt selbst gebauter Posen (wo es eine passende gibt) ----------
+const MX = SD ? SD.messung : {};
+const ersetze = (id, neu) => { const t = TRICKS.find(x => x.id === id); if (!t || !SD) return; for (const f of ['ik', 'ikTeil', 'dauer', 'graben']) delete t[f]; Object.assign(t, neu, { stand: neu.stand || 'gut' }); };
+ersetze('stampfer', { teile: [['stomp', 0.3, 1.75, 1.4]], beben: [[MX.stomp.zeit, 1, 1.5, 10]], start: null, quelle: 'Mixamo «Stomp» (Hard Floor Stomp), dazu die Bodenwelle' });
+ersetze('erdbeben', { teile: [['mutantsprung', 0.25, 2.6, 1.25]], weg: ['mutantsprung', 0.45], halteAbstand: 0.85, abstand: 1.9, beben: [[1.6, 1, 2.3, 12], [1.6, -1, 2.3, 12]], sprung: null, staub: null, start: null, quelle: 'Mixamo «Mutant Jump Attack» (Sprung und Aufprall), dazu Bodenwellen nach beiden Seiten' });
+ersetze('sumo', { teile: [['push', 1.0, 3.0, 1.15]], treffer: [[0, 1.25, 6, 1.45], [0, 1.75, 6, 1.95], [0, 2.25, 6, 2.45], [0, 2.75, 9, 2.95]], dash: [1.0, 3.0, 1.0], start: 0.2, stand: 'aehnlich', quelle: 'Mixamo «Push» (schwere Last schieben), mit Schub-Treffern' });
+ersetze('huftritt', { name: 'Drehtritt nach hinten', teile: [['spinback', 0.35, 1.8]], treffer: [[0, MX.spinback.zeit, 16]], start: 0.3, nach: 1.4, abstand: 1.0, quelle: 'Mixamo «Mma Spinning Back Kick»: umdrehen, Ferse nach hinten' });
+ersetze('axtkick', { name: 'Hoher Tritt', teile: [['highkick', 0.3, 1.6]], treffer: [[0, MX.highkick.zeit, 15]], start: 0.24, nach: 1.4, abstand: 1.0, rand: 0, quelle: 'Mixamo «Mma High Kick» (einen echten Axt-Tritt gibt es nicht)' });
+ersetze('geweih', { teile: [['kopfstoss', 0.25, 1.5]], treffer: [[0, MX.kopfstoss.zeit, 12]], dash: [0.3, MX.kopfstoss.zeit, 3.0], start: 0.26, nach: 1.4, abstand: 1.0, quelle: 'Mixamo «Headbutt» mit Schritt, dazu ein Anlauf (ein Jab hält ihn nicht auf)' });
+ersetze('kralle', { teile: [['mutantswipe', 0.7, 2.0]], treffer: [[0, MX.mutantswipe.zeit, 10]], start: 0.2, nach: 1.5, abstand: 0.9, quelle: 'Mixamo «Mutant Swiping» (Hieb mit der Pfote)' });
+ersetze('ausweichen', { teile: [[LEER, 0, 0.6, 1], ['ausweich', 0.25, 0.95, 1.6], ['palm', 1.7, 2.5, 1.2]], ikTeil: 0, konterTeil: true, konter: [0.05, 0.6, 0], treffer: [[2, MX.palm.zeit, 16]], dash: [0, 9, 0], start: null, quelle: 'Lauern (selbst gebaut), dann Mixamo «Dodging» (Boxing Dodge Retreat) und «Uppercut Jab» mit Handballenstoss' });
+ersetze('faechertritt', { teile: [['lowkick', 0.35, 0.85, 1.5], ['midkick', 0.4, 0.9, 1.5], ['highkick', 0.45, 1.3, 1.4]], treffer: [[0, 0.6, 5], [1, MX.midkick.zeit, 6], [2, MX.highkick.zeit, 9]], dash: [0, 9, 0.25], abstand: 1.2, start: 0.16, quelle: 'Mixamo «Mma Low Kick», «Mma Medium Kick» und «Mma High Kick» direkt hintereinander' });
+ersetze('kranich', { name: 'Sichel-Sprungtritt', teile: [['crescent', 0.55, 2.4, 1.2]], treffer: [[0, MX.crescent.zeit, 14]], sprung: null, leicht: null, dash: [0.9, 1.4, 1.2], start: null, quelle: 'Mixamo «Inside Crescent Kick»: Sprung mit Drehung und Tritt (einen Kranich-Tritt gibt es nicht)' });
+ersetze('schweben', { teile: [['schweben2', 0, 2.0, 1]], ikTeil: 0, ik: [{ t: 0, w: 0 }, { t: 0.3, w: 1, LH: [0.65, 1.6, -0.15], RH: [-0.65, 1.6, -0.15] }, { t: 0.8, LH: [0.65, 1.75, -0.25], RH: [-0.65, 1.75, -0.25] }, { t: 0.9, LH: [0.3, 1.25, 0.6], RH: [-0.3, 1.25, 0.6] }, { t: 1.25, LH: [0.65, 1.75, -0.25], RH: [-0.65, 1.75, -0.25] }, { t: 1.35, LH: [0.3, 1.25, 0.6], RH: [-0.3, 1.25, 0.6] }, { t: 1.9, w: 0 }], stand: 'aehnlich', quelle: 'Mixamo «Floating» (Beine strampeln in der Luft), Arme schlagen wie Flügel (selbst gebaut)' });
+ersetze('sturzflug', { teile: [[LEER, 0, 0.72, 1], ['fliegen', 0, 2.6, 1]], ikTeil: 0, glieder: [...HAENDE, 'Head'], landClip: ['hartland', 0.75], halteAbstand: 0.6, name: 'Sturzflug', schweben: [0.5, 0.72, 0], sturz: [0, -5, 1], dash: [0, 2.6, 6, 1], stand: 'aehnlich', quelle: 'Aufsteigen selbst gebaut, dann Mixamo «Flying» (waagrecht wie ein Superheld) und «Hard Landing»',
+  treffer: [[1, 0, 16, 2.6]], ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 15, h: 0.85, LH: [0.4, 1.0, 0.2], RH: [-0.4, 1.0, 0.2], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1] }, { t: 0.4, lean: -5, h: 1.0, LH: [0.65, 1.7, -0.2], RH: [-0.65, 1.7, -0.2], LF: [0.12, 0.35, 0.15], RF: [-0.12, 0.3, 0.0] }, { t: 0.72, lean: 20 }] });
+ersetze('luftwirbel', { teile: [['fallen', 0, 0.69, 0.6]], ik: [{ t: 0, w: 0, dreh: 0 }, { t: 0.04, w: 1, dreh: 0 }, { t: 0.5, dreh: 720 }, { t: 0.69, w: 1, dreh: 720 }], treffer: [[0, 0.2, 7, 0.28], [0, 0.38, 7, 0.46]], start: null, stand: 'aehnlich', quelle: 'Mixamo «Falling Idle» (Arme weit offen), selbst gebaut gedreht' });
+// ---------- Ducken (▼ halten) und je ein Faust- und Fusshieb aus der Hocke (Mixamo) ----------
+const HOCKE_IK = [{ t: 0, w: 1, h: 0.6, lean: 14, LF: [0.22, 0, 0.3], RF: [-0.22, 0, -0.3] }];   // Beine bleiben in der Hocke, der Oberkörper macht den Mixamo-Schlag
+const geduckt = (id, name, griff, clip, dmg, art, extra = {}) => { const m = SD && SD.messung[clip]; if (!m || !m.zeit) return null; const h = m.zeit;
+  return { id, name, griff, geduckt: true, teile: [[clip, Math.max(0, h - 0.45), Math.min(m.dauer, h + 0.5)]], treffer: [[0, h, dmg]], start: art === 'faust' ? 0.16 : 0.22, nach: 1.5, glieder: art === 'faust' ? HAENDE : FUESSE, abstand: art === 'faust' ? 0.85 : 1.1, ...(art === 'faust' ? { ik: HOCKE_IK } : { umfallen: true }), stand: 'gut', ...extra }; };
+const DUCK = SD && SD.clips.duckIdle ? {
+  ringer: [geduckt('d_ringer_f', 'Knie-Hieb (geduckt)', '▼ + 👊', 'fKnie', 10, 'faust', { quelle: 'Mixamo «Body Punch To The Knee», Beine in der Hocke' }), { ...TR_KOPIE('feger'), id: 'd_ringer_t', name: 'Fege-Tritt (geduckt)', griff: '▼ + 🦶', geduckt: true, quelle: 'Mixamo «Front Leg Sweep»' }],
+  kickboxer: [geduckt('d_kick_f', 'Tiefer Jab (geduckt)', '▼ + 👊', 'fBodyjab', 8, 'faust', { abstand: 0.72, quelle: 'Mixamo «Boxing Body Jab Cross Short», Beine in der Hocke' }), geduckt('d_kick_t', 'Dreh-Fegetritt (geduckt)', '▼ + 🦶', 't360', 11, 'tritt', { quelle: 'Mixamo «360 Leg Sweep Kick»' })],
+  kungfu: [geduckt('d_kf_f', 'Aufwärtshaken aus der Hocke', '▼ + 👊', 'fUpper', 11, 'faust', { hoch: true, abstand: 0.68, quelle: 'Mixamo «Boxing Lead Hand Uppercut», Beine in der Hocke' }), (SD.messung.t360back ? geduckt('d_kf_t', 'Drachen-Feger (geduckt)', '▼ + 🦶', 't360back', 11, 'tritt', { abstand: 0.95, quelle: 'Mixamo «360 Degrees Back Leg Sweep»' }) : geduckt('d_kf_t', 'Drachen-Feger (geduckt)', '▼ + 🦶', 't360front', 11, 'tritt', { abstand: 0.98, quelle: 'Mixamo «360 Degrees Front Leg Sweep»' }))],
+  flitzer: [geduckt('d_fl_f', 'Bauch-Haken (geduckt)', '▼ + 👊', 'fHookS', 7, 'faust', { abstand: 0.6, quelle: 'Mixamo «Short Hook Punch To The Body», Beine in der Hocke' }), geduckt('d_fl_t', 'Flitz-Feger (geduckt)', '▼ + 🦶', 'tBack', 8, 'tritt', { abstand: 0.82, quelle: 'Mixamo «Back Leg Sweep»' })],
+  luft: [geduckt('d_lu_f', 'Tiefer Haken (geduckt)', '▼ + 👊', 'fHookL', 9, 'faust', { quelle: 'Mixamo «Long Hook Punch To The Body», Beine in der Hocke' }), (SD.messung.t360front ? geduckt('d_lu_t', 'Kreis-Feger (geduckt)', '▼ + 🦶', 't360front', 11, 'tritt', { abstand: 0.98, quelle: 'Mixamo «360 Degrees Front Leg Sweep»' }) : { ...TR_KOPIE('feger'), id: 'd_lu_t', name: 'Flügel-Feger (geduckt)', griff: '▼ + 🦶', geduckt: true, quelle: 'Mixamo «Front Leg Sweep»' })],
+} : null;
+if (DUCK) { for (const [st, z] of Object.entries(DUCK)) for (const t of z) if (t) TRICKS.push(t);
+  TRICKS.push({ id: 'ducken', name: 'Ducken', griff: '▼ halten', teile: [['duckRunter', 0.1, SD.messung.duckRunter ? SD.messung.duckRunter.dauer - 0.05 : 1, 2.6], ['duckIdle', 0, 1.4, 1]], duckDemo: true, abstand: 1.0, stand: 'gut', quelle: 'Mixamo «Standing To Crouching» und «Low Crouching Idle»: hohe Schläge gehen darüber hinweg' }); }
+// Neu für die Ringer: Würfe als Paar (Angreifer und Opfer bewegen sich zusammen)
+if (SD) TRICKS.push(
+  { id: 'beinfang', name: 'Beinfang', griff: '▶ + 🦶', ringer: true, panzer: true, teile: [['takedownA', 0.25, 3.5, 1.2]], greifen: [0, 0.78], rand: 0.15, griffWurf: 'takedownV', opferAbstand: 0.55, opferWeg: 1, weg: ['takedownA', 1], schadenBei: 1.4, dmgWurf: 16, start: 0.35, glieder: [...HAENDE, 'Head', 'LeftArm', 'RightArm'], abstand: 1.3, stand: 'gut', quelle: 'Mixamo «Double Leg Takedown» Angreifer und Opfer (Variante ohne Nachschlagen)' },
+  { id: 'wuchtwurf', name: 'Wucht-Wurf', griff: '◀ + 🦶 (ganz nah)', ringer: true, panzer: true, teile: [['hellA', 2.4, 6.9, 1.4]], greifen: [0, 2.6], rand: 0.2, griffWurf: 'hellB', auf: 'ruecken', opferAbstand: 0.6, gier: 90, opferGier: -90, weg: ['hellA', 1], opferWeg: 1, schadenBei: 6.0, dmgWurf: 20, start: 0.2, glieder: HAENDE, abstand: 0.75, stand: 'gut', quelle: 'Mixamo «Hell Slammer» Angreifer und Opfer' });
+const LISTEN = { ringer: ['pranke', 'stampftritt', 'stampfer', 'wurf', 'beinfang', 'wuchtwurf', 'umarmung', 'heben', 'sumo', 'erdbeben', 'ansturm'].filter(id => TRICKS.find(t => t.id === id)),
+  kickboxer: ['jab', 'fronttritt', 'rundtritt', 'lowkick', 'huftritt', 'axtkick', 'geweih', 'doppeltritt', 'weitsprung'],
+  kungfu: ['jab', 'cross', 'tritt1', 'kralle', 'krallenwirbel', 'ausweichen', 'faechertritt', 'kranich'],
+  flitzer: ['flinkfaust', 'knoechel', 'durchtauchen', 'eingraben', 'kitzeln', 'flitzhagel'],
+  luft: ['jab', 'tritt1', 'fluegelschlag', 'schweben', 'sturzflug', 'luftwirbel'] };
+if (DUCK) { LISTEN.kickboxer = LISTEN.kickboxer.filter(id => id !== 'lowkick'); for (const st in LISTEN) LISTEN[st].splice(LISTEN[st].length, 0, 'ducken', ...DUCK[st].filter(Boolean).map(t => t.id)); }
+const LISTE = LISTEN[STIL].map(id => TRICKS.find(t => t.id === id)).filter(Boolean);
+// Gemessene Reichweite (Abstand der Körpermitten, bei dem Faust/Fuss gerade noch berührt) → Abstand für Vorführung und Agenten
+const REICH = { jab: 1.01, cross: 1.02, tritt1: 1.25, tritt2: 1.07, sturm: 2.74, rad: 2.22, ansturm: 3.52, rakete: 1.24, rolle: 2.31, feger: 1.45, hammer: 0.7, salto: 2.61, bombe: 1.8, wirbel: 0.94, muehle: 2.25, lowkick: 1.36, airkick: 0.93, wurf: 0.64, kuss: 1.24, spezial: 6, flugkuss: 6, kussregen: 6, falle: 6 };
+for (const t of TRICKS) if (REICH[t.id]) { t.reich = REICH[t.id]; t.abstand = REICH[t.id] >= 6 ? 3.0 : Math.max(0.6, +(REICH[t.id] * 0.8).toFixed(2)); }
+const TR = Object.fromEntries(TRICKS.map(t => [t.id, t]));
+const ersterTreffer = (tr, teil) => { const z = [...(tr.treffer || []), ...(tr.geschoss || []), ...(tr.kuss || []), ...(tr.greifen ? [tr.greifen] : [])].filter(h => h[0] === teil).map(h => h[1]); return z.length ? Math.min(...z) : null; };
+
+// ---------- Berührung: Treffer nur, wenn Faust/Fuss den Körper des Gegners wirklich berührt ----------
+const HURT = [['Hips', 'Spine2', 0.2], ['Spine2', 'Neck', 0.18], ['Neck', 'HeadTopEnd', 0.15], ['LeftUpLeg', 'LeftLeg', 0.11], ['LeftLeg', 'LeftFoot', 0.08], ['RightUpLeg', 'RightLeg', 0.11], ['RightLeg', 'RightFoot', 0.08], ['LeftArm', 'LeftForeArm', 0.07], ['RightArm', 'RightForeArm', 0.07], ['LeftForeArm', 'LeftHand', 0.06], ['RightForeArm', 'RightHand', 0.06]];
+const GLIED_R = 0.06, _v = new THREE.Vector3();
+const wp = (k, b) => { const bo = k.B[b]; return bo ? _v.setFromMatrixPosition(bo.matrixWorld).clone() : null; };
+function abstandSegment(p, a, b) { const abx = b.x - a.x, aby = b.y - a.y, l = abx * abx + aby * aby || 1e-9, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l)); return Math.hypot(p.x - a.x - abx * t, p.y - a.y - aby * t); }
+function naechsterKontakt(att, def, glieder) {   // kleinster Abstand (Bildebene) zwischen Angriffs-Glied und Körper; < 0 = Berührung
+  let best = { d: 9 }; if (!def.model.visible) return best;
+  for (const g of glieder) { const p = wp(att, g); if (!p) continue;
+    for (const [a, b, r] of HURT) { const pa = wp(def, a), pb = wp(def, b); if (!pa || !pb) continue; const d = abstandSegment(p, pa, pb) - r * (def.dick || 1) - GLIED_R; if (d < best.d) best = { d, glied: g, teil: a, x: p.x, y: p.y }; } }
+  return best;
+}
+const LOG = window.__log = [];   // Ereignisse für die Kampftests
+function logE(e) { LOG.push({ t: +spielZeit.toFixed(3), ...e }); if (LOG.length > 5000) LOG.shift(); }
+
+// Emoji als Bild im 3D-Raum (Geschosse, Herzchen, Staub)
+const emojiTex = {};
+function emoji(z, gr = 0.5) {
+  if (!emojiTex[z]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z, 64, 72); emojiTex[z] = new THREE.CanvasTexture(c); emojiTex[z].colorSpace = THREE.SRGBColorSpace; }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false })); s.scale.setScalar(gr); s.position.z = 1; scene.add(s); return s;
+}
+const geschosse = [], effekte = [];
+function effekt(z, x, y, dauer, steig = 0.6, gr = 0.45) { const s = emoji(z, gr); s.position.set(x, y, 1); effekte.push({ s, t: 0, dauer, steig }); }
+function geschosseSchritt(dt) {
+  for (let i = geschosse.length - 1; i >= 0; i--) {
+    const g = geschosse[i]; g.t += dt; g.s.position.x += g.v * g.dir * dt;
+    const z = g.ziel; let beruehrt = false;
+    if (g.ende && g.t > g.ende) { scene.remove(g.s); geschosse.splice(i, 1); continue; }
+    if (g.boden) g.s.material.opacity = 1 - g.t / g.ende * 0.6;
+    if (z.zustand !== 'ko' && z.model.visible && !(g.boden && (z.y > 0.08 || z.gehaltenVon))) for (const [a, b, r] of HURT) { const pa = wp(z, a), pb = wp(z, b); if (pa && pb && abstandSegment(g.s.position, pa, pb) < r + g.s.scale.x * 0.3) { beruehrt = true; break; } }
+    if (beruehrt) { logE({ art: 'treffer', von: g.von.seite, zug: g.zug, geschoss: g.art, abstand: 0 }); treffe(g.von, z, g.dmg, ['💨', '🌬️'].includes(g.art) ? 'schlag' : g.art, g.tr, g.boden ? { x: z.x, y: 0.25 } : undefined); scene.remove(g.s); geschosse.splice(i, 1); continue; }
+    if (g.t > 3) { scene.remove(g.s); geschosse.splice(i, 1); }
+  }
+  for (let i = effekte.length - 1; i >= 0; i--) { const e = effekte[i]; e.t += dt; e.s.position.y += e.steig * dt; e.s.material.opacity = 1 - e.t / e.dauer; if (e.t > e.dauer) { scene.remove(e.s); effekte.splice(i, 1); } }
+}
+function treffe(von, ziel, dmg, art, tr, ort) {
+  if (ziel.zustand === 'aufstehen') return;
+  const ZT = ziel.trick; if (ZT && ZT.tr.konter && !ZT.konterAus && ziel.laufend) { const ct = ziel.laufend.time, [a, b, z] = ZT.tr.konter;
+    if (ct >= a && ct <= b && ZT.teil === 0) { ZT.konterAus = true; if (ZT.tr.konterTeil) naechsterTeil(ziel); else ziel.laufend.time = z; effekt('💨', ziel.x - ziel.dir * 0.2, 1.3, 0.5, 0.3, 0.5); logE({ art: 'ausgewichen', von: ziel.seite, zug: ZT.tr.id, gegen: tr && tr.id }); return; } }
+  if (tr && tr.lachen && ziel.lib.lachen && !ziel.lacht) { ziel.lacht = true; setTimeout(() => { ziel.lacht = false; }, 1500); }
+  if (tr && tr.lachen) { effekt(['😆', '🤣', '😂'][Math.floor(Math.random() * 3)], ziel.x, 2.0, 0.6, 0.6, 0.5); }
+  if (art === '💋' || art === 'kuss') { for (let i = 0; i < 3; i++) effekt(['💕', '❤️', '💗'].at(i), ziel.x + (i - 1) * 0.22, 1.9 + i * 0.1, 1.4); getroffen(ziel, 3, von.dir); return; }
+  if (art === '💄') { effekt('💫', ziel.x, 1.9, 1.0); ziel.hp = Math.max(1, ziel.hp - 6); getroffen(ziel, 10, von.dir); return; }
+  ziel.hp = Math.max(modus === 'kampf' ? 0 : 1, ziel.hp - dmg);
+  const ex = ort ? ort.x : ziel.x - von.dir * 0.15, ey = ort ? ort.y : 1.35;
+  if (ziel.trick && ziel.trick.tr.id === 'opfer') { effekt('💥', ex, ey, 0.4, 0.2, 0.6); if (ziel.hp <= 0) ziel.hp = 1; return; }   // wird gerade geworfen: nur Schaden
+  effekt('💥', ex, ey, 0.35, 0.2, 0.55);
+  if (ziel.hp <= 0) { ziel.trick = null; ziel.setze('ko'); von.trick = null; von.setze('sieg'); if (!window.__sim_laeuft) rundeVorbei(von); return; }
+  getroffen(ziel, dmg, von.dir);
+  if (tr && tr.schieben) ziel.schub = von.dir * tr.schieben;
+  if (tr && tr.hoch) { ziel.vy = 6; ziel.y = Math.max(ziel.y, 0.001); }
+  if (tr && tr.umfallen) { ziel.f.kipp.stoss(von.dir * ziel.dir * 12); }
+}
+
+function starteTrick(k, id, gegner) {
+  const tr = TR[id]; if (!tr || !k.lib[tr.teile[0][0]] || ['taumeln', 'ko', 'sieg', 'aufstehen'].includes(k.zustand)) return false;
+  const inLuft = k.y > 0.05;
+  if (tr.nurLuft && !inLuft) return false;
+  if (inLuft && !tr.nurLuft && !tr.staub) return false;   // am Boden-Tricks gehen nicht in der Luft
+  k.trick = { tr, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], gegner, warLuft: inLuft, start: spielZeit };
+  k.setze('trick'); if (!inLuft) k.vx = 0; k.schub = 0;
+  if (tr.abheben && !inLuft && k.lib.sprung) {   // erst kurz in die Hocke (Sprung-Clip bis zum Abdrücken), dann Absprung aus der Physik
+    k.trick.hocke = true; k.spiele(k.lib.sprung, 0.08, true, 3); k.laufend.time = 0.6;
+  } else naechsterTeil(k);
+  logE({ art: 'start', von: k.seite, zug: id, abstand: gegner ? +Math.abs(gegner.x - k.x).toFixed(2) : null, luft: inLuft });
+  if (!window.__sim_laeuft && modus !== 'kampf') { document.getElementById('schritt').textContent = tr.name + ' · ' + tr.griff; for (const z of document.querySelectorAll('.zeile')) z.classList.toggle('an', z.dataset.id === id); }
+  return true;
+}
+function trickEnde(k, grund) { const T = k.trick; if (!T) return; const zurHocke = k === A && modus === 'kampf' && halt.down && k.y < 0.05 && k.lib.duckIdle; k.trick = null; k.schwer = false; k.graebt = false; k.schwebt = false; k.model.visible = true; k.fl = null; if (k.zustand === 'trick') { if (k.y > 0.05) { k.setze('luft'); if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.luftTempo); k.laufend.time = 1.0; } } else k.setze(grund === 'landung' ? 'landung' : 'stand'); } if (zurHocke && k.zustand === 'stand') k.setze('duck');
+  if (grund === 'landung') { k.vx = 0; k.f.dip.stoss(-11); if (T.tr.landClip && k.lib[T.tr.landClip[0]]) { k.spiele(k.lib[T.tr.landClip[0]], 0.06, true, 1.3); k.laufend.time = T.tr.landClip[1]; k.landLang = 0.7; effekt('💨', k.x - 0.3, 0.15, 0.5, 0.3, 0.5); effekt('💨', k.x + 0.3, 0.15, 0.5, 0.3, 0.5); } else landeClip(k); } }
+function naechsterTeil(k) {
+  const T = k.trick; T.teil++; const teil = T.tr.teile[T.teil];
+  if (teil && T.tr.drehVor === T.teil && T.gegner) { k.dir = T.gegner.x > k.x ? 1 : -1; if (!window.__sim_laeuft || true) T.gegner.dir = -k.dir; }
+  if (T.teil > 0) { k.graebt = false; k.model.visible = true; }
+  if (!teil) { const war = T.tr; trickEnde(k, 'fertig'); if (war.id === 'opfer') { k.root.updateMatrixWorld(true); if (wp(k, 'Hips').y < 0.5) aufstehen(k, war.auf || 'umgehauen'); else k.f.lehn.stoss(-30); } return; }
+  const [name, ab] = teil, clip = k.lib[name];
+  T.xTeil = k.x;
+  if (k.laufend === k.mixer.clipAction(clip)) k.laufend.reset();
+  k.spiele(clip, T.teil ? 0.08 : 0.1, true, 1); k.laufend.time = ab;
+}
+function tempoFuer(T, ct) {   // Ausholen auf die Ziel-Zeit verkürzen, danach zügige Rückbewegung
+  const tr = T.tr, teil = tr.teile[T.teil], [, ab, , teilTempo] = teil, h = ersterTreffer(tr, T.teil);
+  if (teilTempo) return teilTempo;
+  if (tr.phasen) { for (const [bis, t] of tr.phasen) if (ct < bis) return t; }
+  if (h != null && tr.start && ct < h) return Math.max(1, (h - ab) / tr.start);
+  return tr.nach || 1.2;
+}
+function trickSchritt(k, dt, gegner) {
+  const T = k.trick, tr = T.tr;
+  if (T.hocke) {   // Abdrücken: Füsse verlassen im Sprung-Clip den Boden → Flugzeit passend zur Bewegung
+    T.tt += dt; if (k.laufend.time < META.sprung.absprungClip) return;
+    T.hocke = false; const [, ab, bis] = tr.teile[0], h = ersterTreffer(tr, 0) ?? ab, F = (tr.start || 0.25) + (bis - h) / (tr.nach || 1.2);
+    k.vy = Math.min(9, 22 * F / 2); k.y = 0.001; T.warLuft = true; naechsterTeil(k); return;
+  }
+  const teil = tr.teile[T.teil]; if (!teil) return;
+  T.tt += dt; const [name, ab, bis] = teil, ct = Math.min(bis, k.laufend ? k.laufend.time : ab);
+  if (k.laufend) k.laufend.timeScale = tempoFuer(T, ct);
+  if (tr.weg && tr.weg[0] === name && TD && TD.weg[name]) { const w = TD.weg[name], i = Math.min(w.length - 1, Math.round(ct * 30)), i0 = Math.min(w.length - 1, Math.round(ab * 30)); k.x = Math.min(xMax, Math.max(xMin, T.xTeil + k.dir * (w.at(i) - w.at(i0)) * tr.weg[1])); if (tr.durch && gegner && (k.x - gegner.x) * k.dir > 0.6) k.x = gegner.x + k.dir * 0.6; }
+  if (T.nachsetzen && T.teil === 0 && ct < (ersterTreffer(tr, 0) ?? 0)) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * T.nachsetzen * dt));
+  if (tr.dash && (tr.dash[3] == null || tr.dash[3] === T.teil) && ct >= tr.dash[0] && ct <= tr.dash[1]) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * tr.dash[2] * dt * tempoFuer(T, ct)));
+  if (tr.sprung && !T.gesprungen && ct >= tr.sprung[0]) { T.gesprungen = true; k.schwer = !tr.leicht; if (k.y > 0.05) k.vy = Math.max(k.vy, 2); else { k.vy = tr.sprung[1]; k.y = 0.001; T.warLuft = true; } }
+  k.schwebt = !!(tr.schweben && (tr.schweben[2] == null || tr.schweben[2] === T.teil) && ct >= tr.schweben[0] && ct < tr.schweben[1] && k.y > 0.05);
+  if (k.schwebt) { k.vy = 22 * dt + 0.35 * Math.sin(ct * 9); if (Math.random() < dt * 4) effekt('💨', k.x - k.dir * 0.3, k.y + 0.4, 0.4, -0.5, 0.35); }
+  if (tr.sturz && !T.gestuerzt && (tr.sturz[2] == null || tr.sturz[2] === T.teil) && ct >= tr.sturz[0] && k.y > 0.05) { T.gestuerzt = true; k.vy = tr.sturz[1]; k.schwer = true; }
+  if (tr.graben && T.teil === 0) { const war = k.graebt; k.graebt = ct >= tr.graben[0] && ct < tr.graben[1];
+    if (k.graebt && !war) effekt('💨', k.x + k.dir * 0.2, 0.15, 0.6, 0.2, 0.6);
+    if (k.graebt && ct > 0.5 && gegner) { const ziel = gegner.x - k.dir * 0.35, d = ziel - k.x; k.x += Math.sign(d) * Math.min(Math.abs(d), 3.5 * dt); if (Math.random() < dt * 9) effekt('💨', k.x, 0.08, 0.35, 0.1, 0.35); }
+    if (!k.graebt && war) { effekt('💥', k.x, 0.2, 0.3, 0.2, 0.5); for (const sx of [-1, 1]) effekt('💨', k.x + sx * 0.3, 0.15, 0.5, 0.3, 0.5); } }
+  if (tr.konter && !T.konterAus && T.teil === 0 && ct > tr.konter[1]) { logE({ art: 'kein-angriff', von: k.seite, zug: tr.id }); trickEnde(k, 'fertig'); return; }
+  if (tr.staub && T.warLuft && !T.gelandet && k.y === 0) { T.gelandet = true; k.laufend.time = Math.max(k.laufend.time, tr.staub - 0.02); effekt('💨', k.x - 0.35, 0.2, 0.6, 0.3, 0.6); effekt('💨', k.x + 0.35, 0.2, 0.6, 0.3, 0.6); }
+  if (gegner && !tr.griffWurf && !tr.durch && !k.graebt && T.tr.id !== 'opfer' && (gegner.x - k.x) * k.dir < (tr.nah ? 0.38 : tr.halteAbstand || 0.55) && (gegner.x - k.x) * k.dir > -0.3 && Math.abs(gegner.y - k.y) < 1.5) k.x = gegner.x - k.dir * (tr.nah ? 0.38 : tr.halteAbstand || 0.55);   // nicht in den Gegner hineinlaufen
+  // Treffer-Fenster: kurz vor bis kurz nach dem gemessenen Treffer-Bild; ausgelöst wird erst bei echter Berührung
+  T.aktiv = [];
+  for (const [i, h] of (tr.treffer || []).entries()) if (h[0] === T.teil && !T.gefeuert.has('t' + i)) {
+    const vor = tr.staub ? 0.1 : 0.12;
+    const bisF = h[3] ?? h[1] + 0.12;
+    if (ct >= h[1] - vor && ct <= bisF && (!tr.staub || T.gelandet)) T.aktiv.push({ key: 't' + i, dmg: h[2], art: 'schlag' });
+    else if (ct > bisF && (!tr.staub || T.gelandet)) { T.gefeuert.add('t' + i); logE({ art: 'daneben', von: k.seite, zug: tr.id, naechst: T.naechst != null ? +T.naechst.toFixed(3) : null }); T.naechst = null; }
+  }
+  if (tr.greifen && !T.gefeuert.has('griff')) {
+    const h = tr.greifen[1];
+    if (ct >= h - 0.12 && ct <= h + 0.12) T.aktiv.push({ key: 'griff', dmg: 0, art: 'griff' });
+    else if (ct > h + 0.12) { T.gefeuert.add('griff'); logE({ art: 'daneben', von: k.seite, zug: tr.id, naechst: T.naechst != null ? +T.naechst.toFixed(3) : null }); trickEnde(k, 'fertig'); return; }
+  }
+  if (tr.schadenBei && T.gegriffen && !T.gefeuert.has('wurfSchaden') && ct >= tr.schadenBei) { T.gefeuert.add('wurfSchaden'); logE({ art: 'wurf-aufprall', von: k.seite, zug: tr.id }); treffe(k, gegner, tr.dmgWurf, 'schlag', tr, { x: gegner.x, y: 0.3 }); }
+  for (const [i, [zt, dmg, art]] of (tr.druck || []).entries()) if (T.gegriffen && !T.gefeuert.has('d' + i) && ct >= zt) { T.gefeuert.add('d' + i); logE({ art: 'druck', von: k.seite, zug: tr.id, dmg });
+    const g = gegner; treffe(k, g, dmg, 'schlag', tr, { x: g.x, y: art === 'aufprall' ? 0.25 : 1.6 });
+    if (art === 'aufprall') { for (const s of [-1, 1]) effekt('💨', g.x + s * 0.5, 0.2, 0.7, 0.3, 0.7); wackeln = 0.35; } }
+  for (const [i, [zt, richt, weite, dmg]] of (tr.beben || []).entries()) if (!T.gefeuert.has('b' + i) && ct >= zt && (!tr.staub || T.gelandet)) { T.gefeuert.add('b' + i);
+    const s = emoji('💨', 0.55); s.position.set(k.x + k.dir * richt * 0.35, 0.18, 1); wackeln = Math.max(wackeln, 0.25);
+    geschosse.push({ s, v: 5, dir: k.dir * richt, von: k, ziel: gegner, dmg, art: '💨', t: 0, zug: tr.id, boden: true, ende: weite / 5, tr });
+    logE({ art: 'beben', von: k.seite, zug: tr.id }); }
+  for (const [i, h] of (tr.kuss || []).entries()) if (h[0] === T.teil && !T.gefeuert.has('k' + i)) {
+    if (ct >= h[1] - 0.15 && ct <= h[1] + 0.15) T.aktiv.push({ key: 'k' + i, dmg: 0, art: 'kuss' });
+    else if (ct > h[1] + 0.15) { T.gefeuert.add('k' + i); logE({ art: 'daneben', von: k.seite, zug: tr.id }); }
+  }
+  for (const [i, g] of (tr.geschoss || []).entries()) if (g[0] === T.teil && ct >= g[1] && !T.gefeuert.has('g' + i)) {
+    T.gefeuert.add('g' + i); if (!gegner) continue;
+    const s = emoji(g[2], g[2] === '🔥' ? 0.6 : 0.45); s.position.set(k.x + k.dir * 0.5, (g[4] ? 0.15 : 1.35) + k.y * 0.8, 1);
+    geschosse.push({ s, v: g[4] ? 2.2 : 4, dir: k.dir, von: k, ziel: gegner, dmg: g[3], art: g[2], t: 0, zug: tr.id, tr, ende: g[5] ? g[5] / 4 : 0 });
+    logE({ art: 'geschoss', von: k.seite, zug: tr.id, zeitSeitStart: +(spielZeit - T.start).toFixed(3) });
+  }
+  if (tr.herz && T.tt < 0.05) effekt('💖', k.x + k.dir * 0.45, 1.25, 2.0, 0, 0.9);
+  if (T.warLuft && k.y === 0 && !tr.staub && !tr.abheben && T.tt > 0.05) { for (const [i] of (tr.treffer || []).entries()) if (!T.gefeuert.has('t' + i)) logE({ art: 'daneben', von: k.seite, zug: tr.id, naechst: T.naechst != null ? +T.naechst.toFixed(3) : null }); logE({ art: 'gelandet', von: k.seite, zug: tr.id }); trickEnde(k, 'landung'); return; }   // in der Luft begonnen: Landung beendet den Trick
+  if (tr.abheben && T.warLuft && k.y === 0 && T.tt > 0.1) { trickEnde(k, 'landung'); return; }
+  if ((k.laufend && k.laufend.time >= Math.min(bis, k.laufend.getClip().duration - 0.06) - 2e-3) || T.tt > 8) naechsterTeil(k);
+}
+function kontakteSchritt() {   // nach dem Bewegen beider Figuren: echte Berührung prüfen
+  for (const k of FIG) k.root.updateMatrixWorld(true);
+  for (const k of FIG) { const T = k.trick; if (!T || !T.aktiv.length || !T.gegner) continue;
+    const d = T.gegner; if (d.zustand === 'ko') continue;
+    const c = naechsterKontakt(k, d, T.tr.glieder || HAENDE); T.naechst = T.naechst == null ? c.d : Math.min(T.naechst, c.d);
+    if (c.d <= (T.tr.rand || 0)) { const h = T.aktiv[0]; T.gefeuert.add(h.key); T.aktiv = [];
+      logE({ art: 'treffer', von: k.seite, zug: T.tr.id, glied: c.glied, koerper: c.teil, eindringen: +(-c.d).toFixed(3), zeitSeitStart: +(spielZeit - T.start).toFixed(3) });
+      T.naechst = null;
+      if (h.art === 'griff') {   // Griff sitzt: der Gegner bekommt die passende Opfer-Bewegung, gleich getaktet
+        T.gegriffen = true; if (d.trick) logE({ art: 'unterbrochen', von: d.seite, zug: d.trick.tr.id, nach: +(spielZeit - d.trick.start).toFixed(3) });
+        if (T.tr.opfer) { d.trick = { tr: { id: 'opfer', teile: [[LEER, 0, 4, 1]] }, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], start: spielZeit }; d.setze('trick'); d.gehaltenVon = k; naechsterTeil(d); d.vx = 0; d.schub = 0; }
+        else {
+        d.trick = { tr: { id: 'opfer', teile: [[T.tr.griffWurf, k.laufend.time, Math.min(T.tr.teile[0][2], d.lib[T.tr.griffWurf].duration - 0.12)]] }, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], start: spielZeit };
+        if (T.tr.opferWeg) d.trick.tr.weg = [T.tr.griffWurf, T.tr.opferWeg]; if (T.tr.auf) d.trick.tr.auf = T.tr.auf; if (T.tr.opferGier) d.trick.tr.gier = T.tr.opferGier; d.trick.tr.teile[0][3] = T.tr.teile[0][3];
+        d.setze('trick'); d.dir = -k.dir; d.x = k.x + k.dir * (T.tr.opferAbstand ?? 0.75); d.y = 0; d.vy = 0; naechsterTeil(d); d.laufend.timeScale = k.laufend.timeScale; }
+      } else treffe(k, d, h.dmg, h.art, T.tr, c); }
+  }
+}
+
+// ---------- Prüfung der Physik (für die Kampftests) ----------
+const PRUEF = window.__pruef = [];
+function physikPruefen(dt) {
+  for (const k of FIG) {
+    const ys = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'Hips', 'Head', 'LeftHand', 'RightHand'].map(b => wp(k, b)).filter(Boolean).map(p => p.y);
+    const tief = Math.min(...ys), fuss = Math.min(...['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map(b => wp(k, b)).filter(Boolean).map(p => p.y));
+    k.pz = k.pz || { unter: 0, schwebtStand: 0, haengt: 0 };
+    if (tief < -0.15 && !k.gehaltenVon && !k.graebt) { if (!k.pz.unter) { const nm = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'Hips', 'Head', 'LeftHand', 'RightHand'].find(b => wp(k, b) && wp(k, b).y === tief); PRUEF.push({ t: +spielZeit.toFixed(2), wer: k.seite, fehler: 'unter dem Boden', zustand: k.zustand, zug: k.trick && k.trick.tr.id, tief: +tief.toFixed(2), glied: nm, kipp: +k.root.rotation.z.toFixed(3), clip: k.laufend && k.laufend.getClip().name }); } k.pz.unter = 1; } else k.pz.unter = 0;
+    const amBoden = k.y < 0.01 && !(k.trick);
+    k.pz.schwebtStand = amBoden && fuss > 0.3 && !['ko', 'aufstehen'].includes(k.zustand) ? k.pz.schwebtStand + dt : 0;
+    if (k.pz.schwebtStand > 0.2 && k.pz.schwebtStand - dt <= 0.2) PRUEF.push({ t: +spielZeit.toFixed(2), wer: k.seite, fehler: 'steht in der Luft', zustand: k.zustand, fuss: +fuss.toFixed(2) });
+    k.pz.haengt = k.y > 0.05 && Math.abs(k.vy) < 0.4 && !k.gehaltenVon && !k.schwebt ? k.pz.haengt + dt : 0;
+    if (k.pz.haengt > 0.3 && k.pz.haengt - dt <= 0.3) PRUEF.push({ t: +spielZeit.toFixed(2), wer: k.seite, fehler: 'hängt in der Luft', zustand: k.zustand, zug: k.trick && k.trick.tr.id, y: +k.y.toFixed(2) });
+  }
+}
+
+// ---------- Ringer-Werkzeug: Posen über Ziele (Zwei-Knochen-IK im Raum der Figur) ----------
+const _A = new THREE.Vector3(), _M = new THREE.Matrix4();
+function mPos(k, b) { return k.model.worldToLocal(b.getWorldPosition(new THREE.Vector3())); }
+function mQuat(k, b) { const q = new THREE.Quaternion(), kette = []; for (let n = b; n && n !== k.model; n = n.parent) kette.push(n); for (let i = kette.length - 1; i >= 0; i--) q.multiply(kette[i].quaternion); return q; }
+function setzeModellQuat(k, b, q) { b.quaternion.copy(mQuat(k, b.parent).normalize().invert().multiply(q.normalize())).normalize(); b.updateMatrixWorld(true); }
+function dreheZu(k, b, kind, ziel) { const p = mPos(k, b), c = mPos(k, kind), d = new THREE.Quaternion().setFromUnitVectors(c.sub(p).normalize(), ziel.clone().sub(p).normalize()); setzeModellQuat(k, b, d.multiply(mQuat(k, b))); }
+function ik2(k, a, b, c, ziel, pol) {
+  const pa = mPos(k, a), pb = mPos(k, b), pc = mPos(k, c), l1 = pa.distanceTo(pb), l2 = pb.distanceTo(pc), dv = ziel.clone().sub(pa);
+  const d = Math.min(Math.max(dv.length(), Math.abs(l1 - l2) + 1e-3), l1 + l2 - 1e-3), dir = dv.normalize();
+  const cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const pv = pol.clone().sub(pa); pv.sub(dir.clone().multiplyScalar(pv.dot(dir))); if (pv.lengthSq() < 1e-8) pv.set(0, 0, 1); pv.normalize();
+  dreheZu(k, a, b, pa.clone().addScaledVector(dir, l1 * cosA).addScaledVector(pv, l1 * sinA));
+  dreheZu(k, b, c, pa.clone().addScaledVector(dir, d));
+}
+const zuModell = (k, v) => { _M.copy(k.model.matrix).invert(); return new THREE.Vector3(...v).applyMatrix4(_M); };   // Figur-Koordinaten → Modell
+const GLIEDER_IK = { LH: ['LeftArm', 'LeftForeArm', 'LeftHand', 1, true], RH: ['RightArm', 'RightForeArm', 'RightHand', -1, true], LF: ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 1, false], RF: ['RightUpLeg', 'RightLeg', 'RightFoot', -1, false] };
+function ikWert(keys, t, feld) {   // Wert eines Felds zur Zeit t: weich zwischen den Schlüsseln, die es angeben
+  let a = null, b = null; for (const s of keys) { if (s[feld] === undefined) continue; if (s.t <= t) a = s; else { b = s; break; } }
+  if (!a && !b) return undefined; if (!a) return b[feld]; if (!b) return a[feld];
+  const f = weich(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)))), va = a[feld], vb = b[feld];
+  return Array.isArray(va) ? va.map((x, i) => x + (vb[i] - x) * f) : va + (vb - va) * f;
+}
+function ikAnwenden(k, keys, t) {
+  const w = ikWert(keys, t, 'w') ?? 1; if (w <= 0.001) return;
+  const z = ikWert(keys, t, 'z') || 0, ph = k.T * 11;
+  const dreh = ikWert(keys, t, 'dreh'); if (dreh) k.root.rotation.y += dreh * w * Math.PI / 180;
+  const sink = ikWert(keys, t, 'sink'); if (sink != null) { k.root.position.y -= sink * (k.ikS || 1) * w; k.model.visible = sink * w < 0.75; }
+  k.fl = ikWert(keys, t, 'fl');
+  k.root.updateMatrixWorld(true);
+  k.model.updateMatrixWorld(true);
+  const lean = (ikWert(keys, t, 'lean') || 0) * w;
+  if (lean) setzeModellQuat(k, k.B.Spine, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * Math.PI / 180).multiply(mQuat(k, k.B.Spine)));
+  const biege = (ikWert(keys, t, 'biege') || 0) * w;
+  if (biege) for (const b of ['Spine', 'Spine1', 'Spine2', 'Neck']) if (k.B[b]) setzeModellQuat(k, k.B[b], new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), biege / 4 * Math.PI / 180).multiply(mQuat(k, k.B[b])));
+  let h = ikWert(keys, t, 'h'); if (h != null && k.ikS) h *= k.ikS;
+  if (h != null) { const jetzt = k.root.worldToLocal(k.B.Hips.getWorldPosition(new THREE.Vector3())).y + 0, soll = jetzt + (h - jetzt) * w; k.B.Hips.position.y *= soll / Math.max(0.2, jetzt); k.model.updateMatrixWorld(true); }
+  for (const [feld, [a, b, c, seite, arm]] of Object.entries(GLIEDER_IK)) {
+    let v = ikWert(keys, t, feld); if (!v) continue; v = [...v]; if (k.ikS) v = v.map(x => x * k.ikS);
+    if (z) { if (arm) { v[1] += Math.sin(ph + seite) * 0.12 * z; v[0] += Math.cos(ph * 0.8 + seite) * 0.06 * z; } else { v[2] += Math.sin(ph * 0.9 + seite * 2) * 0.16 * z; v[1] += Math.max(0, Math.cos(ph * 0.9 + seite * 2)) * 0.1 * z; } }
+    const ziel = zuModell(k, v), jetzt = mPos(k, k.B[c]); ziel.lerp(jetzt, 1 - w);
+    const pol = zuModell(k, arm ? [seite * 0.6, v[1] - 0.5, v[2] - 0.6] : [seite * 0.2, 0.6, v[2] + 1.2]);
+    ik2(k, k.B[a], k.B[b], k.B[c], ziel, pol);
+  }
+}
+// Gepacktes Tier: Lage (Hüfte, Neigung) und Glieder folgen der Zeit des Packenden
+function halteSchritt() {
+  for (const k of FIG) { const d = k === A ? Bf : A; if (!d.gehaltenVon || d.gehaltenVon !== k) continue;
+    const T = k.trick;
+    if (!T || !T.tr.opfer || !T.gegriffen) { loslassen(d); continue; }
+    const t = k.laufend ? k.laufend.time : 0, keys = T.tr.opfer;
+    d.liegt = ikWert(keys, t, 'a') > 60 && ikWert(keys, t, 'y') < 0.5;
+    const hx = k.x + k.dir * ikWert(keys, t, 'x'), hy = ikWert(keys, t, 'y'), a = ikWert(keys, t, 'a') * Math.PI / 180, th = -a * k.dir, hh = 1.0 * (d.fuchsR || 1);
+    d.dir = -k.dir; d.x = hx; d.y = Math.max(0, hy - hh); d.vy = 0;
+    d.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), th).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.dir * (Math.PI / 2 - 0.4)));
+    d.root.position.set(hx + hh * Math.sin(th), hy - hh * Math.cos(th), 0); d.root.updateMatrixWorld(true);
+    ikAnwenden(d, keys.map(s => ({ ...s, w: 1 })), t);
+    d.schatten.position.x = hx;
+  }
+}
+// Aufstehen nach einem Wurf (Mixamo): Clip, Startzeit, Endzeit, Tempo
+const AUF = { ruecken: ['aufRuecken', 3.1, 6.0, 1.5], umgehauen: ['aufUmgehauen', 0.05, 2.1, 1.25], kipup: ['kipup', 0.05, 1.85, 1.1] };
+function aufstehen(k, art = 'umgehauen') {
+  if (k === A && ['kungfu', 'flitzer'].includes(STIL)) art = 'kipup';   // flinke Kämpfer schnellen hoch
+  const a = AUF[art]; if (!a || !k.lib[a[0]]) { k.setze('stand'); return; }
+  k.trick = null; k.setze('aufstehen'); k.y = 0; k.vy = 0; k.vx = 0; k.schub = 0; k.mixer.stopAllAction(); k.laufend = null; k.spiele(k.lib[a[0]], 0, true, a[3]); k.laufend.time = a[1]; k.aufBis = a[2];
+  logE({ art: 'aufstehen', von: k.seite, wie: art });
+}
+function loslassen(d) { if (!d.gehaltenVon) return; const k = d.gehaltenVon, liegt = k.trick == null && d.liegt; d.gehaltenVon = null; if (d.trick && d.trick.tr.id === 'opfer') d.trick = null; d.y = 0; d.vy = 0; d.root.quaternion.identity(); if (d.liegt) { d.liegt = false; aufstehen(d, 'ruecken'); return; } d.setze('stand'); d.f.lehn.stoss(-20); }
+
+// Trick-Liste anzeigen
+const STUFE = { gut: ['passt', 'b-gut'], aehnlich: ['ähnlich', 'b-aehnlich'], eigen: ['selbst gebaut', 'b-eigen'] };
+document.getElementById('zeilen').innerHTML = LISTE.map(t => `<div class="zeile" data-id="${t.id}"><b>${t.name}<span class="badge ${STUFE[t.stand][1]}">${STUFE[t.stand][0]}</span></b><span class="g">${t.griff}</span><span class="q">${t.quelle}${t.start ? ' · Treffer nach ' + Math.round(t.start * 1000) + ' ms' : ''}</span></div>`).join('');
+for (const z of document.querySelectorAll('.zeile')) z.onclick = () => { if (modus === 'kampf') document.getElementById('bModus').click(); zeigeTrick(z.dataset.id); vPause = 4; };
+document.getElementById('bListe').onclick = () => document.getElementById('liste').classList.toggle('offen');
+
+// Vorführung: alle Tricks der Reihe nach, Blau zeigt, Orange steht. Luft-Tricks starten aus einem echten Sprung.
+let vNr = -1, vPause = 0, vWarte = 0;
+function zeigeTrick(id) {
+  const tr = TR[id]; neu(); for (const g of geschosse) scene.remove(g.s); geschosse.length = 0; for (const e of effekte) scene.remove(e.s); effekte.length = 0;
+  const d = tr.abstand || 1.0; A.x = -d / 2; Bf.x = d / 2; A.dir = 1; Bf.dir = -1; vWarte = 0;
+  if (tr.nurLuft) { A.vy = SPRUNG_V; A.y = 0.001; A.setze('luft'); A.vx = 1.2; A.geplant = { id, in: id === 'hammer' ? 0.34 : 0.2 }; document.getElementById('schritt').textContent = tr.name + ' · ' + tr.griff; }
+  else starteTrick(A, id, Bf);
+  if (tr.konter) Bf.geplant = { id: 'jab', in: 0.3 };
+  if (tr.duckDemo) Bf.geplant = { id: 'cross', in: 1.0 };   // Vorführung: der Gegner greift an, damit man das Ausweichen sieht
+}
+function geplantSchritt(dt) { for (const k of FIG) if (k.geplant) { k.geplant.in -= dt; if (k.geplant.in <= 0) { const id = k.geplant.id; k.geplant = null; starteTrick(k, id, k === A ? Bf : A); } } }
+function vorfuehrung(dt) {
+  if (vPause > 0) { vPause -= dt; if (A.trick || Bf.trick) return; if (vPause > 0) return; }
+  if (A.geplant || A.trick || Bf.trick || !['stand'].includes(A.zustand) || !['stand'].includes(Bf.zustand)) { vWarte = 0; return; }
+  vWarte += dt; if (vWarte < 0.9) return;
+  vNr = (vNr + 1) % LISTE.length; zeigeTrick(LISTE[vNr].id);
+}
+
+// ---------- Kampftest-Werkzeuge (für die Agenten) ----------
+function zufall(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function laufe(sek) { const n = Math.round(sek * 60); for (let i = 0; i < n; i++) schritt(1 / 60, true); }
+// Konter-Test: A startet Zug, B schlägt nach "reaktion" Sekunden mit dem Jab zurück. Wer trifft zuerst?
+function konter(id, reaktion = 0.2, abstand) {
+  const tr = TR[id]; modus = 'kampf'; window.__keinKI = true; neu(); LOG.length = 0;
+  const d = abstand ?? tr.abstand ?? 1.0; A.x = -d / 2; Bf.x = d / 2; A.dir = 1; Bf.dir = -1;
+  if (tr.nurLuft) { A.vy = SPRUNG_V; A.y = 0.001; A.setze('luft'); A.vx = 1.2; laufe(id === 'hammer' ? 0.34 : 0.2); }
+  starteTrick(A, id, Bf); const t0 = spielZeit; let jab = false;
+  for (let i = 0; i < 60 * 5; i++) { if (!jab && spielZeit - t0 >= reaktion) { jab = true; Bf.kette = {}; if (!starteTrick(Bf, 'jab', A)) LOG.push({ art: 'B-in-Trefferstarre' }); } schritt(1 / 60, true); if (!A.trick && !Bf.trick && !geschosse.length && A.zustand !== 'taumeln' && Bf.zustand !== 'taumeln' && i > 30) break; }
+  const ev = LOG.filter(e => e.art === 'treffer'), erst = ev[0];
+  return { log: LOG.map(e => [e.t, e.art, e.von, e.zug, e.naechst ?? e.eindringen ?? '', e.zeitSeitStart ?? e.nach ?? ''].join(' ')), zug: id, reaktion, ersterTreffer: erst ? erst.von + ':' + erst.zug : 'keiner', zeitBisTreffer: (ev.find(e => e.von === 'A') || {}).zeitSeitStart ?? null, unterbrochenVorTreffer: (() => { const u = LOG.find(e => e.art === 'unterbrochen' && e.von === 'A'), h = LOG.find(e => e.art === 'treffer' && e.von === 'A'); return !!u && (!h || u.t < h.t); })(), bKonnteNicht: LOG.some(e => e.art === 'B-in-Trefferstarre'), treffer: ev.map(e => e.von + ':' + e.zug + '@' + e.zeitSeitStart) };
+}
+// Freier Kampf: beide Figuren werden von einfachen Agenten gesteuert, die alle Züge zufällig einsetzen
+function freierKampf(sek = 60, seed = 1) {
+  const r = zufall(seed), orig = Math.random; Math.random = r; modus = 'kampf'; window.__keinKI = true; neu(); LOG.length = 0; PRUEF.length = 0;
+  const boden = TRICKS.filter(t => !t.nurLuft && t.id !== 'schild').map(t => t.id), luft = TRICKS.filter(t => t.nurLuft || t.staub).map(t => t.id);
+  const agent = (k, g) => { k.denk = (k.denk ?? r()) - 1 / 60; if (k.trick || ['taumeln', 'ko', 'sieg', 'anlauf', 'aufstehen'].includes(k.zustand)) { if (k.zustand !== 'luft') k.vx = 0; return; }
+    if (k.zustand === 'luft') { const dd = Math.abs(g.x - k.x), m = luft.filter(id => (TR[id].reich || 1) >= dd); if (k.denk <= 0 && m.length) { starteTrick(k, m[Math.floor(r() * m.length)], g); k.denk = 0.5; } return; }
+    const d = g.x - k.x; k.vx = Math.abs(d) > 1.1 ? Math.sign(d) * 1.8 : (Math.abs(d) < 0.65 ? -Math.sign(d) * 1.2 : 0);
+    if (k.denk <= 0) { const w = r(), dd = Math.abs(d), moeglich = boden.filter(id => (TR[id].reich || 1) >= dd - 0.05); if (w < 0.15 || !moeglich.length) springe(k); else starteTrick(k, moeglich[Math.floor(r() * moeglich.length)], g); k.denk = 0.3 + r() * 0.7; } };
+  window.__sim_laeuft = true;
+  for (let i = 0; i < sek * 60; i++) { agent(A, Bf); agent(Bf, A); schritt(1 / 60, true); if (A.zustand === 'ko' || Bf.zustand === 'ko') { laufe(1); neu(); } }
+  window.__sim_laeuft = false; Math.random = orig;
+  const proZug = {};
+  for (const e of LOG) { const z = proZug[e.zug] = proZug[e.zug] || { start: 0, treffer: 0, daneben: 0, unterbrochen: 0, gelandet: 0, zeitBisTreffer: [] };
+    if (e.art === 'start') z.start++; if (e.art === 'treffer') { z.treffer++; if (e.zeitSeitStart != null) z.zeitBisTreffer.push(e.zeitSeitStart); } if (e.art === 'daneben') z.daneben++; if (e.art === 'unterbrochen') z.unterbrochen++; if (e.art === 'gelandet') z.gelandet++; }
+  return { proZug, physik: PRUEF.slice(0, 50), physikAnzahl: PRUEF.length, treffer: LOG.filter(e => e.art === 'treffer').length, eindringenMin: Math.min(...LOG.filter(e => e.art === 'treffer' && e.eindringen != null).map(e => e.eindringen)) };
+}
+// Bild am ersten Treffer eines Zugs anhalten (zum Anschauen der Berührung)
+function zeigeTrefferBild(id) { modus = 'vergleich'; vPause = 999; zeigeTrick(id); LOG.length = 0; for (let i = 0; i < 60 * 5; i++) { schritt(1 / 60, true); if (LOG.some(e => e.art === 'treffer' && e.von === 'A')) break; } schritt(0, false); return LOG.find(e => e.art === 'treffer') || null; }
+function reichweite(id) { let lo = 0.3, hi = 3.6; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2, r = konter(id, 99, m); if (r.treffer.some(t => t.startsWith('A:'))) lo = m; else hi = m; } return +lo.toFixed(2); }
+function fussKurve(name, schritt = 0.05) { const k = A, c = k.lib[name], m = new THREE.AnimationMixer(k.model), a = m.clipAction(c); a.play(); const out = [];
+  k.root.position.set(0, 0, 0); for (let t = 0; t <= c.duration; t += schritt) { m.setTime(t); k.root.updateMatrixWorld(true); const f = Math.min(...['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map(b => wp(k, b).y)); out.push([+t.toFixed(2), +f.toFixed(2), +wp(k, 'Hips').y.toFixed(2)]); }
+  m.stopAllAction(); m.uncacheRoot(k.model); return out; }
+window.__t = { fussKurve, reichweite, starte: id => zeigeTrick(id), TRICKS, konter, freierKampf, zeigeTrefferBild, laufe };
+
+
+// ---------- Füchsin pro Bild: Arme aus dem Kopf, Mund beim Angriff, Treffer und Jubel ----------
+function mundWert(k) {
+  const st = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a))), z = k.zustand;
+  if (z === 'taumeln') return 0.75 * st(0, 0.06, k.t) * (1 - st(0.3, 0.45, k.t));
+  if (z === 'sieg') return 0.8 * st(0.1, 0.3, k.t);
+  if (z === 'ko') return 0.45;
+  const T = k.trick; if (!T || !k.laufend) return 0;
+  const hs = (T.tr.treffer || []).filter(x => x[0] === T.teil).map(x => x[1]), ct = k.laufend.time;
+  if (hs.length) return Math.max(...hs.map(th => st(th - 0.2, th - 0.1, ct) * (1 - st(th + 0.08, th + 0.24, ct))));
+  if (!T.tr.glieder) return 0;   // Ducken, Ausweichen ohne Treffer: kein Schrei
+  const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
+}
+function fuchsSchritt() { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfFrei(); m.mundSetzen(mundWert(k)); } }
+window.__fuchs = { mundWert: () => mundWert(A), A };
+
+// ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
+const SPIEL = { siege: { A: 0, B: 0 }, runde: 1, ende: false };
+function banner(text, sek = 1.4) { const b = document.getElementById('banner'); b.textContent = text; b.classList.remove('weg'); void b.offsetWidth; b.classList.add('zeigen'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.replace('zeigen', 'weg'), sek * 1000); }
+function siegPunkte() { for (const s of ['A', 'B']) document.getElementById('siege' + s).textContent = '●'.repeat(SPIEL.siege[s]) + '○'.repeat(2 - SPIEL.siege[s]); }
+function rundeVorbei(sieger) {
+  if (window.__sim_laeuft) return;   // Prüf-Simulation zählt keine Runden
+  if (modus !== 'kampf' || SPIEL.ende) { setTimeout(neu, 3200); return; }
+  const s = sieger === A ? 'A' : 'B'; SPIEL.siege[s]++; siegPunkte();
+  banner('⭐ ' + tierName(s === 'A' ? TIER_A : TIER_B) + ' ⭐', 2.4);
+  if (SPIEL.siege[s] >= 2) { SPIEL.ende = true; setTimeout(() => endBild(s === 'A'), 2800); return; }
+  setTimeout(() => { neu(); SPIEL.runde++; banner(T('b.round', { n: SPIEL.runde }), 1.1); setTimeout(() => banner(T('b.go'), 0.8), 1100); }, 3200);
+}
+function endBild(gewonnen) {
+  const st = gewonnen ? (A.hp >= 66 ? 3 : A.hp >= 33 ? 2 : 1) : 0;
+  try { const key = 'kampf3d-v1', sp = JSON.parse(localStorage.getItem(key) || '{}'); sp.p ??= {}; const p = sp.p[PROFIL] ??= {};
+    p[TIER_A] = Math.max(p[TIER_A] || 0, st); sp.letzte = { tier: TIER_A, gegner: PAR.get('gegner') || '', stufe: KI_STUFE, profil: PROFIL }; localStorage.setItem(key, JSON.stringify(sp)); } catch (e) {}
+  document.getElementById('endeTitel').textContent = gewonnen ? T('win.title') : T('d3.verloren');
+  document.getElementById('endeSterne').textContent = gewonnen ? '⭐'.repeat(st) + '☆'.repeat(3 - st) : '';
+  document.getElementById('ende').classList.add('auf'); window.__ende = { gewonnen, sterne: st };
+}
+document.getElementById('bNochmal').onclick = () => location.reload();
+document.getElementById('bMenu2').onclick = document.getElementById('bMenu').onclick = () => { location.href = 'index.html'; };
+for (const [id, k] of [['bNochmal', 'd3.nochmal'], ['bMenu2', 'd3.menu']]) document.getElementById(id).textContent = T(k);
+document.getElementById('endeHinweis').textContent = T('d3.hinweis');
+
+// ---------- Hauptschleife ----------
+const uhr = new THREE.Clock(); let spielZeit = 0, wackeln = 0;
+function groesse() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); const halb = VIEW_H * w / h / 2; Object.assign(camera, { left: -halb, right: halb, top: VIEW_H - 0.45, bottom: -0.45, halb }); camera.updateProjectionMatrix(); }
+addEventListener('resize', groesse); groesse();
+function schritt(festDt, ohneBild) {
+  const dt = (festDt ?? Math.min(0.05, uhr.getDelta())) * ZEIT; spielZeit += dt; geplantSchritt(dt);
+  if (modus === 'vergleich') vorfuehrung(dt);
+  else {
+    if (!window.__sim_laeuft && A.zustand === 'stand') A.vx = (halt.right ? 2.2 : 0) - (halt.left ? 2.2 : 0); else if (A.zustand !== 'luft') A.vx = 0;
+    if (!window.__sim_laeuft) kampfKI(dt);
+    if (false) { const m = (A.x + Bf.x) / 2, s = A.x < Bf.x ? -1 : 1; A.x = m + s * 0.275; Bf.x = m - s * 0.275; }
+  }
+  if (puffer) { if (spielZeit - puffer.t > 0.35) puffer = null; else if (druck(puffer.taste, puffer)) puffer = null; }
+  update(A, dt, Bf); update(Bf, dt, A); fuchsSchritt();
+  const frei = k => !(k.trick && (k.trick.tr.griffWurf || k.trick.tr.nah || k.trick.tr.durch || k.trick.tr.id === 'opfer')) && !k.graebt;
+  // Körper (1,85 hoch) überlappen auch, wenn einer springt
+  if (Math.abs(A.x - Bf.x) < 0.55 && Math.abs(A.y - Bf.y) < 1.5 && frei(A) && frei(Bf)) { const m = (A.x + Bf.x) / 2, sg = A.x < Bf.x ? -1 : 1; A.x = m + sg * 0.275; Bf.x = m - sg * 0.275; }   // Körper gehen nicht durcheinander
+  halteSchritt(); kontakteSchritt(); halteSchritt();
+  if (FLUEGEL) { const k = A, p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); FLUEGEL.g.position.copy(p); FLUEGEL.g.position.z = p.z; FLUEGEL.g.rotation.set(0, k.root.rotation.y, 0); FLUEGEL.g.visible = k.model.visible;
+    const luft = k.y > 0.05 || k.schwebt, f = k.fl != null ? k.fl * 0.9 : Math.sin(spielZeit * (luft ? 16 : 3)) * (luft ? 0.6 : 0.12);
+    for (const [h, sg] of FLUEGEL.fl) { h.rotation.set(0, -sg * 0.5, sg * (0.25 + f)); } } geschosseSchritt(dt); physikPruefen(dt);
+  if (ohneBild) return;
+  document.getElementById('hpA').style.width = A.hp + '%'; document.getElementById('hpB').style.width = Bf.hp + '%';
+  const mitte = (A.x + Bf.x) / 2, rand = BG_W / 2 - camera.halb; camera.position.x += (Math.max(-rand, Math.min(rand, mitte)) - camera.position.x) * Math.min(1, dt * 4);
+  wackeln = Math.max(0, wackeln - dt); camera.position.y = wackeln > 0 ? Math.sin(spielZeit * 70) * 0.04 * wackeln / 0.35 : 0;
+  outline.render(scene, camera);
+}
+function loop() { if (!window.__halt) schritt(); requestAnimationFrame(loop); }
+window.__ref = async url => {   // Prüfhilfe: Originaldatei selbst abspielen (zum Vergleich mit der Übertragung)
+  const f = await fbx.loadAsync(url), b = new THREE.Box3().setFromObject(f), sc = 1.85 / (b.max.y - b.min.y);
+  f.scale.setScalar(sc); const g = new THREE.Group(); g.add(f); scene.add(g); g.position.set(0, 0, 0); g.rotation.y = Math.PI / 2 - 0.4;
+  const mx = new THREE.AnimationMixer(f), c = f.animations.find(a => a.duration > 0.1); mx.clipAction(c).play();
+  window.__refZeit = t => { mx.setTime(t % c.duration); };
+};
+window.__messe = (rolle, knochen) => {   // Zeitpunkt, an dem Hand/Fuss am weitesten vorne ist (Treffer-Bild)
+  const c = A.lib[rolle]; if (!c) return null; const m = new THREE.AnimationMixer(A.model), a = m.clipAction(c); a.play();
+  const mi = A.model.matrixWorld.clone().invert(), v = new THREE.Vector3(); let best = -1e9, bt = 0;
+  for (let t = 0; t <= c.duration; t += 1 / 30) { m.setTime(t); A.model.updateMatrixWorld(true); const mi2 = A.model.matrixWorld.clone().invert();
+    for (const kn of knochen) { v.setFromMatrixPosition(A.B[kn].matrixWorld).applyMatrix4(mi2); if (v.z > best) { best = v.z; bt = t; } } }
+  m.stopAllAction(); m.uncacheRoot(A.model); return { zeit: +bt.toFixed(3), weite: +best.toFixed(3), dauer: +c.duration.toFixed(3) };
+};
+window.__export = () => { const r4 = a => Array.from(a, v => Math.round(v * 1e4) / 1e4); const o = {}; for (const [rolle, c] of Object.entries(A.lib)) { const j = THREE.AnimationClip.toJSON(c); j.tracks.forEach(t => { t.times = r4(t.times); t.values = r4(t.values); }); o[rolle] = j; } return o; };
+window.__probe = (pose, huefte = 1, wer = 'A') => { const k = wer === 'A' ? A : Bf; const c = baueClip(k, 'probe' + Math.random(), [[0, pose], [1, pose]], [[0, huefte], [1, huefte]], 1); k.trick = null; k.setze('trick'); k.mixer.stopAllAction(); k.laufend = null; k.spiele(c, 0, true, 0); k.laufend.time = 0.5; k.mixer.update(0); };
+window.__render = () => { for (const k of FIG) { k.root.position.set(k.x, k.y, 0); k.root.rotation.y = k.dir * (Math.PI / 2 - 0.4); k.root.updateMatrixWorld(true); } outline.render(scene, camera); };
+window.__P = P;
+window.__clip = (n, t) => { const k = A; k.trick = null; k.setze('trick'); k.mixer.stopAllAction(); k.laufend = null; k.spiele(k.lib[n], 0, true, 0); k.laufend.time = t; k.mixer.update(0); k.x = 0; k.y = 0; Bf.x = 9; return k.lib[n].duration; };
+window.__LISTE = LISTE.map(t => t.id);
+window.__zeige = id => { modus = 'vergleich'; vPause = 999; zeigeTrick(id); LOG.length = 0; PRUEF.length = 0; };
+window.__lauf = n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); };
+window.__bild = () => schritt(0, false);
+window.__runde = s => rundeVorbei(s === 'A' ? A : Bf); window.__spiel = SPIEL;
+window.__v = { A, B: Bf, schritt: n => { for (let i = 0; i < n; i++) schritt(1 / 60); }, get vT() { return vT; }, setLeben: v => { LEBEN = v; } };
+document.getElementById('bModus').click(); siegPunkte(); banner(T('b.round', { n: 1 }), 1.1); setTimeout(() => banner(T('b.go'), 0.8), 1100);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

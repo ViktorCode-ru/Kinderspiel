@@ -1,0 +1,25 @@
+// Neue Texte des 3D-Spiels, alle 5 Sprachen pro Zeile
+import { addTexts } from './lang.js';
+addTexts({
+  'd3.titel': { de: 'Pausenhof-Champions 3D', en: 'Playground Champions 3D', fr: 'Champions de la récré 3D', it: 'Campioni del cortile 3D', ru: 'Чемпионы перемены 3D' },
+  'd3.spielen': { de: '▶ Spielen', en: '▶ Play', fr: '▶ Jouer', it: '▶ Gioca', ru: '▶ Играть' },
+  'd3.gegner': { de: 'Wähle deinen Gegner', en: 'Choose your opponent', fr: 'Choisis ton adversaire', it: "Scegli l'avversario", ru: 'Выбери соперника' },
+  'd3.zufall': { de: '🎲 Zufall', en: '🎲 Random', fr: '🎲 Au hasard', it: '🎲 A caso', ru: '🎲 Случайно' },
+  'd3.stufe': { de: 'Wie stark?', en: 'How strong?', fr: 'Quelle force ?', it: 'Quanto forte?', ru: 'Насколько сильный?' },
+  'd3.leicht': { de: '🐣 Leicht', en: '🐣 Easy', fr: '🐣 Facile', it: '🐣 Facile', ru: '🐣 Легко' },
+  'd3.mittel': { de: '💪 Mittel', en: '💪 Medium', fr: '💪 Moyen', it: '💪 Medio', ru: '💪 Средне' },
+  'd3.schwer': { de: '👹 Schwer', en: '👹 Hard', fr: '👹 Difficile', it: '👹 Difficile', ru: '👹 Сложно' },
+  'd3.los': { de: '🥊 Los geht’s!', en: '🥊 Let’s go!', fr: '🥊 C’est parti !', it: '🥊 Via!', ru: '🥊 Поехали!' },
+  'd3.modell': { de: '✨ 3D-Figur', en: '✨ 3D figure', fr: '✨ Figurine 3D', it: '✨ Figura 3D', ru: '✨ 3D-фигура' },
+  'd3.puppe': { de: 'Übungspuppe', en: 'Training dummy', fr: 'Mannequin', it: 'Manichino', ru: 'Манекен' },
+  'd3.nochmal': { de: '🔁 Nochmal', en: '🔁 Again', fr: '🔁 Encore', it: '🔁 Ancora', ru: '🔁 Ещё раз' },
+  'd3.menu': { de: '🏠 Menü', en: '🏠 Menu', fr: '🏠 Menu', it: '🏠 Menu', ru: '🏠 Меню' },
+  'd3.zurueck': { de: '← Zurück', en: '← Back', fr: '← Retour', it: '← Indietro', ru: '← Назад' },
+  'd3.zu2d': { de: '🎨 Zum 2D-Spiel', en: '🎨 To the 2D game', fr: '🎨 Vers le jeu 2D', it: '🎨 Al gioco 2D', ru: '🎨 К 2D-игре' },
+  'd3.steuer': { de: '◀ ▶ gehen · ▲ springen · ▼ ducken · 👊 schlagen · 🦶 treten (Tasten: Pfeile, A, S)', en: '◀ ▶ walk · ▲ jump · ▼ duck · 👊 punch · 🦶 kick (keys: arrows, A, S)', fr: '◀ ▶ marcher · ▲ sauter · ▼ se baisser · 👊 frapper · 🦶 donner un coup de pied (touches : flèches, A, S)', it: '◀ ▶ cammina · ▲ salta · ▼ abbassati · 👊 pugno · 🦶 calcio (tasti: frecce, A, S)', ru: '◀ ▶ идти · ▲ прыжок · ▼ присесть · 👊 удар · 🦶 пинок (клавиши: стрелки, A, S)' },
+  'd3.sterne': { de: '⭐ {n} Sterne', en: '⭐ {n} stars', fr: '⭐ {n} étoiles', it: '⭐ {n} stelle', ru: '⭐ Звёзд: {n}' },
+  'd3.verloren': { de: '😅 Knapp verloren! Probier’s nochmal!', en: '😅 So close! Try again!', fr: '😅 Presque ! Réessaie !', it: '😅 Per un pelo! Riprova!', ru: '😅 Почти! Попробуй ещё!' },
+  'd3.laden': { de: '⏳ Die Kämpfer machen sich bereit …', en: '⏳ The fighters are getting ready …', fr: '⏳ Les combattants se préparent …', it: '⏳ I lottatori si preparano …', ru: '⏳ Бойцы готовятся …' },
+  'd3.zuege': { de: '📜 Züge', en: '📜 Moves', fr: '📜 Coups', it: '📜 Mosse', ru: '📜 Приёмы' },
+  'd3.hinweis': { de: 'Figuren teils KI-generiert mit Hunyuan3D · Bewegungen teils von Adobe Mixamo', en: 'Figures partly AI-generated with Hunyuan3D · Motions partly from Adobe Mixamo', fr: 'Personnages en partie générés par IA avec Hunyuan3D · Mouvements en partie d’Adobe Mixamo', it: 'Personaggi in parte generati con IA (Hunyuan3D) · Movimenti in parte da Adobe Mixamo', ru: 'Персонажи частично созданы ИИ (Hunyuan3D) · Движения частично из Adobe Mixamo' },
+});
