@@ -7,7 +7,7 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "drache":{"id":"drache","name":{"de":"Drache","en":"Dragon","fr":"Dragon","it":"Drago","ru":"Дракон"},
   "stil":"luft","emoji":"🐲","fell":"#d32f2f","kleid":"#fdd835","modell":null},
   "bock":{"id":"bock","name":{"de":"Ziegenbock","en":"Billy Goat","fr":"Bouc","it":"Caprone","ru":"Козлик"},
-  "stil":"ringer","emoji":"🐐","fell":"#f2efe6","kleid":"#7cb342","modell":null},
+  "stil":"ringer","emoji":"🐐","fell":"#f2efe6","kleid":"#7cb342","modell":"bock_hy.glb"},
   "wolf":{"id":"wolf","name":{"de":"Wolf Wendelin","en":"Wally Wolf","fr":"Loup Léon","it":"Lupo Lino","ru":"Волк Валера"},
   "stil":"kungfu","emoji":"🐺","fell":"#8a9099","kleid":"#fff59d","modell":null},
   "luchs":{"id":"luchs","name":{"de":"Luchs Leopold","en":"Lenny Lynx","fr":"Lynx Louis","it":"Lince Leo","ru":"Рысь Родион"},
