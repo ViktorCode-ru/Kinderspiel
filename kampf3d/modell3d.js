@@ -44,6 +44,25 @@ export const MODELLE = {
     mund: { x: 0.005, y: 0.875, b: 0.09, h: 0.05, oben: 0.8838, ecke: 0.8948, hb: 0.0376, tief: 0.03, dreh: 0.09 },
     kopf: { c: [0, 0.96, -0.01], r: 0.15 },
   },
+  'rentier_hy.glb': {   // steht in Kampfhaltung: linkes Bein und linke Faust vorne (an den Punkten des Modells gemessen)
+    F: 1.65, versatz: [0, -0.015],
+    Z: { Hips: [0, 0.40, 0.005], LeftUpLeg: [0.06, 0.38, 0.02], LeftLeg: [0.135, 0.23, 0.085], LeftFoot: [0.187, 0.074, 0.049], LeftToeBase: [0.205, 0.02, 0.125], LeftToeEnd: [0.21, 0.015, 0.165],
+      RightUpLeg: [-0.06, 0.38, -0.01], RightLeg: [-0.149, 0.231, -0.128], RightFoot: [-0.199, 0.074, -0.164], RightToeBase: [-0.25, 0.02, -0.085], RightToeEnd: [-0.26, 0.015, -0.063],
+      Neck: [0, 0.665, 0.005], Head: [0, 0.695, 0.02], HeadTopEnd: [0, 0.91, 0.01],
+      LeftArm: [0.13, 0.62, 0.005], LeftForeArm: [0.225, 0.59, 0.045], LeftHand: [0.28, 0.54, 0.145], LeftHandMiddle1: [0.30, 0.535, 0.215],
+      RightArm: [-0.14, 0.632, 0.005], RightForeArm: [-0.255, 0.571, 0.0], RightHand: [-0.32, 0.54, 0.055], RightHandMiddle1: [-0.335, 0.535, 0.135] },
+    zone(q, armL, armR) {
+      if (q.z < -0.115 && q.y > 0.32 && q.y < 0.48 && Math.abs(q.x) < 0.1) return 'hips';                     // Gürtelenden hinten
+      if (Math.min(armL, armR) < 0.07 && Math.abs(q.x) > 0.13) return 'oben';                                 // Arme und Fäuste
+      if (q.y > 0.69) return 'kopf';                                                                         // Kopf, Geweih, Ohren
+      if (q.y < 0.36) return 'bein';
+      if (q.y < 0.47) return 'rock';                                                                         // Gürtel und Jackensaum: halb Hüfte, halb Beine
+      return 'oben';
+    },
+    rock: [0.47, 0.14],
+    mund: { x: -0.0096, y: 0.704, b: 0.05, h: 0.035, oben: 0.7122, ecke: 0.706, hb: 0.016, tief: 0.019, dreh: 0 },
+    kopf: { c: [-0.005, 0.80, 0.0], r: 0.14 },
+  },
 };
 
 export function modellEinbauen(scene, k, fg, M) {

@@ -27,7 +27,7 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "lama":{"id":"lama","name":{"de":"Frau Wolle","en":"Mrs. Wool","fr":"Mme Laine","it":"Prof.ssa Lana","ru":"Г-жа Шерстюк"},
   "stil":"kickboxer","emoji":"🦙","fell":"#f5ecd7","kleid":"#00897b","modell":null},
   "rentier":{"id":"rentier","name":{"de":"Friedrich","en":"Friedrich","fr":"Friedrich","it":"Friedrich","ru":"Фридрих"},
-  "stil":"kickboxer","emoji":"🦌","fell":"#8d6e63","kleid":"#fafafa","modell":null}};
+  "stil":"kickboxer","emoji":"🦌","fell":"#8d6e63","kleid":"#fafafa","modell":"rentier_hy.glb"}};
 export const STILE = {
   ringer: { farbe: '#5ec8f2', name: { de: 'Ringer', en: 'Wrestler', fr: 'Lutteur', it: 'Lottatore', ru: 'Борец' } },
   kickboxer: { farbe: '#7ed957', name: { de: 'Kickboxer', en: 'Kickboxer', fr: 'Kickboxeur', it: 'Kickboxer', ru: 'Кикбоксер' } },
