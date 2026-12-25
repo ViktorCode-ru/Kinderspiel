@@ -87,8 +87,9 @@ export const MODELLE = {
   },
   'gargol_hy.glb': {   // Gargol: hager, lange Arme und Beine, Fledermausflügel (eigene Knochen), Brille, Blumen-Pumphose, Flip-Flops
     F: 1.75, versatz: [0, 0],
-    Z: { Hips: [0.0, 0.33, 0.02], LeftUpLeg: [0.07, 0.30, 0.02], LeftLeg: [0.085, 0.16, -0.035], LeftFoot: [0.09, 0.07, -0.04], LeftToeBase: [0.11, 0.02, 0.05], LeftToeEnd: [0.12, 0.012, 0.10],
-      RightUpLeg: [-0.09, 0.30, 0.02], RightLeg: [-0.12, 0.16, -0.025], RightFoot: [-0.14, 0.07, -0.03], RightToeBase: [-0.16, 0.02, 0.05], RightToeEnd: [-0.17, 0.012, 0.10],
+    // Beine wie im Modell: Hüftgelenke hoch in der Pumphose, Knie knapp über dem Hosenbund unten, Schienbeine gerade, Füsse leicht nach aussen gedreht
+    Z: { Hips: [-0.01, 0.45, 0.02], LeftUpLeg: [0.065, 0.43, 0.02], LeftLeg: [0.065, 0.25, -0.015], LeftFoot: [0.064, 0.08, -0.05], LeftToeBase: [0.10, 0.02, 0.05], LeftToeEnd: [0.125, 0.01, 0.11],
+      RightUpLeg: [-0.085, 0.43, 0.02], RightLeg: [-0.12, 0.25, -0.005], RightFoot: [-0.142, 0.08, -0.03], RightToeBase: [-0.165, 0.025, 0.05], RightToeEnd: [-0.176, 0.02, 0.12],
       Neck: [0, 0.71, -0.01], Head: [0, 0.77, 0.0], HeadTopEnd: [0, 1.0, 0],
       LeftArm: [0.12, 0.67, -0.02], LeftForeArm: [0.24, 0.57, -0.02], LeftHand: [0.31, 0.48, 0.01], LeftHandMiddle1: [0.33, 0.41, 0.03],
       RightArm: [-0.12, 0.67, -0.02], RightForeArm: [-0.24, 0.57, -0.02], RightHand: [-0.31, 0.48, 0.01], RightHandMiddle1: [-0.33, 0.41, 0.03] },
@@ -96,11 +97,11 @@ export const MODELLE = {
       if ((Math.min(armL, armR) < 0.05 && Math.abs(q.x) > 0.13 && q.y < 0.68) || (Math.abs(q.x) > 0.2 && q.y > 0.33 && q.y < 0.68)) return 'arm';   // Arme und Krallenhände
       if (q.y > 0.76) return 'kopf';                                                                         // Kopf, Ohren, Haare, Brille
       if (q.y > 0.71) return 'hals';
-      if (q.y < 0.21) return 'bein';
-      if (q.y < 0.30) return 'rock';                                                                         // Pumphose: halb Hüfte, halb Beine
+      if (q.y < 0.40) return 'bein';                                                                         // Hosenbeine und Unterschenkel
+      if (q.y < 0.50) return 'rock';                                                                         // Hosenbund: halb Hüfte, halb Beine
       return 'rumpf';
     },
-    rock: [0.30, 0.10],
+    rock: [0.50, 0.10],
     // Flügel: hinten am Rücken, Haut liegt hinter den Armen; oben die Flügelhaken (die Ohren davor bleiben am Kopf)
     fluegel: { punkte: [[0.09, 0.70, -0.08], [0.235, 0.93, -0.055], [0.42, 0.80, -0.06], [0.57, 0.68, -0.06]],
       // Flügelhaut hinter den Armen; oben entscheidet der Abstand: näher am Flügelknochen als am Ohr (die Ohren sitzen direkt davor)
