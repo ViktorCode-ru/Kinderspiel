@@ -33,7 +33,7 @@ async def main():
             melde(r1 == [1, 2, 100] and ende[0] and ende[1]['gewonnen'] and ende[2].get('fuchs', 0) >= 1, f'Runden und Endbild: {r1} {ende}')
             await pg.close()
             # 3) Jeder Kampfstil lädt (Spieler und Gegner), freie Kämpfe ohne Physik-Fehler
-            paare = [('baer', 'ratte'), ('fuchs', 'baer'), ('bock', 'fuchs'), ('rentier', 'bock'), ('ratte', 'fuchs'), ('lama', 'ratte'), ('drache', 'luchs'), ('gargol', 'baer'), ('luchs', 'gargol'), ('nashorn', 'baer')]
+            paare = [('baer', 'ratte'), ('fuchs', 'baer'), ('bock', 'fuchs'), ('rentier', 'bock'), ('ratte', 'fuchs'), ('lama', 'ratte'), ('drache', 'luchs'), ('gargol', 'baer'), ('luchs', 'gargol'), ('nashorn', 'baer'), ('elefant', 'luchs'), ('lama', 'elefant')]
             if SCHNELL: paare = paare[:2]
             for a, g in paare:
                 pg, errs = await seite(b, f'kampf.html?tier={a}&gegner={g}&lang=en')

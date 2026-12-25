@@ -138,6 +138,67 @@ export const MODELLE = {
     kopfHoch: 14,   // hält den Kopf gehoben (schaut auf alle herab)
     reich: 0.05,
   },
+  'elefant_hy.glb': {   // Frau Rüssel: nette Lehrerin, massiger fassförmiger Körper, hochgeschlossene Bluse, langer Faltenrock
+    F: 1.7, versatz: [0, 0],
+    Z: { Hips: [0, 0.50, 0], LeftUpLeg: [0.10, 0.48, 0], LeftLeg: [0.12, 0.27, 0.0], LeftFoot: [0.13, 0.09, -0.03], LeftToeBase: [0.135, 0.03, 0.07], LeftToeEnd: [0.14, 0.02, 0.12],
+      RightUpLeg: [-0.10, 0.48, 0], RightLeg: [-0.12, 0.27, 0.0], RightFoot: [-0.13, 0.09, -0.03], RightToeBase: [-0.135, 0.03, 0.07], RightToeEnd: [-0.14, 0.02, 0.12],
+      Neck: [0, 0.84, -0.02], Head: [0, 0.88, 0.0], HeadTopEnd: [0, 1.12, 0],
+      LeftArm: [0.21, 0.78, -0.04], LeftForeArm: [0.33, 0.77, -0.02], LeftHand: [0.42, 0.81, 0.03], LeftHandMiddle1: [0.47, 0.83, 0.06],
+      RightArm: [-0.21, 0.78, -0.04], RightForeArm: [-0.33, 0.77, -0.02], RightHand: [-0.42, 0.81, 0.03], RightHandMiddle1: [-0.47, 0.83, 0.06] },
+    zone(q) {
+      if (Math.abs(q.x) > 0.26 && q.y > 0.66 && q.y < 0.89) return 'arm';                                   // Puffärmel und Hände
+      if (q.y > 0.87) return 'kopf';                                                                         // Kopf, Ohren, Rüssel
+      if (q.y > 0.84) return 'hals';
+      if (Math.abs(q.x) > 0.14 && q.y > 0.66) return 'schulter';
+      if (q.y < 0.15) return 'bein';                                                                         // Füsse unter dem Rock
+      if (q.y < 0.62) return 'rock';                                                                         // langer Rock: geht weich mit den Beinen
+      return 'rumpf';
+    },
+    rock: [0.62, 0.5],
+    schulter: [0.14, 0.26],
+    mund: null,
+    kopf: { c: [0, 0.98, 0.08], r: 0.2 },
+    dick: 1.6, abst: 1.5,   // breiter Körper: mehr Platz und dickere Trefferzonen
+  },
+  'lama_hy.glb': {   // Frau Wolle: Tänzerin mit grossem Wollkopf, Hornbrille, Creolen, Tanzkleid rosa/türkis
+    F: 1.5, versatz: [0, 0],
+    Z: { Hips: [0.03, 0.30, 0], LeftUpLeg: [0.09, 0.28, 0], LeftLeg: [0.12, 0.17, 0], LeftFoot: [0.14, 0.07, -0.03], LeftToeBase: [0.155, 0.02, 0.03], LeftToeEnd: [0.16, 0.015, 0.06],
+      RightUpLeg: [-0.03, 0.28, 0], RightLeg: [-0.05, 0.17, 0], RightFoot: [-0.06, 0.07, -0.03], RightToeBase: [-0.06, 0.02, 0.03], RightToeEnd: [-0.06, 0.015, 0.06],
+      Neck: [0, 0.70, 0], Head: [0, 0.74, 0.0], HeadTopEnd: [0, 1.12, 0],
+      LeftArm: [0.11, 0.66, 0], LeftForeArm: [0.22, 0.66, 0], LeftHand: [0.30, 0.67, 0.02], LeftHandMiddle1: [0.36, 0.67, 0.03],
+      RightArm: [-0.11, 0.66, 0], RightForeArm: [-0.22, 0.66, 0], RightHand: [-0.30, 0.67, 0.02], RightHandMiddle1: [-0.36, 0.67, 0.03] },
+    zone(q) {
+      if (Math.abs(q.x) > 0.17 && q.y > 0.56 && q.y < 0.73) return 'arm';                                   // Puffärmel und Hände
+      if (q.y > 0.72) return 'kopf';                                                                         // grosser Wollkopf, Brille, Ohrringe
+      if (q.y < 0.24) return 'bein';
+      if (q.y < 0.50) return 'rock';                                                                         // Tanzrock
+      return 'rumpf';
+    },
+    rock: [0.50, 0.26],
+    mund: null,
+    kopf: { c: [0, 0.92, 0.03], r: 0.2 },
+  },
+  'luchs_hy.glb': {   // Luchs Leopold: gross, lange Beine, Lederjacke, türkise Leggins, hohe Stiefel, langer Schwanz (eigene Knochenkette)
+    F: 1.8, versatz: [0, 0],
+    Z: { Hips: [0, 0.46, 0], LeftUpLeg: [0.065, 0.44, 0], LeftLeg: [0.095, 0.25, -0.01], LeftFoot: [0.13, 0.08, -0.02], LeftToeBase: [0.155, 0.03, 0.06], LeftToeEnd: [0.16, 0.02, 0.12],
+      RightUpLeg: [-0.065, 0.44, 0], RightLeg: [-0.095, 0.25, -0.01], RightFoot: [-0.13, 0.08, -0.02], RightToeBase: [-0.155, 0.03, 0.06], RightToeEnd: [-0.16, 0.02, 0.12],
+      Neck: [0, 0.72, -0.01], Head: [0, 0.76, 0], HeadTopEnd: [0, 1.0, 0],
+      LeftArm: [0.10, 0.69, -0.01], LeftForeArm: [0.25, 0.69, -0.01], LeftHand: [0.36, 0.675, 0.0], LeftHandMiddle1: [0.40, 0.67, 0.0],
+      RightArm: [-0.10, 0.69, -0.01], RightForeArm: [-0.25, 0.69, -0.01], RightHand: [-0.36, 0.675, 0.0], RightHandMiddle1: [-0.40, 0.67, 0.0] },
+    zone(q) {
+      if (Math.abs(q.x) > 0.15 && q.y > 0.6 && q.y < 0.76) return 'arm';                                    // Jackenärmel und Pfoten
+      if (q.y > 0.76) return 'kopf';                                                                         // Kopf mit Pinselohren
+      if (q.y > 0.72) return 'hals';
+      if (q.y < 0.40) return 'bein';
+      if (q.y < 0.50) return 'rock';                                                                         // Gürtel und Jackensaum
+      return 'oben';
+    },
+    rock: [0.50, 0.10],
+    schwanz: { punkte: [[0, 0.515, -0.07], [0, 0.515, -0.13], [0, 0.513, -0.19], [0, 0.51, -0.25], [0, 0.51, -0.31], [0, 0.51, -0.37], [0, 0.51, -0.435]], r: 0.04, minZ: -0.068,
+      ruhe: [[0, 0.515, -0.07], [0, 0.49, -0.13], [0, 0.45, -0.18], [0, 0.40, -0.21], [0, 0.35, -0.23], [0, 0.31, -0.24], [0, 0.28, -0.24]] },   // hängt nach hinten unten
+    mund: null,
+    kopf: { c: [0, 0.86, 0.02], r: 0.13 },
+  },
   'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
     F: 1.6, versatz: [-0.03, 0],
     Z: { Hips: [0, 0.34, 0], LeftUpLeg: [0.07, 0.32, 0], LeftLeg: [0.133, 0.183, 0.008], LeftFoot: [0.20, 0.07, -0.01], LeftToeBase: [0.215, 0.02, 0.07], LeftToeEnd: [0.215, 0.015, 0.115],

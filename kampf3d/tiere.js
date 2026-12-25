@@ -11,7 +11,7 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "wolf":{"id":"wolf","name":{"de":"Wolf Wendelin","en":"Wally Wolf","fr":"Loup Léon","it":"Lupo Lino","ru":"Волк Валера"},
   "stil":"kungfu","emoji":"🐺","fell":"#8a9099","kleid":"#fff59d","modell":null},
   "luchs":{"id":"luchs","name":{"de":"Luchs Leopold","en":"Lenny Lynx","fr":"Lynx Louis","it":"Lince Leo","ru":"Рысь Родион"},
-  "stil":"kungfu","emoji":"🐱","fell":"#c9a26b","kleid":"#b3e5fc","modell":null},
+  "stil":"kungfu","emoji":"🐱","fell":"#c9a26b","kleid":"#b3e5fc","modell":"luchs_hy.glb"},
   "erdmann":{"id":"erdmann","name":{"de":"Erdmännchen Emil","en":"Milo Meerkat","fr":"Suricate Simon","it":"Suricato Sandro","ru":"Сурикат Семён"},
   "stil":"flitzer","emoji":"🦦","fell":"#c8a27a","kleid":"#f8bbd0","modell":null},
   "fuchs":{"id":"fuchs","name":{"de":"Füchsin","en":"Fox Girl","fr":"Renarde","it":"Volpina","ru":"Лисичка"},
@@ -21,11 +21,11 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "nashorn":{"id":"nashorn","name":{"de":"Herr Horn","en":"Mr. Horn","fr":"M. Corne","it":"Prof. Corno","ru":"Г-н Рогов"},
   "stil":"ringer","emoji":"🦏","fell":"#9e9e9e","kleid":"#8d6e63","modell":"nashorn_hy.glb"},
   "elefant":{"id":"elefant","name":{"de":"Frau Rüssel","en":"Mrs. Trunk","fr":"Mme Trompe","it":"Prof.ssa Proboscide","ru":"Г-жа Хоботова"},
-  "stil":"ringer","emoji":"🐘","fell":"#90a4ae","kleid":"#7e57c2","modell":null},
+  "stil":"ringer","emoji":"🐘","fell":"#90a4ae","kleid":"#7e57c2","modell":"elefant_hy.glb"},
   "wildschwein":{"id":"wildschwein","name":{"de":"Herr Borste","en":"Mr. Bristle","fr":"M. Poil","it":"Prof. Setola","ru":"Г-н Щетинин"},
   "stil":"ringer","emoji":"🐗","fell":"#5d4037","kleid":"#2e7d32","modell":null},
   "lama":{"id":"lama","name":{"de":"Frau Wolle","en":"Mrs. Wool","fr":"Mme Laine","it":"Prof.ssa Lana","ru":"Г-жа Шерстюк"},
-  "stil":"kickboxer","emoji":"🦙","fell":"#f5ecd7","kleid":"#00897b","modell":null},
+  "stil":"kickboxer","emoji":"🦙","fell":"#f5ecd7","kleid":"#00897b","modell":"lama_hy.glb"},
   "rentier":{"id":"rentier","name":{"de":"Friedrich","en":"Friedrich","fr":"Friedrich","it":"Friedrich","ru":"Фридрих"},
   "stil":"kickboxer","emoji":"🦌","fell":"#8d6e63","kleid":"#fafafa","modell":"rentier_hy.glb"}};
 export const STILE = {
