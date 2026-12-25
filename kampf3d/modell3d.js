@@ -115,6 +115,29 @@ export const MODELLE = {
     mund: null,
     kopf: { c: [0, 0.87, 0.02], r: 0.13 },
   },
+  'nashorn_hy.glb': {   // Herr Horn: Nashornkopf, grosser breiter Menschenkörper, blauer Anzug, rosa Hemd, Blumenkrawatte, Goldringe, Springerstiefel
+    F: 1.85, versatz: [0, 0],
+    Z: { Hips: [0, 0.47, 0.0], LeftUpLeg: [0.09, 0.45, 0.0], LeftLeg: [0.095, 0.27, -0.03], LeftFoot: [0.11, 0.10, -0.09], LeftToeBase: [0.15, 0.03, -0.01], LeftToeEnd: [0.165, 0.02, 0.05],
+      RightUpLeg: [-0.09, 0.45, 0.0], RightLeg: [-0.095, 0.27, -0.03], RightFoot: [-0.11, 0.10, -0.09], RightToeBase: [-0.15, 0.03, -0.01], RightToeEnd: [-0.165, 0.02, 0.05],
+      Neck: [0, 0.78, -0.04], Head: [0, 0.84, 0.02], HeadTopEnd: [0, 1.06, 0.02],
+      LeftArm: [0.21, 0.75, -0.06], LeftForeArm: [0.34, 0.69, -0.03], LeftHand: [0.47, 0.66, 0.05], LeftHandMiddle1: [0.54, 0.64, 0.10],
+      RightArm: [-0.21, 0.75, -0.06], RightForeArm: [-0.34, 0.69, -0.03], RightHand: [-0.47, 0.66, 0.05], RightHandMiddle1: [-0.54, 0.64, 0.10] },
+    zone(q) {
+      if (Math.abs(q.x) > 0.27 && q.y > 0.55) return 'arm';                                                  // Arme, Goldringe, Hände
+      if (Math.abs(q.x) > 0.15 && q.y > 0.6 && q.y < 0.86) return 'schulter';                               // breite Schultern: weicher Übergang
+      if (q.y > 0.83) return 'kopf';                                                                         // Nashornkopf mit Horn und Haaren
+      if (q.y > 0.79) return 'hals';
+      if (q.y < 0.38) return 'bein';
+      if (q.y < 0.50) return 'rock';                                                                         // Sakko-Saum und Hosenbund
+      return 'rumpf';
+    },
+    rock: [0.50, 0.12],
+    schulter: [0.15, 0.28],
+    mund: null,
+    kopf: { c: [0, 0.93, 0.10], r: 0.16 },
+    kopfHoch: 14,   // hält den Kopf gehoben (schaut auf alle herab)
+    reich: 0.05,
+  },
   'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
     F: 1.6, versatz: [-0.03, 0],
     Z: { Hips: [0, 0.34, 0], LeftUpLeg: [0.07, 0.32, 0], LeftLeg: [0.133, 0.183, 0.008], LeftFoot: [0.20, 0.07, -0.01], LeftToeBase: [0.215, 0.02, 0.07], LeftToeEnd: [0.215, 0.015, 0.115],
@@ -320,11 +343,14 @@ export function modellEinbauen(scene, k, fg, M) {
       k.root.updateMatrixWorld(true);
     };
   }
+  // Kopf dauernd etwas gehoben (Haltung der Figur), nach dem Clip in jedem Bild
+  const _hoch = M.kopfHoch ? (() => { upd(); const ax = V(1, 0, 0).applyQuaternion(B.Head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(); return new THREE.Quaternion().setFromAxisAngle(ax, -M.kopfHoch * Math.PI / 180); })() : null;
+  function kopfHaltung() { if (_hoch) { B.Head.quaternion.multiply(_hoch); k.root.updateMatrixWorld(true); } }
   // Ohne Hals: Kopf und Nacken drehen nur teilweise eigenständig, der Rest geht mit dem Oberkörper
   const steifQ = M.kopfSteif ? ['Neck', 'Head'].map(n => [B[n], B[n].quaternion.clone()]) : [], _sq = new THREE.Quaternion();
   function kopfSteif(gesp) { for (const [b, q0] of steifQ) { _sq.copy(q0); if (gesp) { _sq.y = -_sq.y; _sq.z = -_sq.z; } b.quaternion.slerp(_sq, M.kopfSteif); } if (steifQ.length) k.root.updateMatrixWorld(true); }
   // Körpergrösse im Verhältnis zur Modellpuppe (k.hoeheS)
   k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; if (kopfAlt) { upd(); k.hoeheS = WP(B.HeadTopEnd).y / kopfAlt; } k.ikS = M.ikS || k.fuchsR * 1.05;
   if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
-  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, fluegelSchritt, hatFluegel: !!FL, ZONE, geo };
+  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, fluegelSchritt, hatFluegel: !!FL, kopfHaltung, ZONE, geo };
 }

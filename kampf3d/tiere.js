@@ -19,7 +19,7 @@ export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"
   "ratte":{"id":"ratte","name":{"de":"Ratte Rudi","en":"Rudy Rat","fr":"Rat Raoul","it":"Ratto Rino","ru":"Крыс Кузя"},
   "stil":"flitzer","emoji":"🐀","fell":"#9e9e9e","kleid":"#ffe0b2","modell":"ratte_hy.glb"},
   "nashorn":{"id":"nashorn","name":{"de":"Herr Horn","en":"Mr. Horn","fr":"M. Corne","it":"Prof. Corno","ru":"Г-н Рогов"},
-  "stil":"ringer","emoji":"🦏","fell":"#9e9e9e","kleid":"#8d6e63","modell":null},
+  "stil":"ringer","emoji":"🦏","fell":"#9e9e9e","kleid":"#8d6e63","modell":"nashorn_hy.glb"},
   "elefant":{"id":"elefant","name":{"de":"Frau Rüssel","en":"Mrs. Trunk","fr":"Mme Trompe","it":"Prof.ssa Proboscide","ru":"Г-жа Хоботова"},
   "stil":"ringer","emoji":"🐘","fell":"#90a4ae","kleid":"#7e57c2","modell":null},
   "wildschwein":{"id":"wildschwein","name":{"de":"Herr Borste","en":"Mr. Bristle","fr":"M. Poil","it":"Prof. Setola","ru":"Г-н Щетинин"},

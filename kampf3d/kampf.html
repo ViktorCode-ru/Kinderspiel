@@ -1250,7 +1250,7 @@ function mundWert(k) {
   const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
 }
 // IK-Züge planen die Hände selbst: dort kein «Kopf frei»
-function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); if (!(k.trick && (k.trick.tr.ik || k.trick.tr.kopfFreiAus))) m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); if (m.hatFluegel) m.fluegelSchritt(fluegelWinkel(k, dt)); } }
+function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); m.kopfHaltung(); if (!(k.trick && (k.trick.tr.ik || k.trick.tr.kopfFreiAus))) m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); if (m.hatFluegel) m.fluegelSchritt(fluegelWinkel(k, dt)); } }
 window.__fuchs = { mundWert: () => mundWert(A), A };
 
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
