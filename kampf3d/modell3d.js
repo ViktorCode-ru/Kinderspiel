@@ -121,7 +121,7 @@ export function modellEinbauen(scene, k, fg, M) {
   const B = k.B, WP = b => b.getWorldPosition(new THREE.Vector3()), F = M.F;
   k.mixer.stopAllAction(); k.mixer.uncacheRoot(k.model); k.laufend = null;   // sonst setzt der Mixer später die X-Bot-Masse zurück
   k.root.position.set(0, 0, 0); k.root.rotation.set(0, 0, 0); k.root.updateMatrixWorld(true);
-  const hipsAlt = B.Hips.position.clone();
+  const hipsAlt = B.Hips.position.clone(), kopfAlt = B.HeadTopEnd ? WP(B.HeadTopEnd).y : null;   // X-Bot: Hüfte und Scheitel vor dem Anpassen
   let fm = null; fg.scene.updateMatrixWorld(true); fg.scene.traverse(o => { if (o.isMesh && !fm) fm = o; });
   const geo = fm.geometry.clone(); geo.applyMatrix4(fm.matrixWorld); geo.translate(-M.versatz[0], 0, -M.versatz[1]); geo.scale(F, F, F);
   const Z = {}; for (const [n, p] of Object.entries(M.Z)) Z[n] = V(...p).multiplyScalar(F);
@@ -278,7 +278,8 @@ export function modellEinbauen(scene, k, fg, M) {
   // Ohne Hals: Kopf und Nacken drehen nur teilweise eigenständig, der Rest geht mit dem Oberkörper
   const steifQ = M.kopfSteif ? ['Neck', 'Head'].map(n => [B[n], B[n].quaternion.clone()]) : [], _sq = new THREE.Quaternion();
   function kopfSteif(gesp) { for (const [b, q0] of steifQ) { _sq.copy(q0); if (gesp) { _sq.y = -_sq.y; _sq.z = -_sq.z; } b.quaternion.slerp(_sq, M.kopfSteif); } if (steifQ.length) k.root.updateMatrixWorld(true); }
-  k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; k.ikS = M.ikS || k.fuchsR * 1.05;
+  // Körpergrösse im Verhältnis zur Modellpuppe (k.hoeheS)
+  k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; if (kopfAlt) { upd(); k.hoeheS = WP(B.HeadTopEnd).y / kopfAlt; } k.ikS = M.ikS || k.fuchsR * 1.05;
   if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
   return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, ZONE, geo };
 }

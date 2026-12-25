@@ -304,6 +304,10 @@ function getroffen(k, staerke, von) {
 // ---------- Pro Bild: Zustände, Physik, Clips, Posen, natürliche Bewegung ----------
 function update(k, dt, gegner) {
   k.t += dt; k.T += dt; k.mixer.update(dt);
+  // three.js schreibt einen Knochen nur, wenn sich der Clip-Wert geändert hat. Bei Clips mit
+  // gleichbleibenden Spuren (aus Blender) würden sich sonst Atmen, Unruhe und IK Bild für Bild aufaddieren.
+  // Darum den berechneten Wert jedes aktiven Knochens immer neu setzen.
+  { const m = k.mixer, off = m._accuIndex + 1; for (let i = 0; i < m._nActiveBindings; i++) { const pm = m._bindings[i]; pm.binding.setValue(pm.buffer, off * pm.valueSize); } }
   if (k.laufend && k.laufend.getClip().name === 'leer' && k.leerBasis) for (const [bo, f, v] of k.leerBasis) if (bo) bo[f].fromArray(v);
   if (k.trick) trickSchritt(k, dt, gegner);
   const z = k.zustand;
@@ -701,23 +705,22 @@ const RINGER = [
       { t: 0.85, biege: -75 }, { t: 1.05, biege: -50 }, { t: 1.25, biege: -78 }, { t: 1.45, biege: -50 }, { t: 1.65, biege: -82, z: 1 },
       { t: 2.05, x: 0.5, y: 1.0, a: 0, biege: -15, LH: [0.22, 1.25, 0.25], RH: [-0.22, 1.25, 0.25], LF: [0.15, 0, 0.12], RF: [-0.15, 0, -0.12], z: 0 },
       { t: 2.45, x: 0.75, y: 1.0, a: -6, biege: 0 }] },
-  { id: 'heben', name: 'Hochheben mit Bauchklatscher', griff: '▲ + 👊 (ganz nah)', dauer: 3.0, greifen: [0, 0.24], rand: 0.12, start: 0.24, panzer: true, abstand: 0.7, glieder: HAENDE, stand: 'eigen', quelle: 'Selbst gebaut: packen, über den Kopf stemmen, auf den Boden klatschen; Aufstehen mit Mixamo «Getting Up From Back»',
-    druck: [[1.56, 20, 'aufprall']],
-    ik: [{ t: 0, w: 0 }, { t: 0.08, w: 1, lean: 10, h: 0.96, LH: [0.3, 1.2, 0.3], RH: [-0.3, 1.2, 0.3], LF: [0.22, 0, 0.18], RF: [-0.22, 0, -0.2] },
-      { t: 0.22, lean: 30, h: 0.82, LH: [0.14, 0.98, 0.56], RH: [-0.14, 0.98, 0.56] },
-      { t: 0.6, lean: -4, h: 0.92, LH: [0.16, 1.5, 0.32], RH: [-0.16, 1.5, 0.32] },
-      { t: 0.98, lean: -6, h: 1.0, LH: [0.2, 1.95, 0.08], RH: [-0.2, 1.95, 0.08] },
-      { t: 1.3, lean: -8, h: 1.0, LH: [0.22, 1.97, 0.05], RH: [-0.22, 1.97, 0.05] },
-      { t: 1.42, lean: 18, h: 0.95, LH: [0.2, 1.75, 0.62], RH: [-0.2, 1.75, 0.62] },
-      { t: 1.56, lean: 45, h: 0.78, LH: [0.2, 0.6, 0.85], RH: [-0.2, 0.6, 0.85] },
-      { t: 2.1, lean: 30, h: 0.82, LH: [0.2, 0.6, 0.7], RH: [-0.2, 0.6, 0.7] },
-      { t: 2.6, lean: 6, h: 0.97, LH: [0.3, 1.25, 0.3], RH: [-0.3, 1.25, 0.3] }, { t: 3.0, w: 0, LF: [0.22, 0, 0.18], RF: [-0.22, 0, -0.2] }],
-    opfer: [{ t: 0.24, x: 0.6, y: 1.0, a: 0, LH: [0.25, 1.3, 0.3], RH: [-0.25, 1.3, 0.3], LF: [0.15, 0, 0.1], RF: [-0.15, 0, -0.1], z: 0 },
-      { t: 0.6, x: 0.42, y: 1.5, a: 70, LH: [0.3, 1.4, 0.2], RH: [-0.3, 1.4, 0.25], LF: [0.15, 0.1, 0.2], RF: [-0.15, 0.15, 0.0], z: 1 },
-      { t: 0.98, x: -0.16, y: 1.95, a: 90 }, { t: 1.3, x: -0.16, y: 1.97, a: 92 }, { t: 1.42, x: 0.75, y: 1.98, a: 90 },
-      { t: 1.56, x: 1.2, y: 0.2, a: 90, LH: [0.4, 1.45, 0.15], RH: [-0.4, 1.45, 0.15], LF: [0.2, 0.0, 0.15], RF: [-0.2, 0.05, 0.1], z: 0 },
-      { t: 1.66, y: 0.3 }, { t: 1.78, y: 0.19 }, { t: 2.3, x: 1.2, y: 0.19, a: 90 },
-      { t: 2.95, x: 1.2, y: 0.19, a: 90 }] },
+  { id: 'heben', name: 'Hochheben und Wurf', griff: '▲ + 👊', dauer: 3.4, greifen: [0, 0.38], rand: 0.15, start: 0.38, panzer: true, abstand: 1.1, glieder: HAENDE, stand: 'eigen',
+    quelle: 'In Blender gebaut nach dem geprüften Strichmännchen-Storyboard (17 Bilder, Knie als Scharnier 0–150°): stürmen, links Nacken und rechts zwischen die Beine packen, Schritt unter den Bauch, rückwärts über die Schulter kippen, stemmen, Kopf voran ablegen, über den Rücken abrollen; Aufstehen mit Mixamo «Getting Up From Back»',
+    teile: [['slamA', 0, 3.4, 1]], opferClip: 'slamB', kopfFreiAus: true, dash: [0.06, 0.42, 3.2], dashBisGriff: true, hochAbs: true, schritt: [[0.42,  0.62,  0.13],  [0.62,  0.77,  0.05],  [0.77,  0.92,  0.05],  [0.92,  1.06,  0.07],  [1.06,  1.24,  0.03],  [1.42,  1.93,  0.07],  [1.93,  2.04,  -0.07],  [2.04,  2.14,  -0.1],  [2.14,  2.31,  0.03],  [2.31,  2.53,  -0.6],  [2.53,  2.85,  -0.17]],
+    druck: [[2.14, 20, 'aufprall']],
+    opfer: [{t: 0.42, x: 0.48, y: 1.0, a: -3.81, biege: 0, z: 0, aufHaenden: 0},
+      {t: 0.62, x: 0.27, y: 1.06, a: 16.5, biege: 0, z: 1, aufHaenden: 0},
+      {t: 0.77, x: 0.17, y: 1.34, a: 38.37, biege: 0, z: 1, aufHaenden: 0},
+      {t: 0.92, x: 0.03, y: 1.33, a: 61.7, biege: 0, z: 1, aufHaenden: 0},
+      {t: 1.06, x: -0.13, y: 1.58, a: 79.7, biege: 0, z: 1, aufHaenden: 0.6},
+      {t: 1.24, x: -0.17, y: 1.82, a: 90.0, biege: 0, z: 1, aufHaenden: 1},
+      {t: 1.42, x: -0.17, y: 2.12, a: 90.0, biege: 0, z: 1, aufHaenden: 1},
+      {t: 1.93, x: 0.03, y: 1.94, a: 107.1, biege: 0, z: 1, aufHaenden: 0},
+      {t: 2.04, x: 0.27, y: 1.37, a: 143.13, biege: 0, z: 1, aufHaenden: 0},
+      {t: 2.14, x: 0.43, y: 1.17, a: 156.8, biege: 0, z: 1, aufHaenden: 0},
+      {t: 2.31, x: 0.2, y: 0.69, a: 123.69, biege: 0, z: 0, aufHaenden: 0},
+      {t: 2.53, x: 0.67, y: 0.17, a: 90.0, biege: 0, z: 0, aufHaenden: 0}] },
   { id: 'sumo', name: 'Sumo-Schub', griff: 'Kombo 👊 👊 👊', dauer: 1.9, panzer: true, schieben: 2.6, start: 0.26, abstand: 0.95, glieder: HAENDE, dash: [0.12, 1.45, 1.1], stand: 'eigen', quelle: 'Selbst gebaut: tiefer, breiter Stand, viermal mit der flachen Hand schieben',
     treffer: [[0, 0.26, 6], [0, 0.6, 6], [0, 0.94, 6], [0, 1.3, 9]],
     ik: [{ t: 0, w: 0 }, { t: 0.1, w: 1, lean: 16, h: 0.86, LH: [0.24, 1.25, 0.3], RH: [-0.24, 1.25, 0.3], LF: [0.26, 0, 0.3], RF: [-0.26, 0, -0.3] },
@@ -735,7 +738,7 @@ const RINGER = [
 for (const r of RINGER) {
   r.ringer = true;
   if (r.basisVon) { const m = META[r.basisVon] || { ab: 0, treffer: 0.35 }, h = m.ab + m.treffer; Object.assign(r, { basis: true, teile: [[r.basisVon, Math.max(0, h - 0.45), h + 0.45]], treffer: [[0, h, r.dmg]], nach: 1.4, abstand: r.basisVon === 'tritt1' ? 1.0 : 0.85 }); }
-  else r.teile = [[LEER, 0, r.dauer, 1]];
+  else if (!r.teile) r.teile = [[LEER, 0, r.dauer, 1]];
   if (r.greifen) r.griffWurf = 'halten';
 }
 // Vorhandene Züge, die die Ringer behalten: Schulterwurf und Rammstoss (Ansturm)
@@ -968,7 +971,8 @@ function trickSchritt(k, dt, gegner) {
   if (k.laufend) k.laufend.timeScale = tempoFuer(T, ct);
   if (tr.weg && tr.weg[0] === name && TD && TD.weg[name]) { const w = TD.weg[name], i = Math.min(w.length - 1, Math.round(ct * 30)), i0 = Math.min(w.length - 1, Math.round(ab * 30)); k.x = Math.min(xMax, Math.max(xMin, T.xTeil + k.dir * (w.at(i) - w.at(i0)) * tr.weg[1])); if (tr.durch && gegner && (k.x - gegner.x) * k.dir > 0.6) k.x = gegner.x + k.dir * 0.6; }
   if (T.nachsetzen && T.teil === 0 && ct < (ersterTreffer(tr, 0) ?? 0)) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * T.nachsetzen * dt));
-  if (tr.dash && (tr.dash[3] == null || tr.dash[3] === T.teil) && ct >= tr.dash[0] && ct <= tr.dash[1]) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * tr.dash[2] * dt * tempoFuer(T, ct)));
+  for (const [s0, s1, weit] of (T.gegriffen && tr.schritt) || []) if (ct >= s0 && ct <= s1) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * weit * (k.ikS || 1) * dt * tempoFuer(T, ct) / (s1 - s0)));   // Schritt nach vorne, während der Gegner gehalten wird
+  if (tr.dash && !(tr.dashBisGriff && T.gegriffen) && (tr.dash[3] == null || tr.dash[3] === T.teil) && ct >= tr.dash[0] && ct <= tr.dash[1]) k.x = Math.min(xMax, Math.max(xMin, k.x + k.dir * tr.dash[2] * dt * tempoFuer(T, ct)));
   if (tr.sprung && !T.gesprungen && ct >= tr.sprung[0]) { T.gesprungen = true; k.schwer = !tr.leicht; if (k.y > 0.05) k.vy = Math.max(k.vy, 2); else { k.vy = tr.sprung[1]; k.y = 0.001; T.warLuft = true; } }
   k.schwebt = !!(tr.schweben && (tr.schweben[2] == null || tr.schweben[2] === T.teil) && ct >= tr.schweben[0] && ct < tr.schweben[1] && k.y > 0.05);
   if (k.schwebt) { k.vy = 22 * dt + 0.35 * Math.sin(ct * 9); if (Math.random() < dt * 4) effekt('💨', k.x - k.dir * 0.3, k.y + 0.4, 0.4, -0.5, 0.35); }
@@ -1027,7 +1031,9 @@ function kontakteSchritt() {   // nach dem Bewegen beider Figuren: echte Berühr
       T.naechst = null;
       if (h.art === 'griff') {   // Griff sitzt: der Gegner bekommt die passende Opfer-Bewegung, gleich getaktet
         T.gegriffen = true; if (d.trick) logE({ art: 'unterbrochen', von: d.seite, zug: d.trick.tr.id, nach: +(spielZeit - d.trick.start).toFixed(3) });
-        if (T.tr.opfer) { d.trick = { tr: { id: 'opfer', teile: [[LEER, 0, 4, 1]] }, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], start: spielZeit }; d.setze('trick'); d.gehaltenVon = k; naechsterTeil(d); d.vx = 0; d.schub = 0; }
+        if (T.tr.opfer) {   // Gegner: Lage folgt den Schlüsseln; Arme und Beine aus dem Gegner-Clip (gleich getaktet) oder per IK
+          const oc = T.tr.opferClip && d.lib[T.tr.opferClip] ? [[T.tr.opferClip, k.laufend.time, d.lib[T.tr.opferClip].duration - 0.02, 1]] : [[LEER, 0, 4, 1]];
+          d.trick = { tr: { id: 'opfer', teile: oc }, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], start: spielZeit }; d.setze('trick'); d.gehaltenVon = k; naechsterTeil(d); if (T.tr.opferClip && d.laufend) d.laufend.timeScale = k.laufend.timeScale; d.vx = 0; d.schub = 0; }
         else {
         d.trick = { tr: { id: 'opfer', teile: [[T.tr.griffWurf, k.laufend.time, Math.min(T.tr.teile[0][2], d.lib[T.tr.griffWurf].duration - 0.12)]] }, teil: -1, tt: 0, gefeuert: new Set(), aktiv: [], start: spielZeit };
         if (T.tr.opferWeg) d.trick.tr.weg = [T.tr.griffWurf, T.tr.opferWeg]; if (T.tr.auf) d.trick.tr.auf = T.tr.auf; if (T.tr.opferGier) d.trick.tr.gier = T.tr.opferGier; d.trick.tr.teile[0][3] = T.tr.teile[0][3];
@@ -1086,10 +1092,11 @@ function ikAnwenden(k, keys, t) {
   if (lean) setzeModellQuat(k, k.B.Spine, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * Math.PI / 180).multiply(mQuat(k, k.B.Spine)));
   const biege = (ikWert(keys, t, 'biege') || 0) * w;
   if (biege) for (const b of ['Spine', 'Spine1', 'Spine2', 'Neck']) if (k.B[b]) setzeModellQuat(k, k.B[b], new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), biege / 4 * Math.PI / 180).multiply(mQuat(k, k.B[b])));
-  let h = ikWert(keys, t, 'h'); if (h != null && k.ikS) h *= k.ikS;
+  let h = ikWert(keys, t, 'h'); if (h != null && k.ikS) h *= (k.fuchsR || k.ikS);   // Hüfthöhe nach Beinlänge
   if (h != null) { const jetzt = k.root.worldToLocal(k.B.Hips.getWorldPosition(new THREE.Vector3())).y + 0, soll = jetzt + (h - jetzt) * w; k.B.Hips.position.y *= soll / Math.max(0.2, jetzt); k.model.updateMatrixWorld(true); }
   for (const [feld, [a, b, c, seite, arm]] of Object.entries(GLIEDER_IK)) {
-    let v = ikWert(keys, t, feld); if (!v) continue; v = [...v]; if (k.ikS) v = v.map(x => x * k.ikS);
+    let v = ikWert(keys, t, feld); if (!v) continue; v = [...v]; const y0 = v[1]; if (k.ikS) { const sk = arm ? k.ikS : (k.fuchsR || k.ikS); v = v.map(x => x * sk); }   // Füsse nach Beinlänge, Hände nach Armlänge
+    if (k.trick && k.trick.tr.hochAbs && k.hoeheS && y0 > 1.5) v[1] = Math.max(v[1], y0 * k.hoeheS);   // über dem Kopf: nach der Körpergrösse, nicht nach der Armlänge
     if (z) { if (arm) { v[1] += Math.sin(ph + seite) * 0.12 * z; v[0] += Math.cos(ph * 0.8 + seite) * 0.06 * z; } else { v[2] += Math.sin(ph * 0.9 + seite * 2) * 0.16 * z; v[1] += Math.max(0, Math.cos(ph * 0.9 + seite * 2)) * 0.1 * z; } }
     const ziel = zuModell(k, v), jetzt = mPos(k, k.B[c]); ziel.lerp(jetzt, 1 - w);
     const pol = zuModell(k, arm ? [seite * 0.6, v[1] - 0.5, v[2] - 0.6] : [seite * 0.2, 0.6, v[2] + 1.2]);
@@ -1102,9 +1109,15 @@ function halteSchritt() {
     const T = k.trick;
     if (!T || !T.tr.opfer || !T.gegriffen) { loslassen(d); continue; }
     const t = k.laufend ? k.laufend.time : 0, keys = T.tr.opfer;
-    d.liegt = ikWert(keys, t, 'a') > 60 && ikWert(keys, t, 'y') < 0.5;
+    d.liegt = Math.abs(ikWert(keys, t, 'a')) > 60 && ikWert(keys, t, 'y') < 0.5;
     const sA = k.ikS || 1, hh = 1.0 * (d.fuchsR || 1);   // Grösse des Haltenden (Arme) und Hüfthöhe des Gehaltenen
-    const hx = k.x + k.dir * ikWert(keys, t, 'x') * sA, hy = hh + (ikWert(keys, t, 'y') - 1.0) * sA, a = ikWert(keys, t, 'a') * Math.PI / 180, th = -a * k.dir;
+    const yk = ikWert(keys, t, 'y'), sH = T.tr.hochAbs ? (k.hoeheS || 1) : sA;   // hoch gestemmt: Höhe nach der Grösse des Hebenden
+    const breit = T.tr.hochAbs && k.abstS ? 1 + (k.abstS - 1) * 0.4 : 1;   // breite Figuren (Bauch): Gegner weiter vorne
+    let hx = k.x + k.dir * ikWert(keys, t, 'x') * sA * breit, hy = yk > 1 ? hh + (yk - 1) * sH + (sH - hh) * Math.min(1, (yk - 1) / 0.5) * (T.tr.hochAbs ? 1 : 0) : hh + (yk - 1.0) * sA, a = ikWert(keys, t, 'a') * Math.PI / 180, th = -a * k.dir;
+    // Auf den Händen getragen: Lage folgt den echten Händen des Hebenden (kurze Arme, grosser Kopf)
+    const ah = ikWert(keys, t, 'aufHaenden') || 0;
+    if (ah > 0.001) { k.root.updateMatrixWorld(true); const m = k.B.LeftHand.getWorldPosition(new THREE.Vector3()).add(k.B.RightHand.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      hx += (m.x - hx) * ah; hy += (m.y + 0.12 * sH - hy) * ah; }
     d.dir = -k.dir; d.x = hx; d.y = Math.max(0, hy - hh); d.vy = 0;
     d.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), th).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.dir * (Math.PI / 2 - 0.4)));
     d.root.position.set(hx + hh * Math.sin(th), hy - hh * Math.cos(th), 0); d.root.updateMatrixWorld(true);
@@ -1213,7 +1226,8 @@ function mundWert(k) {
   if (!T.tr.glieder) return 0;   // Ducken, Ausweichen ohne Treffer: kein Schrei
   const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
 }
-function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
+// IK-Züge planen die Hände selbst: dort kein «Kopf frei»
+function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); if (!(k.trick && (k.trick.tr.ik || k.trick.tr.kopfFreiAus))) m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
 window.__fuchs = { mundWert: () => mundWert(A), A };
 
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
