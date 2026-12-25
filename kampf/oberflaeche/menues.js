@@ -5,7 +5,7 @@ import { STIL, setStil } from '../grafik/stil.js';
 import { drawFace, portrait } from '../grafik/szene.js';
 import { ANGRIFFE, MOVES, TRICKS, TRICK_KEYS, griffText, zeichen } from '../inhalt/angriffe/index.js';
 import { CHARS, ORDER, TEACHERS } from '../inhalt/tiere/index.js';
-import { G, S, emit, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
+import { G, S, emit, io, makeFighter, opponentFor, setG, startCamp, startFight, startMatch } from '../kern/kampf.js';
 import { campProg, cleanName, persist, prog, save, totalStars, tricksFor, unlocked } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
 import { N, netClose, netEnd, netPick, showPlay } from '../netz/netz.js';
@@ -89,7 +89,7 @@ export function banner(text, args, top) {
   show('scrBanner'); clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => { if (!document.getElementById('scrBanner').classList.contains('hidden')) hideAll(); }, 1300);
 }
-export function leaveMatch() { setG(null); document.getElementById('hud').classList.add('hidden'); document.body.classList.remove('fighting'); }
+export function leaveMatch() { if (io.leave3d) io.leave3d(); setG(null); document.getElementById('hud').classList.add('hidden'); document.body.classList.remove('fighting'); }
 export function showProfiles() {
   netClose(true); leaveMatch();
   const row = document.getElementById('profileRow'); row.innerHTML = '';

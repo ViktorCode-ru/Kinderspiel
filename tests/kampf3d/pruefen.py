@@ -20,7 +20,7 @@ async def main():
         async with async_playwright() as p:
             b = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
             # 1) Menü bis zum Kampf
-            pg, errs = await seite(b, 'index.html?lang=de', 'window.__menu')
+            pg, errs = await seite(b, 'frei.html?lang=de', 'window.__menu')   # frühere Startseite (Freikampf), bleibt als Prüfseite
             await pg.fill('#name', 'Testkind'); await pg.click('#bSpielen'); await pg.click('#tiere .tier[data-id="fuchs"]')
             await pg.click('#gegner .tier[data-id="baer"]'); await pg.click('#stufen button[data-s="leicht"]'); await pg.click('#bLos')
             await pg.wait_for_function('window.__v && window.__spiel', timeout=180000)

@@ -70,6 +70,7 @@
 #ende .knoepfe { display: flex; gap: 12px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
 #ende button { font: 700 20px system-ui, sans-serif; padding: 12px 22px; border: 0; border-radius: 14px; background: #ff9a3c; color: #fff; cursor: pointer; }
 #ende button + button { background: #5c6bc0; } #endeHinweis { font-size: 11px; opacity: .6; margin: 14px 0 0; }
+body.shell #top > :not(#bMenu), body.shell #schritt, body.shell #stile { display: none !important; }   /* im Menü eingebettet: nur 🏠 */
 </style>
 </head>
 <body>
@@ -130,7 +131,15 @@ const TIER_A = TIERE[PAR.get('tier')] ? PAR.get('tier') : 'fuchs';
 let TIER_B = TIERE[PAR.get('gegner')] ? PAR.get('gegner') : null;
 if (!TIER_B) { const ids = Object.keys(TIERE).filter(i => i !== TIER_A); TIER_B = ids[Math.floor(Math.random() * ids.length)]; }
 const KI_STUFE = ['leicht', 'mittel', 'schwer'].includes(PAR.get('stufe')) ? PAR.get('stufe') : 'mittel';
-const KI_PAUSE = { leicht: 1.8, mittel: 1, schwer: 0.55 }[KI_STUFE];   // Denkpause des Computers
+const halt = {};
+// Steuerung je Figur: eigene Figur (A) und im Mehrspieler beim Gastgeber die Figur des Gasts (B, Tasten kommen übers Netz)
+const STEUER_A = { k: null, g: null, stil: null, halt, folge: [], puffer: null };
+const STEUER_B = { k: null, g: null, stil: null, halt: {}, folge: [], puffer: null };
+// Aufruf aus dem Menü (index.html): shell = eingebettet, netz = host|gast (Mehrspieler), Stärke wie im 2D-Spiel
+const ZAHL = (n, d) => { const v = parseFloat(PAR.get(n)); return isFinite(v) ? v : d; };
+const SHELL = PAR.has('shell'), NETZ = ['host', 'gast'].includes(PAR.get('netz')) ? PAR.get('netz') : null, SPIEGEL = NETZ === 'gast';
+const DMG_A = ZAHL('dmgA', 1), DMG_B = ZAHL('dmgB', 1), HP_B = ZAHL('hpB', 1);
+const KI_PAUSE = ZAHL('pause', { leicht: 1.8, mittel: 1, schwer: 0.55 }[KI_STUFE]);   // Denkpause des Computers
 const PROFIL = (PAR.get('profil') || '').slice(0, 24);
 const STIL = TIERE[TIER_A].stil, STIL_B = TIERE[TIER_B].stil;
 const tierName = id => TIERE[id].name[LANG] || TIERE[id].name.en;
@@ -285,9 +294,11 @@ const FLUEGEL = [[A, STIL], [Bf, STIL_B]].filter(([k, st]) => st === 'luft' && !
   return { k, g, fl };
 });
 const FIG = [A, Bf];
+A.dmgMul = DMG_A; Bf.dmgMul = DMG_B; Bf.hpMul = HP_B;
+Object.assign(STEUER_A, { k: A, g: Bf, stil: STIL }); Object.assign(STEUER_B, { k: Bf, g: A, stil: STIL_B });
 document.getElementById('laden').remove();
-document.getElementById('nameA').textContent = tierName(TIER_A); document.getElementById('quelleA').textContent = (STILE3[STIL].name[LANG] || STILE3[STIL].name.en) + ' · ' + (hatModell(A) ? T('d3.modell') : T('d3.puppe'));
-document.getElementById('nameB').textContent = tierName(TIER_B); document.getElementById('quelleB').textContent = (STILE3[STIL_B].name[LANG] || STILE3[STIL_B].name.en) + ' · ' + (hatModell(Bf) ? T('d3.modell') : T('d3.puppe'));
+document.getElementById('nameA').textContent = PAR.get('nameA') || tierName(TIER_A); document.getElementById('quelleA').textContent = (STILE3[STIL].name[LANG] || STILE3[STIL].name.en) + ' · ' + (hatModell(A) ? T('d3.modell') : T('d3.puppe'));
+document.getElementById('nameB').textContent = PAR.get('nameB') || tierName(TIER_B); document.getElementById('quelleB').textContent = (STILE3[STIL_B].name[LANG] || STILE3[STIL_B].name.en) + ' · ' + (hatModell(Bf) ? T('d3.modell') : T('d3.puppe'));
 document.title = 'Füchsin: Kampf-Demo';
 document.getElementById('stile').style.display = 'none'; document.getElementById('stile').innerHTML = Object.entries(STILE).map(([id, s]) => `<button data-stil="${id}" class="${id === STIL ? 'an' : ''}">${s.name}</button>`).join('');
 for (const b of document.querySelectorAll('[data-stil]')) b.onclick = () => { location.search = '?stil=' + b.dataset.stil; };
@@ -300,8 +311,8 @@ function angriff(k, art) {   // Grundangriffe laufen als Tricks: gleiche Berühr
   if (k.y > 0.05 || (!folge && (T || !['stand', 'landung'].includes(k.zustand)))) return;
   const c = k.kette[art]; k.var = c && spielZeit - c.zeit < 1.2 ? (c.var + 1) % 2 : 0; k.kette[art] = { zeit: spielZeit, var: k.var };
   if (T) k.trick = null;
-  const GB = { ringer: [['jab', 'pranke'], ['stampftritt']], kickboxer: [['jab', 'cross'], ['fronttritt', 'rundtritt']], kungfu: [['jab', 'cross'], ['tritt1', 'tritt2']], flitzer: [['flinkfaust'], ['knoechel']], luft: [['jab', 'cross'], ['tritt1', 'tritt2']] }[STIL];
-  if (starteTrick(k, k === A ? (art === 'punch' ? GB[0][k.var % GB[0].length] : GB[1][k.var % GB[1].length]) : art === 'punch' ? (k.var ? 'cross' : 'jab') : (k.var ? 'tritt2' : 'tritt1'), g) && folge) k.trick.nachsetzen = 2.2;   // Folgeschlag: kleiner Schritt nach
+  const GB = { ringer: [['jab', 'pranke'], ['stampftritt']], kickboxer: [['jab', 'cross'], ['fronttritt', 'rundtritt']], kungfu: [['jab', 'cross'], ['tritt1', 'tritt2']], flitzer: [['flinkfaust'], ['knoechel']], luft: [['jab', 'cross'], ['tritt1', 'tritt2']] }[k === A ? STIL : STIL_B];
+  if (starteTrick(k, k === A || NETZ ? (art === 'punch' ? GB[0][k.var % GB[0].length] : GB[1][k.var % GB[1].length]) : art === 'punch' ? (k.var ? 'cross' : 'jab') : (k.var ? 'tritt2' : 'tritt1'), g) && folge) k.trick.nachsetzen = 2.2;   // Folgeschlag: kleiner Schritt nach
 }
 function landeClip(k) {   // Landung: Clip auf das Bild setzen, in dem die Füsse den Boden berühren, dann abfedern
   if (!k.lib.sprung) return; const a = k.mixer.clipAction(k.lib.sprung);
@@ -457,8 +468,9 @@ function vergleichSchritt(dt) {
 }
 
 // ---------- Kampf-Modus: du steuerst links, rechts kämpft der Computer ----------
-const halt = {};
-function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu Kombos aus den letzten Tasten; zu früh gedrückt = kurz gemerkt
+
+function druck(taste, puf, st = STEUER_A) {   // st: wer drückt (eigene Figur, im Mehrspieler auch die Figur des Gasts)
+  const A = st.k, Bf = st.g, STIL = st.stil, halt = st.halt, folge = st.folge;   // Richtung + Knopf wie im Spiel (Muster 1), dazu Kombos aus den letzten Tasten; zu früh gedrückt = kurz gemerkt
   if (modus !== 'kampf' || taste === 'left' || taste === 'right') return true;
   if (taste === 'down') { if (['stand', 'landung'].includes(A.zustand) && !A.trick) A.setze('duck'); return true; }
   if (taste === 'up') { springe(A); return true; }
@@ -466,7 +478,7 @@ function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu
   if (!puf) { folge.push({ k, t: spielZeit }); while (folge.length && spielZeit - folge[0].t > 1.0) folge.shift(); }
   const h = puf ? puf.halt : { ...halt };
   const frei = A.trick ? (A.trick.tr.basis && A.trick.gefeuert.size > 0) : ['stand', 'landung', 'luft', 'anlauf', 'duck'].includes(A.zustand);
-  if (!frei) { if (!puf) puffer = { taste, t: spielZeit, halt: h }; return false; }
+  if (!frei) { if (!puf) st.puffer = { taste, t: spielZeit, halt: h }; return false; }
   const vorn = A.dir > 0 ? h.right : h.left, hinten = A.dir > 0 ? h.left : h.right, unten = h.down, luft = A.y > 0.05;
   const zuletzt = folge.map(f => f.k).join('');
   let id = null;
@@ -485,15 +497,13 @@ function druck(taste, puf) {   // Richtung + Knopf wie im Spiel (Muster 1), dazu
   else angriff(A, k === 'p' ? 'punch' : 'kick');
   return true;
 }
-let puffer = null;
-const folge = [];
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'punch', s: 'kick', d: 'kuss' };
-addEventListener('keydown', e => { const k = KEYS[e.key]; if (!k || e.repeat) return; halt[k] = true; druck(k); });
-addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) halt[k] = false; if (k === 'down') duckAuf(); });
-function duckAuf() { if (A.zustand === 'duck') A.setze('stand'); }
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (!k || e.repeat) return; halt[k] = true; eingabe(k); });
+addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) halt[k] = false; if (k === 'down') duckAuf(); if (k) eingabe(null); });
+function duckAuf(k = A) { if (k.zustand === 'duck') k.setze('stand'); }
 for (const b of document.querySelectorAll('[data-k]')) {
-  b.addEventListener('pointerdown', e => { e.preventDefault(); halt[b.dataset.k] = true; b.classList.add('an'); druck(b.dataset.k); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { halt[b.dataset.k] = false; b.classList.remove('an'); if (b.dataset.k === 'down') duckAuf(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); halt[b.dataset.k] = true; b.classList.add('an'); eingabe(b.dataset.k); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (!halt[b.dataset.k]) return; halt[b.dataset.k] = false; b.classList.remove('an'); if (b.dataset.k === 'down') duckAuf(); eingabe(null); });
 }
 // Abstände nach Grösse der Figuren (3D-Figuren haben kürzere Arme als die Modellpuppe; gr = 1 bei der Puppe)
 const gr = k => k.abstS || k.ikS || 1;   // Platzbedarf der Figur (breite Figuren haben einen eigenen Wert)
@@ -914,7 +924,7 @@ function logE(e) { LOG.push({ t: +spielZeit.toFixed(3), ...e }); if (LOG.length 
 const emojiTex = {};
 function emoji(z, gr = 0.5) {
   if (!emojiTex[z]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z, 64, 72); emojiTex[z] = new THREE.CanvasTexture(c); emojiTex[z].colorSpace = THREE.SRGBColorSpace; }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false })); s.scale.setScalar(gr); s.position.z = 1; scene.add(s); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false })); s.scale.setScalar(gr); s.position.z = 1; s.userData.z = z; scene.add(s); return s;
 }
 const geschosse = [], effekte = [];
 function effekt(z, x, y, dauer, steig = 0.6, gr = 0.45) { const s = emoji(z, gr); s.position.set(x, y, 1); effekte.push({ s, t: 0, dauer, steig }); }
@@ -931,6 +941,7 @@ function geschosseSchritt(dt) {
   for (let i = effekte.length - 1; i >= 0; i--) { const e = effekte[i]; e.t += dt; e.s.position.y += e.steig * dt; e.s.material.opacity = 1 - e.t / e.dauer; if (e.t > e.dauer) { scene.remove(e.s); effekte.splice(i, 1); } }
 }
 function treffe(von, ziel, dmg, art, tr, ort) {
+  dmg = dmg * (von.dmgMul || 1) / (ziel.hpMul || 1);   // Stärke je Modus und Level (wie im 2D-Spiel)
   if (ziel.zustand === 'aufstehen') return;
   const ZT = ziel.trick; if (ZT && ZT.tr.konter && !ZT.konterAus && ziel.laufend) { const ct = ziel.laufend.time, [a, b, z] = ZT.tr.konter;
     if (ct >= a && ct <= b && ZT.teil === 0) { ZT.konterAus = true; if (ZT.tr.konterTeil) naechsterTeil(ziel); else ziel.laufend.time = z; effekt('💨', ziel.x - ziel.dir * 0.2, 1.3, 0.5, 0.3, 0.5); logE({ art: 'ausgewichen', von: ziel.seite, zug: ZT.tr.id, gegen: tr && tr.id }); return; } }
@@ -1256,16 +1267,17 @@ window.__fuchs = { mundWert: () => mundWert(A), A };
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
 const SPIEL = { siege: { A: 0, B: 0 }, runde: 1, ende: false };
 function banner(text, sek = 1.4) { const b = document.getElementById('banner'); b.textContent = text; b.classList.remove('weg'); void b.offsetWidth; b.classList.add('zeigen'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.replace('zeigen', 'weg'), sek * 1000); }
-function siegPunkte() { for (const s of ['A', 'B']) document.getElementById('siege' + s).textContent = '●'.repeat(SPIEL.siege[s]) + '○'.repeat(2 - SPIEL.siege[s]); }
+function siegPunkte() { for (const s of ['A', 'B']) document.getElementById('siege' + (SPIEGEL ? (s === 'A' ? 'B' : 'A') : s)).textContent = '●'.repeat(SPIEL.siege[s]) + '○'.repeat(2 - SPIEL.siege[s]); }
 function rundeVorbei(sieger) {
   if (window.__sim_laeuft) return;   // Prüf-Simulation zählt keine Runden
   if (modus !== 'kampf' || SPIEL.ende) { setTimeout(neu, 3200); return; }
   const s = sieger === A ? 'A' : 'B'; SPIEL.siege[s]++; siegPunkte();
-  banner('⭐ ' + tierName(s === 'A' ? TIER_A : TIER_B) + ' ⭐', 2.4);
+  bannerNetz('sieg', s === 'A' ? TIER_A : TIER_B, 2.4);
   if (SPIEL.siege[s] >= 2) { SPIEL.ende = true; setTimeout(() => endBild(s === 'A'), 2800); return; }
-  setTimeout(() => { neu(); SPIEL.runde++; banner(T('b.round', { n: SPIEL.runde }), 1.1); setTimeout(() => banner(T('b.go'), 0.8), 1100); }, 3200);
+  setTimeout(() => { neu(); SPIEL.runde++; bannerNetz('runde', SPIEL.runde, 1.1); setTimeout(() => bannerNetz('go', 0, 0.8), 1100); }, 3200);
 }
 function endBild(gewonnen) {
+  if (SHELL) { try { parent.__d3.ende({ gewonnen, hpA: A.hp, siegeA: SPIEL.siege.A, siegeB: SPIEL.siege.B }); } catch (e) {} return; }
   const st = gewonnen ? (A.hp >= 66 ? 3 : A.hp >= 33 ? 2 : 1) : 0;
   try { const key = 'kampf3d-v1', sp = JSON.parse(localStorage.getItem(key) || '{}'); sp.p ??= {}; const p = sp.p[PROFIL] ??= {};
     p[TIER_A] = Math.max(p[TIER_A] || 0, st); sp.letzte = { tier: TIER_A, gegner: PAR.get('gegner') || '', stufe: KI_STUFE, profil: PROFIL }; localStorage.setItem(key, JSON.stringify(sp)); } catch (e) {}
@@ -1274,23 +1286,118 @@ function endBild(gewonnen) {
   document.getElementById('ende').classList.add('auf'); window.__ende = { gewonnen, sterne: st };
 }
 document.getElementById('bNochmal').onclick = () => location.reload();
-document.getElementById('bMenu2').onclick = document.getElementById('bMenu').onclick = () => { location.href = 'index.html'; };
+document.getElementById('bMenu2').onclick = document.getElementById('bMenu').onclick = () => { if (SHELL) { try { parent.__d3.home(); } catch (e) {} return; } location.href = 'index.html'; };
+if (SHELL) document.body.classList.add('shell');
 for (const [id, k] of [['bNochmal', 'd3.nochmal'], ['bMenu2', 'd3.menu']]) document.getElementById(id).textContent = T(k);
 document.getElementById('endeHinweis').textContent = T('d3.hinweis');
 
+// ---------- Mehrspieler (Menü hält die Verbindung, diese Seite läuft im Rahmen) ----------
+// Gastgeber rechnet den Kampf und schickt 30× pro Sekunde den Bild-Stand: Lage, Drehung und Gelenke beider Figuren,
+// Emojis, Wackeln, Lebensbalken. Der Gast rechnet nichts, zeigt den Stand weich (zwischen zwei Ständen) und schickt nur Tasten.
+// Der Gast sieht alles gespiegelt: seine Figur (B) steht links.
+const NETZ_KN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+  'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+function netzKnochen(k) { if (k.netzKn) return k.netzKn; const l = NETZ_KN.map(n => k.B[n]).filter(Boolean);
+  k.model.traverse(o => { if (o.isBone && /^(Fluegel|Schwanz)/.test(o.name)) l.push(o); }); return (k.netzKn = l); }
+const r3 = v => Math.round(v * 1000) / 1000;
+function b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); }
+const NETZ_EV = [];   // Ereignisse (Banner), bis sie verschickt sind
+function bannerText(art, wert) { return art === 'sieg' ? '⭐ ' + tierName(wert) + ' ⭐' : art === 'runde' ? T('b.round', { n: wert }) : T('b.go'); }
+function bannerNetz(art, wert, sek) { banner(bannerText(art, wert), sek); if (NETZ === 'host') NETZ_EV.push(['b', art, wert, sek]); }
+function startBanner() { bannerNetz('runde', 1, 1.1); setTimeout(() => bannerNetz('go', 0, 0.8), 1100); }
+let netzZaehler = 0, netzGestartet = false;
+function netzStand() {   // Gastgeber: Bild-Stand packen
+  const fig = FIG.map(k => { const kn = netzKnochen(k), q = new Int16Array(kn.length * 4);
+    kn.forEach((b, i) => { const o = b.quaternion; q[i * 4] = o.x * 32767; q[i * 4 + 1] = o.y * 32767; q[i * 4 + 2] = o.z * 32767; q[i * 4 + 3] = o.w * 32767; });
+    const r = k.root, h = k.B.Hips.position, w = k.fw || {};
+    return [r3(r.position.x), r3(r.position.y), r3(r.position.z), r3(r.quaternion.x), r3(r.quaternion.y), r3(r.quaternion.z), r3(r.quaternion.w), r3(h.x), r3(h.y), r3(h.z),
+      k.model.visible ? 1 : 0, r3(mundWert(k)), r3(w.flap || 0), r3(w.fold || 0), r3(k.y), b64(q.buffer)]; });
+  const fx = [...effekte.map(e => e.s), ...geschosse.map(g => g.s)].filter(s => s.visible !== false).slice(0, 40)
+    .map(s => [s.userData.z || '💥', r3(s.position.x), r3(s.position.y), r3(s.scale.x), r3(s.material.opacity)]);
+  return { z: Math.round(performance.now()), f: fig, fx, w: r3(wackeln), hp: [Math.round(A.hp), Math.round(Bf.hp)], s: [SPIEL.siege.A, SPIEL.siege.B], ev: NETZ_EV.slice() };
+}
+function netzSenden() { if (NETZ !== 'host' || ++netzZaehler % 3) return;   // 20× pro Sekunde wie im 2D-Spiel (Serverkontingent)
+  const m = netzStand(); let ok = false; try { ok = parent.__d3.snap(m); } catch (e) {} if (ok) NETZ_EV.length = 0; }
+// Gastgeber: Tasten des Gasts für Figur B
+window.__netzStandTest = () => netzStand();
+window.__netEin = m => {
+  if (NETZ !== 'host') return; const h = STEUER_B.halt, warUnten = h.down, b = m.b | 0;
+  Object.assign(h, { left: !!(b & 1), right: !!(b & 2), up: !!(b & 4), down: !!(b & 8) });
+  if (warUnten && !h.down) duckAuf(Bf);
+  for (const t of m.d || []) druck(t, null, STEUER_B);
+};
+// Eigene Tasten: beim Gast ans Menü (übers Netz zum Gastgeber), sonst direkt
+let netzBits = -1;
+function eingabe(taste) {
+  if (NETZ !== 'gast') { if (taste) druck(taste); return; }
+  const l = SPIEGEL ? halt.right : halt.left, r = SPIEGEL ? halt.left : halt.right;   // gespiegelte Ansicht: links und rechts tauschen
+  const b = (l ? 1 : 0) | (r ? 2 : 0) | (halt.up ? 4 : 0) | (halt.down ? 8 : 0), d = taste && !['left', 'right'].includes(taste) ? [taste] : [];
+  if (b === netzBits && !d.length) return; netzBits = b;
+  try { parent.__d3.ein({ b, d }); } catch (e) {}
+}
+// Gast: Stände sammeln und weich abspielen (etwa 80 ms hinter dem neuesten Stand)
+const NETZ_PUFFER = []; let netzVersatz = null;
+window.__netSnap = m => {
+  const jetzt = performance.now(), v = jetzt - m.z; netzVersatz = netzVersatz == null ? v : Math.min(v, netzVersatz + 0.02 * (v - netzVersatz) + 0.5);   // Uhr des Gastgebers schätzen (kleinste Verzögerung, langsam nachgeführt)
+  m.q = m.f.map(f => unb64(f[15])); NETZ_PUFFER.push(m); while (NETZ_PUFFER.length > 12) NETZ_PUFFER.shift();
+  for (const e of m.ev || []) if (e[0] === 'b') banner(bannerText(e[1], e[2]), e[3]);
+  SPIEL.siege.A = m.s[0]; SPIEL.siege.B = m.s[1]; siegPunkte();
+};
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), gastFx = [];
+function gastSchritt() {
+  if (!NETZ_PUFFER.length) return;
+  const ziel = performance.now() - netzVersatz - 100; let a = NETZ_PUFFER[0], b = a;
+  for (const m of NETZ_PUFFER) { if (m.z <= ziel) a = m; if (m.z >= ziel) { b = m; break; } b = m; }
+  const u = b.z > a.z ? Math.max(0, Math.min(1, (ziel - a.z) / (b.z - a.z))) : 1, L = (x, y) => x + (y - x) * u;
+  FIG.forEach((k, i) => {
+    k.mixer.update(1 / 60);   // Finger und Kleinigkeiten: eigene Ruhehaltung, die Hauptgelenke kommen vom Gastgeber
+    const fa = a.f[i], fb = b.f[i], qa = a.q[i], qb = b.q[i], kn = netzKnochen(k);
+    kn.forEach((bo, j) => { _qa.set(qa[j * 4], qa[j * 4 + 1], qa[j * 4 + 2], qa[j * 4 + 3]).normalize(); _qb.set(qb[j * 4], qb[j * 4 + 1], qb[j * 4 + 2], qb[j * 4 + 3]).normalize(); bo.quaternion.copy(_qa).slerp(_qb, u); });
+    k.B.Hips.position.set(L(fa[7], fb[7]), L(fa[8], fb[8]), L(fa[9], fb[9]));
+    _qa.set(fa[3], fa[4], fa[5], fa[6]).normalize(); _qb.set(fb[3], fb[4], fb[5], fb[6]).normalize(); _qa.slerp(_qb, u);
+    const x = L(fa[0], fb[0]), r = k.root;
+    if (SPIEGEL) { r.position.set(-x, L(fa[1], fb[1]), L(fa[2], fb[2])); r.quaternion.set(_qa.x, -_qa.y, -_qa.z, _qa.w); r.scale.x = -1; }
+    else { r.position.set(x, L(fa[1], fb[1]), L(fa[2], fb[2])); r.quaternion.copy(_qa); }
+    k.x = r.position.x; k.y = L(fa[14], fb[14]); k.model.visible = !!fb[10]; k.hp = b.hp[i];
+    k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.22, 1); k.schatten.visible = k.model.visible;
+    k.root.updateMatrixWorld(true);
+    k.netzMund = fb[11]; k.fw = { flap: L(fa[12], fb[12]), fold: L(fa[13], fb[13]) };
+  });
+  for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.mundSetzen(k.netzMund || 0); }
+  for (const { k, g, fl } of FLUEGEL) { const p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); g.position.copy(p); g.visible = k.model.visible;
+    const ry = new THREE.Euler().setFromQuaternion(k.root.quaternion, 'YXZ').y; g.rotation.set(0, ry, 0); g.scale.x = SPIEGEL ? -1 : 1;
+    const GR = Math.PI / 180; for (const [h, sg] of fl) h.rotation.set(0, -sg * (0.5 + k.fw.fold * GR), sg * (0.25 + k.fw.flap * GR)); }
+  // Emojis und Geschosse wie beim Gastgeber
+  const fx = b.fx || [];
+  while (gastFx.length > fx.length) scene.remove(gastFx.pop());
+  fx.forEach((e, i) => { let s = gastFx[i]; if (!s || s.userData.z !== e[0]) { if (s) scene.remove(s); s = gastFx[i] = emoji(e[0], e[3]); }
+    s.position.set(SPIEGEL ? -e[1] : e[1], e[2], 1); s.scale.setScalar(e[3]); s.material.opacity = e[4]; });
+  wackeln = b.w;
+  if (SPIEGEL) { A.hpAnzeige = Bf.hp; Bf.hpAnzeige = A.hp; }
+}
+if (SPIEGEL) {   // Anzeige tauschen: eigene Figur (B) links
+  for (const id of ['name', 'quelle']) { const a = document.getElementById(id + 'A'), b = document.getElementById(id + 'B'), t = a.textContent; a.textContent = b.textContent; b.textContent = t; }
+}
+if (NETZ === 'gast') { try { parent.__d3.ein({ bereit: 1 }); } catch (e) {} }
 // ---------- Hauptschleife ----------
 const uhr = new THREE.Clock(); let spielZeit = 0, wackeln = 0;
 function groesse() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); const halb = VIEW_H * w / h / 2; Object.assign(camera, { left: -halb, right: halb, top: VIEW_H - 0.45, bottom: -0.45, halb }); camera.updateProjectionMatrix(); }
 addEventListener('resize', groesse); groesse();
 function schritt(festDt, ohneBild) {
-  const dt = (festDt ?? Math.min(0.05, uhr.getDelta())) * ZEIT; spielZeit += dt; geplantSchritt(dt);
+  const dt = (festDt ?? Math.min(0.05, uhr.getDelta())) * ZEIT; spielZeit += dt;
+  if (NETZ === 'gast') { gastSchritt(); if (!ohneBild) zeichne(dt); return; }   // Gast: nur zeigen, was der Gastgeber schickt
+  if (NETZ === 'host' && window.__netPause) { netzSenden(); if (!ohneBild) zeichne(0); return; }   // Verbindung weg oder Gast lädt noch: anhalten
+  if (NETZ === 'host' && !netzGestartet) { netzGestartet = true; startBanner(); }
+  geplantSchritt(dt);
   if (modus === 'vergleich') vorfuehrung(dt);
   else {
-    if (!window.__sim_laeuft && A.zustand === 'stand') A.vx = (halt.right ? 2.2 : 0) - (halt.left ? 2.2 : 0); else if (A.zustand !== 'luft') A.vx = 0;
-    if (!window.__sim_laeuft) kampfKI(dt);
+    for (const st of NETZ === 'host' ? [STEUER_A, STEUER_B] : [STEUER_A]) { const k = st.k;
+      if (!window.__sim_laeuft && k.zustand === 'stand') k.vx = (st.halt.right ? 2.2 : 0) - (st.halt.left ? 2.2 : 0); else if (k.zustand !== 'luft') k.vx = 0; }
+    if (!window.__sim_laeuft && !NETZ) kampfKI(dt);
     if (false) { const m = (A.x + Bf.x) / 2, s = A.x < Bf.x ? -1 : 1; A.x = m + s * 0.275; Bf.x = m - s * 0.275; }
   }
-  if (puffer) { if (spielZeit - puffer.t > 0.35) puffer = null; else if (druck(puffer.taste, puffer)) puffer = null; }
+  for (const st of [STEUER_A, STEUER_B]) if (st.puffer) { if (spielZeit - st.puffer.t > 0.35) st.puffer = null; else if (druck(st.puffer.taste, st.puffer, st)) st.puffer = null; }
   for (const k of FIG) if (k.gesp) { spiegeln(k); k.gesp = false; }   // zurückspiegeln, bevor die Bewegung weiterläuft
   update(A, dt, Bf); update(Bf, dt, A);
   for (const k of FIG) if (k.dir < 0) { spiegeln(k); k.gesp = true; }   // rechte Figur spiegelverkehrt zeigen
@@ -1302,8 +1409,12 @@ function schritt(festDt, ohneBild) {
   for (const { k, g, fl } of FLUEGEL) { const p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); g.position.copy(p); g.rotation.set(0, k.root.rotation.y, 0); g.visible = k.model.visible;
     const w = fluegelWinkel(k, dt), GR = Math.PI / 180;
     for (const [h, sg] of fl) h.rotation.set(0, -sg * (0.5 + w.fold * GR), sg * (0.25 + w.flap * GR)); } geschosseSchritt(dt); physikPruefen(dt);
+  netzSenden();
   if (ohneBild) return;
-  document.getElementById('hpA').style.width = A.hp + '%'; document.getElementById('hpB').style.width = Bf.hp + '%';
+  zeichne(dt);
+}
+function zeichne(dt) {   // Anzeige und Bild (Gast: eigene Figur links)
+  document.getElementById('hpA').style.width = (SPIEGEL ? Bf.hp : A.hp) + '%'; document.getElementById('hpB').style.width = (SPIEGEL ? A.hp : Bf.hp) + '%';
   const mitte = (A.x + Bf.x) / 2, rand = BG_W / 2 - camera.halb; camera.position.x += (Math.max(-rand, Math.min(rand, mitte)) - camera.position.x) * Math.min(1, dt * 4);
   wackeln = Math.max(0, wackeln - dt); camera.position.y = wackeln > 0 ? Math.sin(spielZeit * 70) * 0.04 * wackeln / 0.35 : 0;
   outline.render(scene, camera);
@@ -1333,7 +1444,7 @@ window.__lauf = n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); };
 window.__bild = () => schritt(0, false);
 window.__runde = s => rundeVorbei(s === 'A' ? A : Bf); window.__spiel = SPIEL;
 window.__v = { A, B: Bf, schritt: n => { for (let i = 0; i < n; i++) schritt(1 / 60); }, get vT() { return vT; }, setLeben: v => { LEBEN = v; } };
-document.getElementById('bModus').click(); siegPunkte(); banner(T('b.round', { n: 1 }), 1.1); setTimeout(() => banner(T('b.go'), 0.8), 1100);
+document.getElementById('bModus').click(); siegPunkte(); if (NETZ !== 'host') startBanner();   // Gastgeber: erst, wenn der Gast bereit ist
 requestAnimationFrame(loop);
 </script>
 </body>

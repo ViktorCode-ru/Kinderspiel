@@ -1,0 +1,67 @@
+// 3D-Spiel mit den Menüs des 2D-Spiels: Profile, 20 Level, Lehrer-Kampagne, Zu zweit (gleiche Verbindung, gleiche Bildschirme).
+// Die Menüs kommen unverändert aus ../kampf/. Startet ein Kampf, läuft er hier in der 3D-Ansicht (kampf.html im Rahmen);
+// das Ergebnis geht zurück an den Spielmodus (Sterne, Freischalten, Gewonnen/Verloren). Beim Mehrspieler hält das Menü die Verbindung.
+import { G, S, endMatch, io } from '../kampf/kern/kampf.js';
+import { N, netEnd, netReady, netSend, showNetStatus } from '../kampf/netz/netz.js';
+import { leaveMatch } from '../kampf/oberflaeche/menues.js';
+import '../kampf/main.js';
+
+let rahmen = null, gastBereit = false, wartend = [];
+function oeffne(q) {
+  schliesse(); gastBereit = false; wartend = [];
+  rahmen = document.createElement('iframe'); rahmen.id = 'kampf3d'; rahmen.allow = 'autoplay';
+  rahmen.src = '../kampf3d/kampf.html?' + new URLSearchParams({ shell: 1, ...q });
+  document.body.appendChild(rahmen); rahmen.onload = () => { try { rahmen.contentWindow.focus(); } catch (e) {} };
+}
+function schliesse() { if (rahmen) { rahmen.remove(); rahmen = null; } }
+const fenster = () => rahmen && rahmen.contentWindow;
+
+// Stärke wie im 2D-Spiel (kern/kampf.js startFight): Schaden je Modus und Level, Lebenspunkte der Bosse, Denkpause des Computers
+function staerke(o) {
+  const [p, c] = G.f, t = Math.max(0, Math.min(1, ((o.level || 1) - 1) / 19));
+  const pause = (S.mode === 'leicht' ? 2.2 - 0.8 * t : S.mode === 'mittel' ? 1.6 - 0.8 * t : 1.0 - 0.5 * t);
+  return { dmgA: (p.dmgMul / 1.5).toFixed(3), dmgB: c.dmgMul.toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2) };
+}
+// 1 gegen den Computer (20 Level, Kampagne)
+io.fight3d = o => {
+  const stufe = S.mode === 'leicht' ? 'leicht' : S.mode === 'monster' ? 'schwer' : 'mittel';
+  oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o) });
+};
+// Zu zweit: der Gastgeber rechnet (Figur links), der Gast zeigt gespiegelt
+io.vs3d = (me, them, role) => {
+  const dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1) / 1.3;
+  const host = role === 'host' ? me : them, gast = role === 'host' ? them : me;
+  oeffne({ netz: role === 'host' ? 'host' : 'gast', tier: host.ch, gegner: gast.ch, nameA: host.name || '', nameB: gast.name || '',
+    dmgA: dmg(host.mode).toFixed(3), dmgB: dmg(gast.mode).toFixed(3) });
+};
+io.leave3d = schliesse;
+io.step3d = () => {   // jedes Bild: Verbindung prüfen; Gastgeber wartet, bis der Gast geladen hat
+  if (!G || !G.net) return;
+  const ok = netReady(); if (!ok) showNetStatus();
+  const w = fenster(); if (w && G.net === 'host') w.__netPause = !ok || !gastBereit;
+  if (w && G.net === 'guest' && w.__netSnap && wartend.length) { for (const m of wartend) w.__netSnap(m); wartend = []; }
+};
+io.netz3d = m => {
+  const w = fenster();
+  if (m.t === 's3' && G && G.net === 'guest') { if (w && w.__netSnap) w.__netSnap(m); else { wartend.push(m); if (wartend.length > 5) wartend.shift(); } }
+  else if (m.t === 'i3' && G && G.net === 'host') { if (m.bereit) gastBereit = true; else if (w && w.__netEin) w.__netEin(m); }
+};
+window.__d3 = {
+  ende(r) {   // Kampf vorbei (nur beim Rechnenden): Ergebnis an den Spielmodus
+    if (!G) return; const [p] = G.f;
+    G.wins = [r.siegeA, r.siegeB]; p.hp = Math.max(0, r.hpA) / 100 * p.maxHp;
+    if (G.net === 'host') { schliesse(); netEnd(r.gewonnen); return; }
+    schliesse(); endMatch(r.gewonnen);
+  },
+  home() { schliesse(); leaveMatch(); document.getElementById('btnHome').click(); },
+  snap(m) { if (N.state !== 'ok') return false; return netSend({ t: 's3', ...m }) !== false; },
+  ein(m) { if (N.state === 'ok') netSend({ t: 'i3', ...m }); },
+};
+// Noch nicht in 3D: Tag-Team und Raum für 4 (brauchen vier Figuren gleichzeitig)
+const aus = () => { for (const id of ['btnHost4']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; }
+  for (const b of document.querySelectorAll('#scrPlay .card')) if (/🤝/.test(b.textContent)) b.style.display = 'none'; };
+aus(); new MutationObserver(aus).observe(document.getElementById('scrPlay'), { childList: true, subtree: true });
+// Zu zweit: die Partner-Wahl (Tag-Team) überspringen, es kämpft jeder allein
+new MutationObserver(() => { const b = document.getElementById('btnAllein'); if (b && !document.getElementById('scrFighter').classList.contains('hidden')) b.click(); })
+  .observe(document.getElementById('scrFighter'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+window.__d3test = { get rahmen() { return rahmen; }, get G() { return G; }, S, N };

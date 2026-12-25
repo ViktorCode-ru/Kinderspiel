@@ -312,6 +312,7 @@ export function startFight(o) {
     G.tag = true; G.bank = [p2, c2]; G.siegeNoetig = 1; G.aiMaker = () => makeAI(G.f[1], G.f[0], o.level, mode);
     G.ai = G.aiMaker();
   }
+  if (io.fight3d) { G.phase = 'd3'; io.fight3d(o); return; }   // 3D-Spiel: der Kampf läuft in der 3D-Ansicht (kampf3d/)
   io.fightStarted(p, c);
   startRound();
 }

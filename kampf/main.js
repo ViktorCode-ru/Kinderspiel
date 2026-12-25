@@ -23,6 +23,7 @@ Object.assign(io, {
 drawBg();
 export function step() {
   if (!G) return;
+  if (G.phase === 'd3') { if (io.step3d) io.step3d(); return; }   // 3D-Spiel: der Kampf läuft in der 3D-Ansicht
   if (G.net === 'guest') { guestStep(); return; }
   if (G.net === 'host' && !netReady()) { showNetStatus(); return; }
   simStep();
@@ -41,7 +42,7 @@ export function loop(now) {
   const w0 = performance.now();
   acc += Math.min(0.1, (now - last) / 1000); last = now;
   while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
-  const r0 = performance.now(); render(); meldeZeichenzeit(performance.now() - r0, !!G && G.phase === 'fight');
+  const r0 = performance.now(); if (!(G && G.phase === 'd3')) render(); meldeZeichenzeit(performance.now() - r0, !!G && G.phase === 'fight');
   if (PERF) (window.__fw ||= []).push(performance.now() - w0);
   requestAnimationFrame(loop);
 }

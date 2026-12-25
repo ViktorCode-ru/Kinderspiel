@@ -1,107 +1,187 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#5e35b1">
 <title>Pausenhof-Champions 3D</title>
-<link rel="icon" href="../kampf/icon-192.png">
-<style>
-* { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; font-family: system-ui, sans-serif; background: linear-gradient(#7ec8f5, #f3dcc6 70%); color: #2b1d12; }
-.seite { display: none; max-width: 980px; margin: 0 auto; padding: 18px 14px 40px; } .seite.auf { display: block; }
-h1 { text-align: center; font-size: clamp(30px, 6vw, 56px); margin: 18px 0 4px; color: #fff; text-shadow: 0 4px 0 #c2571a, 0 0 22px #ff9a3c; }
-h2 { text-align: center; margin: 8px 0 14px; font-size: clamp(20px, 4vw, 30px); }
-.mitte { text-align: center; }
-button { font: 700 18px system-ui, sans-serif; border: 0; border-radius: 14px; padding: 12px 20px; cursor: pointer; background: #fff; color: #2b1d12; box-shadow: 0 3px 0 #0002; }
-button.gross { font-size: 26px; padding: 16px 34px; background: #ff9a3c; color: #fff; box-shadow: 0 5px 0 #c2571a; }
-button.an { outline: 4px solid #ff9a3c; }
-input { font: 600 20px system-ui, sans-serif; padding: 10px 14px; border-radius: 12px; border: 2px solid #c9a37a; width: min(320px, 80vw); text-align: center; }
-.stil { margin: 14px 0 4px; font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
-.stil i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
-.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-.tier { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; background: #fffaf4; position: relative; }
-.tier .em { font-size: 40px; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.tier .nm { font-size: 15px; } .tier .bd { font-size: 11px; font-weight: 600; opacity: .7; } .tier .st { position: absolute; top: 4px; right: 8px; font-size: 12px; }
-.tier.modell { background: #fff0d9; box-shadow: 0 0 0 3px #ffb35c inset; }
-.zeile { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
-.klein { font-size: 12px; opacity: .65; text-align: center; margin-top: 26px; }
-a { color: inherit; }
-</style></head>
+<base href="../kampf/">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<style>#kampf3d { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 15; background: #000; }</style>
+</head>
 <body>
-<div class="seite auf" id="sStart">
-  <h1 id="tTitel"></h1>
-  <div class="mitte" style="margin:26px 0 8px"><div id="tName" style="font-weight:700;margin-bottom:8px"></div><input id="name" maxlength="24" autocomplete="off"></div>
-  <div class="mitte" id="sterneGesamt" style="font-size:20px;margin:6px 0 18px"></div>
-  <div class="mitte"><button class="gross" id="bSpielen"></button></div>
-  <div class="zeile" style="margin-top:28px"><button id="b2d"></button></div>
-  <p class="klein" id="hinweis"></p>
+<canvas id="c"></canvas>
+
+<!-- Kampf-Anzeige -->
+<div id="hud" class="hidden">
+  <div class="side left">
+    <div class="name"><canvas class="face" id="face0" width="32" height="32"></canvas><span id="name0"></span><span class="wins" id="wins0"></span></div>
+    <div class="hp"><div id="hp0"></div></div>
+    <div class="meter"><div id="mt0"></div><span id="mi0">💋</span></div>
+    <div class="bank" id="bank0"><canvas id="bf0" width="32" height="32"></canvas><div class="bhp"><div id="bhp0"></div></div></div>
+  </div>
+  <div class="mid"><div id="timer">90</div><div id="netq" class="hidden"></div></div>
+  <div class="side right">
+    <div class="name"><span class="wins" id="wins1"></span><span id="name1"></span><canvas class="face" id="face1" width="32" height="32"></canvas></div>
+    <div class="hp"><div id="hp1"></div></div>
+    <div class="meter"><span id="mi1">💋</span><div id="mt1"></div></div>
+    <div class="bank" id="bank1"><div class="bhp"><div id="bhp1"></div></div><canvas id="bf1" width="32" height="32"></canvas></div>
+  </div>
+  <div class="hudbtns"><button class="round" id="btnSound">🔊</button><button class="round" id="btnHome">🏠</button></div>
 </div>
-<div class="seite" id="sTier">
-  <h2 id="tTier"></h2><div id="tiere"></div>
-  <div class="zeile" style="margin-top:20px"><button class="zur"></button></div>
+
+<!-- Touch-Steuerung -->
+<div id="pad" class="ctrl"><div class="cross"><span class="u">▲</span><span class="l">◀</span><span class="r">▶</span><span class="d">▼</span></div><div id="padKnob"></div></div>
+<div id="btns" class="ctrl">
+  <button class="act" data-b="x" id="bKiss">💋</button>
+  <button class="act" data-b="p">👊</button>
+  <button class="act" data-b="k">🦶</button>
+  <button class="act" data-b="t" id="bTag">🔁</button>
 </div>
-<div class="seite" id="sGegner">
-  <h2 id="tGegner"></h2>
-  <div class="zeile"><button id="bZufall" class="an"></button></div>
-  <div id="gegner"></div>
-  <h2 id="tStufe" style="margin-top:22px"></h2>
-  <div class="zeile" id="stufen"></div>
-  <div class="zeile" style="margin-top:18px"><button class="zur"></button><button class="gross" id="bLos"></button></div>
+
+<!-- Bildschirme -->
+<div id="scrProfile" class="screen">
+  <h1>🥊 <span data-t="title">Pausenhof-Champions</span></h1>
+  <input id="schoolName" maxlength="24" placeholder="✏️ Name deiner Schule" data-tp="school.ph" autocomplete="off">
+  <div class="row" id="profileRow"></div>
+  <button class="round corner" id="btnSound2">🔊</button>
+  <button class="round corner" id="btnGfx" style="right:78px">👾</button>
 </div>
-<script type="module">
-import { T, LANG } from './lang.js';
-import './texte3d.js';
-import { TIERE, STILE } from './tiere.js';
-document.documentElement.lang = LANG;
-const $ = id => document.getElementById(id), nm = t => t.name[LANG] || t.name.en;
-const KEY = 'kampf3d-v1';
-let sp = {}; try { sp = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-const wahl = { tier: sp.letzte?.tier || null, gegner: sp.letzte?.gegner || '', stufe: sp.letzte?.stufe || 'mittel' };
-// Name: zuletzt benutzt, sonst ein Profil aus dem 2D-Spiel
-let altName = ''; try { altName = Object.keys(JSON.parse(localStorage.getItem('kampf-v3') || '{}').p || {})[0] || ''; } catch (e) {}
-$('name').value = sp.letzte?.profil || altName;
-$('name').placeholder = T('char.name');
-const sterne = name => (sp.p && sp.p[name]) || {};
-function sterneZeigen() { const s = Object.values(sterne($('name').value.trim())).reduce((a, b) => a + b, 0); $('sterneGesamt').textContent = s ? T('d3.sterne', { n: s }) : ''; }
-$('name').oninput = sterneZeigen;
-// Texte
-$('tTitel').textContent = T('d3.titel'); $('tName').textContent = T('char.name'); $('bSpielen').textContent = T('d3.spielen');
-$('b2d').textContent = T('d3.zu2d'); $('hinweis').textContent = T('d3.hinweis');
-$('tTier').textContent = T('char.animal'); $('tGegner').textContent = T('d3.gegner'); $('tStufe').textContent = T('d3.stufe');
-$('bZufall').textContent = T('d3.zufall'); $('bLos').textContent = T('d3.los');
-for (const b of document.querySelectorAll('.zur')) b.textContent = T('d3.zurueck');
-function zeige(id) { for (const s of document.querySelectorAll('.seite')) s.classList.toggle('auf', s.id === id); scrollTo(0, 0); }
-// Tierkarten nach Kampfstil
-function raster(ziel, onWahl, mitSternen) {
-  ziel.innerHTML = '';
-  for (const [sid, st] of Object.entries(STILE)) {
-    const kopf = document.createElement('div'); kopf.className = 'stil'; kopf.innerHTML = `<i style="background:${st.farbe}"></i>${st.name[LANG] || st.name.en}`; ziel.appendChild(kopf);
-    const r = document.createElement('div'); r.className = 'raster'; ziel.appendChild(r);
-    for (const t of Object.values(TIERE).filter(t => t.stil === sid)) {
-      const b = document.createElement('button'); b.className = 'tier' + (t.modell ? ' modell' : ''); b.dataset.id = t.id;
-      const s = mitSternen ? sterne($('name').value.trim())[t.id] || 0 : 0;
-      b.innerHTML = `<span class="em" style="background:${t.fell}55">${t.emoji}</span><span class="nm">${nm(t)}</span><span class="bd">${t.modell ? T('d3.modell') : T('d3.puppe')}</span>${s ? `<span class="st">${'⭐'.repeat(s)}</span>` : ''}`;
-      b.onclick = () => onWahl(t.id, b); r.appendChild(b);
-    }
-  }
-}
-$('bSpielen').onclick = () => { raster($('tiere'), id => { wahl.tier = id; gegnerSeite(); }, true); zeige('sTier'); };
-$('b2d').onclick = () => { location.href = '../kampf/'; };
-for (const b of document.querySelectorAll('#sTier .zur')) b.onclick = () => zeige('sStart');
-for (const b of document.querySelectorAll('#sGegner .zur')) b.onclick = () => $('bSpielen').onclick();
-function markiere() { for (const b of document.querySelectorAll('#gegner .tier')) b.classList.toggle('an', b.dataset.id === wahl.gegner); $('bZufall').classList.toggle('an', !wahl.gegner); }
-function gegnerSeite() {
-  if (wahl.gegner === wahl.tier) wahl.gegner = '';
-  raster($('gegner'), id => { wahl.gegner = id; markiere(); }, false);
-  for (const b of document.querySelectorAll('#gegner .tier')) if (b.dataset.id === wahl.tier) b.style.display = 'none';
-  markiere(); zeige('sGegner');
-}
-$('bZufall').onclick = () => { wahl.gegner = ''; markiere(); };
-for (const s of ['leicht', 'mittel', 'schwer']) { const b = document.createElement('button'); b.textContent = T('d3.' + s); b.dataset.s = s; b.onclick = () => { wahl.stufe = s; for (const x of $('stufen').children) x.classList.toggle('an', x.dataset.s === s); }; $('stufen').appendChild(b); }
-for (const x of $('stufen').children) x.classList.toggle('an', x.dataset.s === wahl.stufe);
-$('bLos').onclick = () => {
-  const q = new URLSearchParams({ tier: wahl.tier, stufe: wahl.stufe, profil: $('name').value.trim() }); if (wahl.gegner) q.set('gegner', wahl.gegner);
-  location.href = 'kampf.html?' + q;
-};
-sterneZeigen();
-window.__menu = { wahl, zeige };
-</script>
-</body></html>
+
+<div id="scrChar" class="screen hidden">
+  <h2 data-t="char.title">Dein Charakter</h2>
+  <input id="charName" maxlength="24" autocomplete="off" data-tp="char.name" placeholder="Dein Name">
+  <p class="sub" data-t="char.animal">Wähle dein Tier</p>
+  <div class="row" id="animalRow"></div>
+  <p id="charMsg"></p>
+  <div class="row"><button class="btn" id="btnCharDel">🗑</button><button class="btn go" id="btnCharOk">✅</button></div>
+  <button class="round back" data-back="profile">⬅️</button>
+</div>
+
+<div id="scrPlay" class="screen hidden">
+  <h2 id="playTitle"></h2>
+  <div class="row">
+    <button class="card" id="btnVsCpu"><span class="big">🤖</span><span data-t="m.level20">20 Level</span></button>
+    <button class="card" id="btnCamp"><span class="big">🏫</span><span data-t="m.camp">Lehrer-Kampagne</span></button>
+    <button class="card" id="btnVsNet"><span class="big">📱📱</span><span data-t="m.vs">Zu zweit</span><small id="vsScore"></small></button>
+  </div>
+  <button class="round back" data-back="profile">⬅️</button>
+</div>
+
+<div id="scrNet" class="screen hidden">
+  <h2>📱 ↔ 📱</h2>
+  <div class="row">
+    <button class="card" id="btnHost"><span class="big">🏠</span><span data-t="m.host">Raum erstellen</span></button>
+    <button class="card" id="btnJoin"><span class="big">🚪</span><span data-t="m.join">Beitreten</span></button>
+    <button class="card" id="btnHost4"><span class="big">🤝</span><span data-t="m.host4">Raum für 4</span></button>
+  </div>
+  <button class="round back" data-back="play">⬅️</button>
+</div>
+
+<div id="scrHost" class="screen hidden">
+  <h2 data-t="m.yourCode">Dein Code</h2>
+  <div class="code" id="codeShow"></div>
+  <p id="hostMsg" data-t="n.waiting">⏳ Warte auf Mitspieler …</p>
+  <div class="lobby"></div>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrJoin" class="screen hidden">
+  <h2 data-t="m.enterCode">Code eingeben</h2>
+  <div class="code" id="codeSlots"></div>
+  <div id="symPad"></div>
+  <p id="joinMsg"></p>
+  <div class="lobby"></div>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrWait" class="screen hidden">
+  <h2 id="waitTitle" data-t="m.ready">✅ Bereit!</h2>
+  <p id="waitMsg"></p>
+  <div class="lobby"></div>
+  <button class="round back" data-back="netcancel">⬅️</button>
+</div>
+
+<div id="scrNetMsg" class="screen hidden">
+  <h1 id="netMsgTitle">📡</h1>
+  <p id="netMsgText"></p>
+  <div class="row"><button class="btn" id="btnNetMsgOk">🏠</button></div>
+</div>
+
+<div id="scrNetEnd" class="screen hidden">
+  <h1 id="netEndTitle"></h1>
+  <p class="score" id="netEndScore"></p>
+  <p id="netEndWait"></p>
+  <div class="row">
+    <button class="btn" id="btnNetHome">🏠</button>
+    <button class="btn go" id="btnNetAgain">🔁</button>
+  </div>
+</div>
+
+<div id="netOverlay" class="hidden"><span id="netOvText"></span><button class="round" id="netOvHome">🏠</button></div>
+
+<div id="scrFighter" class="screen hidden">
+  <h2 data-t="pick.fighter">Wähle deinen Kämpfer</h2>
+  <div class="row" id="fighterRow"></div>
+  <button class="round back" data-back="play">⬅️</button>
+</div>
+
+<div id="scrMode" class="screen hidden">
+  <h2 id="modeTitle"></h2>
+  <div class="row">
+    <button class="card" data-mode="leicht"><span class="big">🐢</span><span data-t="mode.leicht">Leicht</span></button>
+    <button class="card" data-mode="mittel"><span class="big">🐇</span><span data-t="mode.mittel">Mittel</span></button>
+    <button class="card" data-mode="monster"><span class="big">👹</span><span data-t="mode.monster">Monster</span></button>
+  </div>
+  <button class="round back" data-back="play">⬅️</button>
+</div>
+
+<div id="scrStages" class="screen hidden">
+  <h2 id="stagesTitle"></h2>
+  <div id="stageGrid"></div>
+  <button class="btnTricks" data-t="c.tricksBtn">📜 Tricks</button>
+  <button class="round back" data-back="mode">⬅️</button>
+</div>
+
+<div id="scrCamp" class="screen hidden">
+  <h2 id="campTitle"></h2>
+  <div id="campGrid"></div>
+  <button class="btnTricks" data-t="c.tricksBtn">📜 Tricks</button>
+  <button class="round back" data-back="mode">⬅️</button>
+</div>
+
+<!-- Trick-Liste als eigenes Fenster (darf lang werden, scrollt), über Level- und Kampagnen-Karte -->
+<div id="trickPanel" class="hidden">
+  <div class="trickBox"><button class="round trickZu">✖</button><h2 data-t="c.tricksTitel">Deine Tricks</h2><div id="comboInfo" class="comboInfo"></div></div>
+</div>
+
+<div id="dranMsg" class="hidden"></div>
+<div id="bankHint" data-t="n.bank">Dein Partner kämpft – mit 🙋 rufst du ihn</div>
+<div id="scrBanner" class="screen clear hidden"><div class="banner" id="banner"></div></div>
+
+<div id="scrWin" class="screen hidden">
+  <h1 data-t="win.title">🏆 Gewonnen!</h1>
+  <div class="stars" id="winStars"></div>
+  <p id="winInfo"></p>
+  <canvas id="trickDemo" class="hidden" width="200" height="110"></canvas>
+  <div class="row">
+    <button class="btn" id="btnStages">🏠</button>
+    <button class="btn" id="btnRetry">🔁</button>
+    <button class="btn go" id="btnNext">▶️</button>
+  </div>
+</div>
+
+<div id="scrLose" class="screen hidden">
+  <h1 data-t="lose.title">😅 Nochmal?</h1>
+  <p id="loseInfo"></p>
+  <div class="row">
+    <button class="btn" id="btnStages2">🏠</button>
+    <button class="btn go" id="btnRetry2">🔁</button>
+  </div>
+</div>
+
+<div id="rotate"><div>🔄<br><span data-t="rotate">Bitte drehen</span></div></div>
+<script type="module" src="../kampf3d/main3d.js"></script>
+</body>
+</html>

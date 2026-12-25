@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pausenhof-Champions 3D</title>
+<link rel="icon" href="../kampf/icon-192.png">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: system-ui, sans-serif; background: linear-gradient(#7ec8f5, #f3dcc6 70%); color: #2b1d12; }
+.seite { display: none; max-width: 980px; margin: 0 auto; padding: 18px 14px 40px; } .seite.auf { display: block; }
+h1 { text-align: center; font-size: clamp(30px, 6vw, 56px); margin: 18px 0 4px; color: #fff; text-shadow: 0 4px 0 #c2571a, 0 0 22px #ff9a3c; }
+h2 { text-align: center; margin: 8px 0 14px; font-size: clamp(20px, 4vw, 30px); }
+.mitte { text-align: center; }
+button { font: 700 18px system-ui, sans-serif; border: 0; border-radius: 14px; padding: 12px 20px; cursor: pointer; background: #fff; color: #2b1d12; box-shadow: 0 3px 0 #0002; }
+button.gross { font-size: 26px; padding: 16px 34px; background: #ff9a3c; color: #fff; box-shadow: 0 5px 0 #c2571a; }
+button.an { outline: 4px solid #ff9a3c; }
+input { font: 600 20px system-ui, sans-serif; padding: 10px 14px; border-radius: 12px; border: 2px solid #c9a37a; width: min(320px, 80vw); text-align: center; }
+.stil { margin: 14px 0 4px; font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.stil i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.tier { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; background: #fffaf4; position: relative; }
+.tier .em { font-size: 40px; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.tier .nm { font-size: 15px; } .tier .bd { font-size: 11px; font-weight: 600; opacity: .7; } .tier .st { position: absolute; top: 4px; right: 8px; font-size: 12px; }
+.tier.modell { background: #fff0d9; box-shadow: 0 0 0 3px #ffb35c inset; }
+.zeile { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.klein { font-size: 12px; opacity: .65; text-align: center; margin-top: 26px; }
+a { color: inherit; }
+</style></head>
+<body>
+<div class="seite auf" id="sStart">
+  <h1 id="tTitel"></h1>
+  <div class="mitte" style="margin:26px 0 8px"><div id="tName" style="font-weight:700;margin-bottom:8px"></div><input id="name" maxlength="24" autocomplete="off"></div>
+  <div class="mitte" id="sterneGesamt" style="font-size:20px;margin:6px 0 18px"></div>
+  <div class="mitte"><button class="gross" id="bSpielen"></button></div>
+  <div class="zeile" style="margin-top:28px"><button id="b2d"></button></div>
+  <p class="klein" id="hinweis"></p>
+</div>
+<div class="seite" id="sTier">
+  <h2 id="tTier"></h2><div id="tiere"></div>
+  <div class="zeile" style="margin-top:20px"><button class="zur"></button></div>
+</div>
+<div class="seite" id="sGegner">
+  <h2 id="tGegner"></h2>
+  <div class="zeile"><button id="bZufall" class="an"></button></div>
+  <div id="gegner"></div>
+  <h2 id="tStufe" style="margin-top:22px"></h2>
+  <div class="zeile" id="stufen"></div>
+  <div class="zeile" style="margin-top:18px"><button class="zur"></button><button class="gross" id="bLos"></button></div>
+</div>
+<script type="module">
+import { T, LANG } from './lang.js';
+import './texte3d.js';
+import { TIERE, STILE } from './tiere.js';
+document.documentElement.lang = LANG;
+const $ = id => document.getElementById(id), nm = t => t.name[LANG] || t.name.en;
+const KEY = 'kampf3d-v1';
+let sp = {}; try { sp = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+const wahl = { tier: sp.letzte?.tier || null, gegner: sp.letzte?.gegner || '', stufe: sp.letzte?.stufe || 'mittel' };
+// Name: zuletzt benutzt, sonst ein Profil aus dem 2D-Spiel
+let altName = ''; try { altName = Object.keys(JSON.parse(localStorage.getItem('kampf-v3') || '{}').p || {})[0] || ''; } catch (e) {}
+$('name').value = sp.letzte?.profil || altName;
+$('name').placeholder = T('char.name');
+const sterne = name => (sp.p && sp.p[name]) || {};
+function sterneZeigen() { const s = Object.values(sterne($('name').value.trim())).reduce((a, b) => a + b, 0); $('sterneGesamt').textContent = s ? T('d3.sterne', { n: s }) : ''; }
+$('name').oninput = sterneZeigen;
+// Texte
+$('tTitel').textContent = T('d3.titel'); $('tName').textContent = T('char.name'); $('bSpielen').textContent = T('d3.spielen');
+$('b2d').textContent = T('d3.zu2d'); $('hinweis').textContent = T('d3.hinweis');
+$('tTier').textContent = T('char.animal'); $('tGegner').textContent = T('d3.gegner'); $('tStufe').textContent = T('d3.stufe');
+$('bZufall').textContent = T('d3.zufall'); $('bLos').textContent = T('d3.los');
+for (const b of document.querySelectorAll('.zur')) b.textContent = T('d3.zurueck');
+function zeige(id) { for (const s of document.querySelectorAll('.seite')) s.classList.toggle('auf', s.id === id); scrollTo(0, 0); }
+// Tierkarten nach Kampfstil
+function raster(ziel, onWahl, mitSternen) {
+  ziel.innerHTML = '';
+  for (const [sid, st] of Object.entries(STILE)) {
+    const kopf = document.createElement('div'); kopf.className = 'stil'; kopf.innerHTML = `<i style="background:${st.farbe}"></i>${st.name[LANG] || st.name.en}`; ziel.appendChild(kopf);
+    const r = document.createElement('div'); r.className = 'raster'; ziel.appendChild(r);
+    for (const t of Object.values(TIERE).filter(t => t.stil === sid)) {
+      const b = document.createElement('button'); b.className = 'tier' + (t.modell ? ' modell' : ''); b.dataset.id = t.id;
+      const s = mitSternen ? sterne($('name').value.trim())[t.id] || 0 : 0;
+      b.innerHTML = `<span class="em" style="background:${t.fell}55">${t.emoji}</span><span class="nm">${nm(t)}</span><span class="bd">${t.modell ? T('d3.modell') : T('d3.puppe')}</span>${s ? `<span class="st">${'⭐'.repeat(s)}</span>` : ''}`;
+      b.onclick = () => onWahl(t.id, b); r.appendChild(b);
+    }
+  }
+}
+$('bSpielen').onclick = () => { raster($('tiere'), id => { wahl.tier = id; gegnerSeite(); }, true); zeige('sTier'); };
+$('b2d').onclick = () => { location.href = '../kampf/'; };
+for (const b of document.querySelectorAll('#sTier .zur')) b.onclick = () => zeige('sStart');
+for (const b of document.querySelectorAll('#sGegner .zur')) b.onclick = () => $('bSpielen').onclick();
+function markiere() { for (const b of document.querySelectorAll('#gegner .tier')) b.classList.toggle('an', b.dataset.id === wahl.gegner); $('bZufall').classList.toggle('an', !wahl.gegner); }
+function gegnerSeite() {
+  if (wahl.gegner === wahl.tier) wahl.gegner = '';
+  raster($('gegner'), id => { wahl.gegner = id; markiere(); }, false);
+  for (const b of document.querySelectorAll('#gegner .tier')) if (b.dataset.id === wahl.tier) b.style.display = 'none';
+  markiere(); zeige('sGegner');
+}
+$('bZufall').onclick = () => { wahl.gegner = ''; markiere(); };
+for (const s of ['leicht', 'mittel', 'schwer']) { const b = document.createElement('button'); b.textContent = T('d3.' + s); b.dataset.s = s; b.onclick = () => { wahl.stufe = s; for (const x of $('stufen').children) x.classList.toggle('an', x.dataset.s === s); }; $('stufen').appendChild(b); }
+for (const x of $('stufen').children) x.classList.toggle('an', x.dataset.s === wahl.stufe);
+$('bLos').onclick = () => {
+  const q = new URLSearchParams({ tier: wahl.tier, stufe: wahl.stufe, profil: $('name').value.trim() }); if (wahl.gegner) q.set('gegner', wahl.gegner);
+  location.href = 'kampf.html?' + q;
+};
+sterneZeigen();
+window.__menu = { wahl, zeige };
+</script>
+</body></html>

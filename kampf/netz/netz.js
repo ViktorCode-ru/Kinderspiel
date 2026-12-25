@@ -3,7 +3,7 @@ import { crowdReact, drawFace } from '../grafik/szene.js';
 import { COMBOS, MOVES } from '../inhalt/angriffe/index.js';
 import { ORDER } from '../inhalt/tiere/index.js';
 import { readHuman } from '../kern/eingabe.js';
-import { G, S, ageFx, makeFighter, setG, startRound } from '../kern/kampf.js';
+import { G, S, ageFx, io, makeFighter, setG, startRound } from '../kern/kampf.js';
 import { lerp } from '../kern/mathe.js';
 import { combosFor, giftType, griffeFor, persist, save } from '../kern/speicher.js';
 import { T, TX } from '../lang.js';
@@ -324,6 +324,7 @@ export function onNet(m) {
     case 'start': if (N.role === 'guest' && !(G && G.net)) { if (m.vier) startVs4(m, 'guest'); else startGuestMatch(m); } break;
     case 'in': if (N.role === 'host') { N.rin.b = m.b; N.rin.p += m.p; N.rin.k += m.k; N.rin.x += m.x; N.rin.t += m.w || 0; N.urgent = true; } break;
     case 'st': if (N.role === 'guest' && G && G.net === 'guest') applySnap(m); break;
+    case 's3': case 'i3': case 'e3': if (io.netz3d) io.netz3d(m); break;   // 3D-Spiel: Bild-Stand, Eingaben, Ereignisse
     case 'end': if (N.role === 'guest' && G && G.net) netEnd(N.spiegel ? m.w === 1 : m.w === 0); break;   // gespiegelt = Team rechts beim Gastgeber
     case 'again': N.again.other = true; updateAgain(); break;
     case 'away': N.otherAway = true; showNetStatus(); break;
@@ -385,6 +386,7 @@ export function startVs(me, them, role) {
     projs: [], words: [], bursts: [], parts: [], hitstop: 0, shake: 0, camX: 120, net: role, events: [] });
   N.rin = { b: 0, p: 0, k: 0, x: 0, t: 0 }; N.last = now(); N.lastBits = -1;
   G.ai = readRemote;
+  if (io.vs3d) { G.phase = 'd3'; hideAll(); wakeOn(); io.vs3d(me, them, role); return; }   // 3D-Spiel: Kampf in der 3D-Ansicht, gleiche Verbindung
   const tag = !!(me.partner && them.partner);
   if (tag) {   // Tag-Team: gleiche Regeln wie gegen den Computer (kern/kampf.js), der Gast spiegelt nur
     const p2 = makeFighter(me.partner, 200, 1, false), c2 = makeFighter(them.partner, 440, -1, true);
