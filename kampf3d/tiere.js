@@ -3,7 +3,7 @@
 export const TIERE = {"baer":{"id":"baer","name":{"de":"Bär","en":"Bear","fr":"Ours","it":"Orso","ru":"Медведь"},
   "stil":"ringer","emoji":"🐻","fell":"#8d5a2b","kleid":"#ff8f00","modell":"baer_hy.glb"},
   "gargol":{"id":"gargol","name":{"de":"Gargol","en":"Gargoyle","fr":"Gargouille","it":"Gargoyle","ru":"Гаргулья"},
-  "stil":"luft","emoji":"🗿","fell":"#8e9aab","kleid":"#00897b","modell":null},
+  "stil":"luft","emoji":"🗿","fell":"#8e9aab","kleid":"#00897b","modell":"gargol_hy.glb"},
   "drache":{"id":"drache","name":{"de":"Drache","en":"Dragon","fr":"Dragon","it":"Drago","ru":"Дракон"},
   "stil":"luft","emoji":"🐲","fell":"#d32f2f","kleid":"#fdd835","modell":null},
   "bock":{"id":"bock","name":{"de":"Ziegenbock","en":"Billy Goat","fr":"Bouc","it":"Caprone","ru":"Козлик"},

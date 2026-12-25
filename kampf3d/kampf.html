@@ -255,12 +255,35 @@ if (STIL === 'kickboxer') { k.model.scale.y *= 1.07; k.model.position.y *= 1.07;
 if (STIL === 'flitzer') { k.model.scale.multiplyScalar(0.78); k.model.position.y *= 0.78; }   // klein
 }
 stilForm(A, STIL); stilForm(Bf, STIL_B);
-const FLUEGEL = STIL === 'luft' && !hatModell(A) ? (() => {   // einfache Flügel am Rücken (folgen dem Oberkörper)
+// Flügel (Luftkämpfer): Winkel je Figur aus Zustand und Bewegung. flap = schlagen (auf/ab), fold = nach hinten falten, tip = Flügelspitze schwingt nach.
+// Stand: ruhiges Atmen. Laufen: kurze Schläge im Schritt. Sprung/Luft: kräftig schlagen. Landung: anlegen. Angriff: Ruck nach vorne, dann nachfedern.
+function fluegelWinkel(k, dt) {
+  const w = k.fw || (k.fw = { t: 0, flap: 0, fold: 10, tip: 0, puls: 0, tr: null }), z = k.zustand, P2 = Math.PI * 2;
+  w.t += dt;
+  if (['punch', 'kick'].includes(z) ? k.t < dt * 1.5 : (k.trick && k.trick !== w.tr)) w.puls = 1;
+  w.tr = k.trick;
+  w.puls = Math.max(0, w.puls - dt / 0.45);
+  const luft = k.y > 0.05 || k.schwebt || z === 'luft', geht = z === 'stand' && Math.abs(k.vx) > 0.3;
+  let flap, fold;
+  if (z === 'ko') { flap = -25; fold = 30; }
+  else if (luft) { flap = 12 + 38 * Math.sin(w.t * P2 * 3.2); fold = -8; }
+  else if (z === 'anlauf') { flap = -15; fold = 0; }
+  else if (z === 'landung') { flap = -18; fold = 14; }
+  else if (geht) { flap = 4 + 14 * Math.sin(w.t * P2 * 2.0); fold = 6; }
+  else { flap = 3 * Math.sin(w.t * P2 * 0.45); fold = 10; }
+  if (z === 'taumeln') flap += 12 * Math.sin(w.t * P2 * 5);
+  const p = w.puls > 0 ? Math.sin((1 - w.puls) * Math.PI) : 0; flap += 22 * p; fold -= 32 * p;
+  if (k.fl != null) flap = k.fl * 50;
+  const a = Math.min(1, dt * (luft ? 18 : 10)); w.flap += (flap - w.flap) * a; w.fold += (fold - w.fold) * a; w.tip += (w.flap * 0.5 - w.tip) * Math.min(1, dt * 7);
+  return w;
+}
+// Puppen der Luftkämpfer (ohne eigenes Modell) bekommen einfache Flügel am Rücken (folgen dem Oberkörper)
+const FLUEGEL = [[A, STIL], [Bf, STIL_B]].filter(([k, st]) => st === 'luft' && !hatModell(k)).map(([k]) => {
   const form = new THREE.Shape([[0, 0], [0.35, 0.5], [0.95, 0.62], [0.82, 0.22], [1.0, -0.05], [0.6, -0.12], [0.62, -0.42], [0.25, -0.25]].map(([x, y]) => new THREE.Vector2(x, y)));
   const mat = new THREE.MeshToonMaterial({ color: '#1f7a74', side: THREE.DoubleSide }), g = new THREE.Group(); scene.add(g);
   const fl = [1, -1].map(s => { const m = new THREE.Mesh(new THREE.ShapeGeometry(form), mat); const h = new THREE.Group(); h.add(m); m.scale.set(s * 0.8, 0.8, 1); h.position.set(s * 0.06, 0, -0.14); g.add(h); return [h, s]; });
-  return { g, fl };
-})() : null;
+  return { k, g, fl };
+});
 const FIG = [A, Bf];
 document.getElementById('laden').remove();
 document.getElementById('nameA').textContent = tierName(TIER_A); document.getElementById('quelleA').textContent = (STILE3[STIL].name[LANG] || STILE3[STIL].name.en) + ' · ' + (hatModell(A) ? T('d3.modell') : T('d3.puppe'));
@@ -1227,7 +1250,7 @@ function mundWert(k) {
   const tt = spielZeit - T.start; return st(0.05, 0.12, tt) * (1 - st(0.4, 0.55, tt));
 }
 // IK-Züge planen die Hände selbst: dort kein «Kopf frei»
-function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); if (!(k.trick && (k.trick.tr.ik || k.trick.tr.kopfFreiAus))) m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); } }
+function fuchsSchritt(dt) { for (const [k, m] of MODELLE) { m.mesh.visible = k.model.visible; m.kopfSteif(k.gesp); if (!(k.trick && (k.trick.tr.ik || k.trick.tr.kopfFreiAus))) m.kopfFrei(); m.mundSetzen(mundWert(k)); m.schwanzSchritt(dt, k.gesp); if (m.hatFluegel) m.fluegelSchritt(fluegelWinkel(k, dt)); } }
 window.__fuchs = { mundWert: () => mundWert(A), A };
 
 // ---------- Runden: wer zuerst 2 Runden gewinnt, gewinnt den Kampf ----------
@@ -1276,9 +1299,9 @@ function schritt(festDt, ohneBild) {
   // Körper (1,85 hoch) überlappen auch, wenn einer springt
   const kAb = nahAbst(A, Bf); if (Math.abs(A.x - Bf.x) < kAb && Math.abs(A.y - Bf.y) < 1.5 && frei(A) && frei(Bf)) { const m = (A.x + Bf.x) / 2, sg = A.x < Bf.x ? -1 : 1; A.x = m + sg * kAb / 2; Bf.x = m - sg * kAb / 2; }   // Körper gehen nicht durcheinander
   halteSchritt(); kontakteSchritt(); halteSchritt();
-  if (FLUEGEL) { const k = A, p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); FLUEGEL.g.position.copy(p); FLUEGEL.g.position.z = p.z; FLUEGEL.g.rotation.set(0, k.root.rotation.y, 0); FLUEGEL.g.visible = k.model.visible;
-    const luft = k.y > 0.05 || k.schwebt, f = k.fl != null ? k.fl * 0.9 : Math.sin(spielZeit * (luft ? 16 : 3)) * (luft ? 0.6 : 0.12);
-    for (const [h, sg] of FLUEGEL.fl) { h.rotation.set(0, -sg * 0.5, sg * (0.25 + f)); } } geschosseSchritt(dt); physikPruefen(dt);
+  for (const { k, g, fl } of FLUEGEL) { const p = k.B.Spine2.getWorldPosition(new THREE.Vector3()); g.position.copy(p); g.rotation.set(0, k.root.rotation.y, 0); g.visible = k.model.visible;
+    const w = fluegelWinkel(k, dt), GR = Math.PI / 180;
+    for (const [h, sg] of fl) h.rotation.set(0, -sg * (0.5 + w.fold * GR), sg * (0.25 + w.flap * GR)); } geschosseSchritt(dt); physikPruefen(dt);
   if (ohneBild) return;
   document.getElementById('hpA').style.width = A.hp + '%'; document.getElementById('hpB').style.width = Bf.hp + '%';
   const mitte = (A.x + Bf.x) / 2, rand = BG_W / 2 - camera.halb; camera.position.x += (Math.max(-rand, Math.min(rand, mitte)) - camera.position.x) * Math.min(1, dt * 4);

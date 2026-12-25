@@ -63,34 +63,56 @@ export const MODELLE = {
     mund: { x: -0.0096, y: 0.704, b: 0.05, h: 0.035, oben: 0.7122, ecke: 0.706, hb: 0.016, tief: 0.019, dreh: 0 },
     kopf: { c: [-0.005, 0.80, 0.0], r: 0.14 },
   },
-  'baer_hy.glb': {   // gross und kräftig, Arme waagrecht abgespreizt (Arm und Bauch sind getrennt gebaut), Stummelschwanz
-    F: 1.9, versatz: [0, 0],
-    Z: { Hips: [0, 0.30, -0.05], LeftUpLeg: [0.11, 0.28, -0.05], LeftLeg: [0.145, 0.16, -0.04], LeftFoot: [0.155, 0.06, -0.05], LeftToeBase: [0.16, 0.025, 0.05], LeftToeEnd: [0.16, 0.02, 0.11],
-      RightUpLeg: [-0.11, 0.28, -0.05], RightLeg: [-0.14, 0.16, -0.04], RightFoot: [-0.16, 0.06, -0.05], RightToeBase: [-0.165, 0.025, 0.05], RightToeEnd: [-0.165, 0.02, 0.11],
-      Neck: [0, 0.73, -0.02], Head: [0, 0.77, 0], HeadTopEnd: [0, 0.99, 0],
-      LeftArm: [0.2, 0.68, -0.03], LeftForeArm: [0.36, 0.67, -0.03], LeftHand: [0.47, 0.65, 0.03], LeftHandMiddle1: [0.53, 0.65, 0.12],
-      RightArm: [-0.2, 0.68, -0.03], RightForeArm: [-0.36, 0.67, -0.03], RightHand: [-0.47, 0.65, 0.03], RightHandMiddle1: [-0.53, 0.65, 0.12] },
+  'baer_hy.glb': {   // vermenschlicht: menschliche Proportionen, Arme waagrecht abgespreizt, Sporthose, Bärenkopf
+    F: 1.85, versatz: [0, 0],
+    Z: { Hips: [0, 0.43, -0.01], LeftUpLeg: [0.10, 0.41, -0.01], LeftLeg: [0.175, 0.22, -0.01], LeftFoot: [0.215, 0.075, -0.04], LeftToeBase: [0.23, 0.025, 0.05], LeftToeEnd: [0.24, 0.02, 0.10],
+      RightUpLeg: [-0.10, 0.41, -0.01], RightLeg: [-0.18, 0.22, -0.01], RightFoot: [-0.22, 0.075, -0.04], RightToeBase: [-0.235, 0.025, 0.05], RightToeEnd: [-0.245, 0.02, 0.10],
+      Neck: [0, 0.80, -0.03], Head: [0, 0.85, -0.01], HeadTopEnd: [0, 1.03, 0],
+      LeftArm: [0.17, 0.79, -0.03], LeftForeArm: [0.30, 0.79, -0.03], LeftHand: [0.40, 0.79, -0.02], LeftHandMiddle1: [0.47, 0.78, 0.05],
+      RightArm: [-0.17, 0.79, -0.03], RightForeArm: [-0.30, 0.79, -0.03], RightHand: [-0.40, 0.79, -0.02], RightHandMiddle1: [-0.47, 0.78, 0.05] },
     zone(q) {
-      if (Math.abs(q.x) > 0.30 && q.y > 0.55) return 'arm';                                                  // Arme und Pranken: nur an den Armknochen
-      if (Math.abs(q.x) > 0.21 && q.y > 0.56) return 'schulter';                                             // Schultern: ohne Kopfknochen
-      if (Math.abs(q.x) > 0.12 && q.y > 0.56 && q.y < 0.68) return 'schulter';
-      if (q.y > 0.84) return 'kopf';                                                                         // Kopf, Ohren, Schnauze
-      if (q.y > 0.68 && Math.abs(q.x) < 0.21) return 'halsWeich';                                            // kein Hals: weicher Übergang Kopf → Schultern
-      if (q.z < -0.24 && q.y < 0.33 && Math.abs(q.x) < 0.07) return 'hips';                                  // Stummelschwanz
-      if (q.y < 0.2) return 'bein';
-      if (q.y < 0.32) return 'rock';                                                                         // Bauchunterseite: halb Hüfte, halb Beine
-      return 'rumpf';                                                                                        // Bauch: nur am Rücken
+      if (Math.abs(q.x) > 0.25 && q.y > 0.68) return 'arm';                                                  // Arme und Pranken
+      if (Math.abs(q.x) > 0.13 && q.y > 0.68 && q.y < 0.88) return 'schulter';                               // Schultern: weicher Übergang Rumpf → Arm
+      if (q.y > 0.86) return 'kopf';                                                                         // Kopf, Ohren, Schnauze
+      if (q.y > 0.80) return 'hals';
+      if (q.y < 0.34) return 'bein';
+      if (q.y < 0.47) return 'rock';                                                                         // Sporthose: halb Hüfte, halb Beine
+      return 'rumpf';
     },
-    rock: [0.32, 0.12],
-    schulter: [0.12, 0.30],   // Übergang Rumpf → Arm (Abstand von der Mitte)
-    hals: [0.68, 0.84],       // Übergang Schultern → Kopf (Höhe)
-    kopfSteif: 0.65,          // Kopf dreht weniger für sich allein (kein Hals)
-    mund: { x: 0, y: 0.78, b: 0.11, h: 0.06, oben: 0.791, ecke: 0.773, hb: 0.04, tief: 0.03, dreh: 0 },
-    kopf: { c: [0, 0.87, 0.03], r: 0.17 },
-    ikS: 0.85,   // Arme sitzen höher, als die kurzen Beine vermuten lassen
-    dick: 2.2,   // Trefferzonen: Bauch und Fell stehen vor
-    abst: 2.0,   // Körperabstand: der Bauch braucht Platz
-    reich: 0.1,  // Pranken mit Krallen
+    rock: [0.47, 0.13],
+    schulter: [0.13, 0.26],
+    mund: null,
+    kopf: { c: [0, 0.93, 0.03], r: 0.13 },
+    reich: 0.05,  // Pranken mit Krallen
+  },
+  'gargol_hy.glb': {   // Gargol: hager, lange Arme und Beine, Fledermausflügel (eigene Knochen), Brille, Blumen-Pumphose, Flip-Flops
+    F: 1.75, versatz: [0, 0],
+    Z: { Hips: [0.0, 0.33, 0.02], LeftUpLeg: [0.07, 0.30, 0.02], LeftLeg: [0.085, 0.16, -0.035], LeftFoot: [0.09, 0.07, -0.04], LeftToeBase: [0.11, 0.02, 0.05], LeftToeEnd: [0.12, 0.012, 0.10],
+      RightUpLeg: [-0.09, 0.30, 0.02], RightLeg: [-0.12, 0.16, -0.025], RightFoot: [-0.14, 0.07, -0.03], RightToeBase: [-0.16, 0.02, 0.05], RightToeEnd: [-0.17, 0.012, 0.10],
+      Neck: [0, 0.71, -0.01], Head: [0, 0.77, 0.0], HeadTopEnd: [0, 1.0, 0],
+      LeftArm: [0.12, 0.67, -0.02], LeftForeArm: [0.24, 0.57, -0.02], LeftHand: [0.31, 0.48, 0.01], LeftHandMiddle1: [0.33, 0.41, 0.03],
+      RightArm: [-0.12, 0.67, -0.02], RightForeArm: [-0.24, 0.57, -0.02], RightHand: [-0.31, 0.48, 0.01], RightHandMiddle1: [-0.33, 0.41, 0.03] },
+    zone(q, armL, armR) {
+      if ((Math.min(armL, armR) < 0.05 && Math.abs(q.x) > 0.13 && q.y < 0.68) || (Math.abs(q.x) > 0.2 && q.y > 0.33 && q.y < 0.68)) return 'arm';   // Arme und Krallenhände
+      if (q.y > 0.76) return 'kopf';                                                                         // Kopf, Ohren, Haare, Brille
+      if (q.y > 0.71) return 'hals';
+      if (q.y < 0.21) return 'bein';
+      if (q.y < 0.30) return 'rock';                                                                         // Pumphose: halb Hüfte, halb Beine
+      return 'rumpf';
+    },
+    rock: [0.30, 0.10],
+    // Flügel: hinten am Rücken, Haut liegt hinter den Armen; oben die Flügelhaken (die Ohren davor bleiben am Kopf)
+    fluegel: { punkte: [[0.09, 0.70, -0.08], [0.235, 0.93, -0.055], [0.42, 0.80, -0.06], [0.57, 0.68, -0.06]],
+      // Flügelhaut hinter den Armen; oben entscheidet der Abstand: näher am Flügelknochen als am Ohr (die Ohren sitzen direkt davor)
+      ist(q, arm) { const x = Math.abs(q.x); if (x <= 0.09 || q.y <= 0.55) return false; if (x > 0.36) return true;
+        if (q.y <= 0.74) return q.z < -0.06 && arm > 0.04;
+        if (x <= 0.13) return false;
+        const d = (a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [x - a[0], q.y - a[1], q.z - a[2]], t = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
+          return Math.hypot(ap[0] - t * ab[0], ap[1] - t * ab[1], ap[2] - t * ab[2]); };
+        const W = this.punkte, fl = Math.min(d(W[0], W[1]), d(W[1], W[2]), d(W[2], W[3]));
+        return fl < d([0.12, 0.86, -0.01], [0.27, 0.915, -0.005]); } },
+    mund: null,
+    kopf: { c: [0, 0.87, 0.02], r: 0.13 },
   },
   'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
     F: 1.6, versatz: [-0.03, 0],
@@ -160,6 +182,10 @@ export function modellEinbauen(scene, k, fg, M) {
   const SW = M.schwanz ? M.schwanz.punkte.map(p => V(...p).multiplyScalar(F)) : null, SK = [];
   if (SW) { let eltern = B.Hips;
     for (let i = 0; i < SW.length - 1; i++) { const b = new THREE.Bone(); b.name = 'Schwanz' + i; eltern.add(b); upd(); b.position.copy(eltern.worldToLocal(SW[i].clone())); upd(); SK.push(b); eltern = b; } }
+  // Flügel: je Seite eine Knochenkette am oberen Rücken (Spine2), Punkte im Modell für die linke Seite (x > 0), rechts gespiegelt
+  const FL = M.fluegel ? [1, -1].map(s => { const pts = M.fluegel.punkte.map(p => V(p[0] * s, p[1], p[2]).multiplyScalar(F)), bs = []; let el = B.Spine2;
+    for (let i = 0; i < pts.length - 1; i++) { const b = new THREE.Bone(); b.name = 'Fluegel' + (s > 0 ? 'L' : 'R') + i; el.add(b); upd(); b.position.copy(el.worldToLocal(pts[i].clone())); upd(); bs.push(b); el = b; }
+    return { s, pts, bs }; }) : null;
   // Haut-Gewichte
   const BONES = []; k.model.traverse(o => { if (o.isBone) BONES.push(o); }); const BI = new Map(BONES.map((b, i) => [b, i]));
   const KIND = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd', LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1', RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd' };
@@ -171,14 +197,19 @@ export function modellEinbauen(scene, k, fg, M) {
   const BEIN = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
   const OBEN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
   const ARMR = SEG.filter(sg => ['RightArm', 'RightForeArm', 'RightHand'].includes(sg[3])), ARML = SEG.filter(sg => ['LeftArm', 'LeftForeArm', 'LeftHand'].includes(sg[3]));
-  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5, rumpf: 0, arm: 0, schwanz: 1, schulter: 0, halsWeich: 2 };
+  const ZONE = new Uint8Array(N), ZNR = { oben: 0, hips: 1, kopf: 2, hals: 2, rock: 3, bein: 4, becken: 5, rumpf: 0, arm: 0, schwanz: 1, schulter: 0, halsWeich: 2, fluegel: 0 };
   for (let v = 0; v < N; v++) {
     p.fromBufferAttribute(P, v); const q = p.clone().divideScalar(F);
     const armR = Math.min(...ARMR.map(([, a, c]) => segAbst(a, c))) / F, armL = Math.min(...ARML.map(([, a, c]) => segAbst(a, c))) / F;
     let sp = null;
     if (SW && q.z < M.schwanz.minZ) { let best = 1e9; for (let i = 0; i < SW.length - 1; i++) { const a = SW[i], c = SW[i + 1]; t1.copy(c).sub(a); const t = clamp(p.clone().sub(a).dot(t1) / t1.lengthSq(), 0, 1), d = p.distanceTo(a.clone().addScaledVector(t1, t)) / F; if (d < best) { best = d; sp = [i, t]; } } if (best > M.schwanz.r) sp = null; }
-    const z = sp ? 'schwanz' : M.zone(q, armL, armR); ZONE[v] = ZNR[z]; let w;
-    if (z === 'schwanz') { const [i, t] = sp, n = SK.length; w = [[BI.get(SK[i]), 1]];
+    const z = sp ? 'schwanz' : FL && M.fluegel.ist(q, Math.min(armL, armR)) ? 'fluegel' : M.zone(q, armL, armR); ZONE[v] = ZNR[z]; let w;
+    if (z === 'fluegel') { const f = FL[q.x > 0 ? 0 : 1]; let best = 1e9, bi = 0, bt = 0;   // nächster Abschnitt der Flügelkette, weich ineinander übergehend
+      for (let i = 0; i < f.bs.length; i++) { const a = f.pts[i], c = f.pts[i + 1]; t1.copy(c).sub(a); const t = clamp(p.clone().sub(a).dot(t1) / t1.lengthSq(), 0, 1), d = p.distanceTo(a.clone().addScaledVector(t1, t)); if (d < best) { best = d; bi = i; bt = t; } }
+      const n = f.bs.length; w = [[BI.get(f.bs[bi]), 1]];
+      if (bt > 0.7 && bi + 1 < n) w = [[BI.get(f.bs[bi]), 1.7 - bt], [BI.get(f.bs[bi + 1]), bt - 0.7]];
+      else if (bt < 0.3) w = [[BI.get(f.bs[bi]), 0.7 + bt], [bi ? BI.get(f.bs[bi - 1]) : BI.get(B.Spine2), 0.3 - bt]]; }
+    else if (z === 'schwanz') { const [i, t] = sp, n = SK.length; w = [[BI.get(SK[i]), 1]];
       if (t > 0.5 && i + 1 < n) w = [[BI.get(SK[i]), 1.5 - t], [BI.get(SK[i + 1]), t - 0.5]]; else if (t < 0.5) w = [[BI.get(SK[i]), 0.5 + t], [i ? BI.get(SK[i - 1]) : BI.get(B.Hips), 0.5 - t]]; }
     else if (z === 'hips') w = nur('Hips');
     else if (z === 'kopf') w = nur('Head');
@@ -275,11 +306,24 @@ export function modellEinbauen(scene, k, fg, M) {
       }
     };
   }
+  // Flügel pro Bild: Winkel kommen vom Spiel (schlagen = auf/ab, falten = nach hinten), Achsen im Rücken-Knochen gemessen.
+  // Beide Seiten bewegen sich gleich (gespiegelt), darum passt es auch bei der spiegelverkehrten rechten Figur.
+  let fluegelSchritt = () => {};
+  if (FL) {
+    upd(); const qs = B.Spine2.getWorldQuaternion(new THREE.Quaternion()).invert(), VOR = V(0, 0, 1).applyQuaternion(qs).normalize(), AUF = V(0, 1, 0).applyQuaternion(qs).normalize();
+    const _a = new THREE.Quaternion(), _b = new THREE.Quaternion(), GR = Math.PI / 180;
+    fluegelSchritt = function (w) {
+      for (const f of FL) { const s = f.s;
+        f.bs[0].quaternion.copy(_a.setFromAxisAngle(VOR, s * w.flap * GR)).multiply(_b.setFromAxisAngle(AUF, s * w.fold * GR));
+        for (let i = 1; i < f.bs.length; i++) f.bs[i].quaternion.setFromAxisAngle(VOR, s * w.tip * GR * (i === 1 ? 1 : 0.6)); }
+      k.root.updateMatrixWorld(true);
+    };
+  }
   // Ohne Hals: Kopf und Nacken drehen nur teilweise eigenständig, der Rest geht mit dem Oberkörper
   const steifQ = M.kopfSteif ? ['Neck', 'Head'].map(n => [B[n], B[n].quaternion.clone()]) : [], _sq = new THREE.Quaternion();
   function kopfSteif(gesp) { for (const [b, q0] of steifQ) { _sq.copy(q0); if (gesp) { _sq.y = -_sq.y; _sq.z = -_sq.z; } b.quaternion.slerp(_sq, M.kopfSteif); } if (steifQ.length) k.root.updateMatrixWorld(true); }
   // Körpergrösse im Verhältnis zur Modellpuppe (k.hoeheS)
   k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; if (kopfAlt) { upd(); k.hoeheS = WP(B.HeadTopEnd).y / kopfAlt; } k.ikS = M.ikS || k.fuchsR * 1.05;
   if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
-  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, ZONE, geo };
+  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, fluegelSchritt, hatFluegel: !!FL, ZONE, geo };
 }
