@@ -25,7 +25,11 @@ async def main():
         await neu(-1.6, 1.2); await pg.evaluate(V+'.A.meter=60')
         await pg.keyboard.down('ArrowRight'); await pg.evaluate(V+'.schritt(2)'); await pg.keyboard.press('d'); await pg.keyboard.up('ArrowRight')
         hp0 = await pg.evaluate(V+'.B.hp'); await pg.evaluate(V+'.schritt(150)')
-        melde(await pg.evaluate(V+'.B.hp') < hp0 and await pg.evaluate(V+'.B.abdruck') == 'kiss', 'Flugkuss trifft, verliebt, Abdruck')
+        d1 = hp0 - await pg.evaluate(V+'.B.hp'); melde(0 < d1 <= 33 and await pg.evaluate(V+'.B.abdruck') == 'kiss', f'Flugkuss trifft (Schaden {d1:.0f}, höchstens 33), verliebt, Abdruck')
+        await neu(-2.6, 2.6); await pg.evaluate(V+'.A.meter=60')
+        await pg.keyboard.down('ArrowRight'); await pg.evaluate(V+'.schritt(2)'); await pg.keyboard.press('d'); await pg.keyboard.up('ArrowRight')
+        hp0 = await pg.evaluate(V+'.B.hp'); await pg.evaluate(V+'.schritt(200)'); d2 = hp0 - await pg.evaluate(V+'.B.hp')
+        melde(0 < d2 < d1, f'Flugkuss aus grösserer Entfernung schwächer ({d2:.0f} < {d1:.0f})')
         await pg.evaluate('window.__bild()'); await pg.screenshot(path='/tmp/hy/k2.png')
         # 5) Falle: ▼ + 💋
         await neu(-1.6, 1.4); await pg.evaluate(V+'.A.meter=50')
@@ -33,7 +37,16 @@ async def main():
         f = await pg.evaluate("JSON.stringify(window.__v.geschosseTest ? 0 : 0)")
         await pg.evaluate(V+'.B.x=-0.6'); await pg.evaluate(V+'.schritt(4)'); hp0 = await pg.evaluate(V+'.B.hp')
         await pg.evaluate(V+'.B.x=-0.85'); await pg.evaluate(V+'.schritt(20)')
-        melde(await pg.evaluate(V+'.B.hp') < hp0, 'Lippenstift-Falle lässt ausrutschen')
+        d3 = hp0 - await pg.evaluate(V+'.B.hp'); melde(abs(d3 - 25) < 0.5, f'Lippenstift-Falle lässt ausrutschen, 1/4 Schaden ({d3:.0f})')
+        # Schaden: Grundangriffe schwach, langsame Kombos stärker
+        await neu(-0.4, 0.4); await pg.evaluate(V+'.A.x=-0.25;'+V+'.B.x=0.25;'+V+'.B.hp=100'); await pg.evaluate(V+'.schritt(20)'); hp0 = 100; await pg.keyboard.press('a'); await pg.evaluate(V+'.schritt(60)'); d4 = hp0 - await pg.evaluate(V+'.B.hp')
+        melde(0 < d4 <= 7, f'Grundschlag macht wenig Schaden ({d4:.1f})' + ('' if d4 else str(await pg.evaluate('JSON.stringify(window.__log.slice(-4))'))))
+        sf = await pg.evaluate("['jab','rakete','sturm','bombe','salto','rad'].map(i => window.__sf(i))")
+        melde(sf[0] < sf[1] < sf[2] < sf[3] < sf[4] and sf[5] > sf[2], f'langsame Kombos machen mehr Schaden {[round(x,2) for x in sf]}')
+        # Schmatzer lässt sich nicht unterbrechen
+        await neu(-0.45, 0.45); await pg.evaluate(V+'.A.meter=100'); await pg.keyboard.press('d'); await pg.evaluate(V+'.schritt(12)')
+        await pg.evaluate("window.__keinKI=false"); await pg.evaluate(V+'.schritt(150)')
+        melde(await pg.evaluate('window.__spiel.siege.A') == 1, 'Schmatzer trifft trotz Gegenangriff')
         # 6) Kussregen: springen + 💋
         await neu(-1.2, 0.6); await pg.evaluate(V+'.A.meter=50')
         await pg.keyboard.press('ArrowUp'); await pg.evaluate(V+'.schritt(22)'); await pg.keyboard.press('d'); await pg.evaluate(V+'.schritt(3)')

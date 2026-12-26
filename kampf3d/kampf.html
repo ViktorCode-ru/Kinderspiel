@@ -46,6 +46,8 @@
   @media (max-height: 520px) { #pad { width: 160px; height: 160px; } .act { width: 80px; height: 80px; font-size: 42px; } #btns { width: 210px; height: 170px; } .act[data-b=x] { width: 66px; height: 66px; font-size: 32px; } }
   .meter { width: 70%; height: 12px; display: flex; align-items: center; gap: 4px; font-size: 16px; margin-top: 4px; }
   .p.r .meter { margin-left: auto; }
+  .meter.blink { animation: mblink 0.6s ease 1; }
+  @keyframes mblink { 0%, 100% { transform: scale(1); } 30%, 70% { transform: scale(1.12); filter: brightness(1.8); } }
   .meter div { flex: 1; height: 100%; background: #f48fb1; border-radius: 6px; border: 2px solid #fff; box-shadow: 0 0 0 1px #000;
     background-image: linear-gradient(#ec407a, #ec407a); background-repeat: no-repeat; background-size: 0% 100%; }
   .p.r .meter div { background-position: right; }
@@ -353,6 +355,7 @@ function springe(k) {
   if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.tempo); k.laufend.time = META.sprung.ab; }
 }
 function getroffen(k, staerke, von) {
+  if (k.trick && k.trick.tr.id === 'kuss' && modus === 'kampf') { logE({ art: 'standfest', von: k.seite, zug: 'kuss' }); k.f.kopf.stoss(-25); return; }   // Schmatzer wird nicht unterbrochen
   if (k.trick && k.trick.tr.panzer && staerke < 10) { logE({ art: 'standfest', von: k.seite, zug: k.trick.tr.id }); k.f.lehn.stoss(-12); k.f.kopf.stoss(-25); return; }
   if (k.trick && k.trick.tr.id !== 'opfer') { logE({ art: 'unterbrochen', von: k.seite, zug: k.trick.tr.id, nach: +(spielZeit - k.trick.start).toFixed(3) }); k.trick = null; k.schwer = false; }
   k.geplant = null;
@@ -505,13 +508,13 @@ function druck(taste, puf, st = STEUER_A) {   // st: wer drückt (eigene Figur, 
   const k = taste === 'punch' ? 'p' : taste === 'kick' ? 'k' : 'm';
   if (!puf) { folge.push({ k, t: spielZeit }); while (folge.length && spielZeit - folge[0].t > 1.0) folge.shift(); }
   const h = puf ? puf.halt : { ...halt };
-  const frei = A.trick ? (A.trick.tr.basis && A.trick.gefeuert.size > 0) : ['stand', 'landung', 'luft', 'anlauf', 'duck'].includes(A.zustand);
+  const frei = A.trick ? (A.trick.tr.basis && A.trick.gefeuert.size > 0) || (k === 'm' && !A.gehaltenVon && A.trick.tr.id !== 'opfer' && !TR[A.trick.tr.id].geschoss?.some(g => g[2] === '💋')) : ['stand', 'landung', 'luft', 'anlauf', 'duck'].includes(A.zustand);
   if (!frei) { if (!puf) st.puffer = { taste, t: spielZeit, halt: h }; return false; }
   const vorn = A.dir > 0 ? h.right : h.left, hinten = A.dir > 0 ? h.left : h.right, unten = h.down, luft = A.y > 0.05;
   const zuletzt = folge.map(f => f.k).join('');
   let id = null;
   if (DUCK && (unten || A.zustand === 'duck') && k !== 'm' && !luft) { const d = DUCK[STIL][k === 'p' ? 0 : 1]; if (d) { if (A.trick) A.trick = null; starteTrick(A, d.id, Bf); return true; } }
-  if (k === 'm') { id = kussArt(A, st, h, luft, vorn, hinten, unten); if (!kussBezahlen(A, id)) return true; if (id === 'kuss' && A.trick) A.trick = null; }
+  if (k === 'm') { id = kussArt(A, st, h, luft, vorn, hinten, unten); if (!kussBezahlen(A, id)) { leisteBlinkt(A); return true; } if (A.trick) A.trick = null; }
   else if (luft) id = k === 'p' ? 'hammer' : unten ? 'bombe' : 'airkick';
   else id = ({
     ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < nahAbst(A, Bf) + 0.15 && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
@@ -989,7 +992,7 @@ function effekt(z, x, y, dauer, steig = 0.6, gr = 0.45) { const s = emoji(z, gr)
 // Kuss + Richtung (halbe Leiste, nur Menschen mit Griffen): ▶ Flugkuss, ◀ Herz-Schild, ▼ Lippenstift-Falle, in der Luft Kussregen.
 function wort(key, x, y, farbe, gr = 0.32) { effekt('@' + key + '|' + farbe, x, y, 1.0, 0.45, gr); }
 const GESCHENK = { apple: ['w.apple', '#ff5252', '🍎'], star: ['w.star', '#ffd600', '⭐'], kiss: ['w.kiss', '#ff4081', '💋'] };
-const kussSchaden = t => Math.max(3, Math.round(11 * (1 - t / 2.17)));   // 2D: nah 22, mit der Flugzeit schwächer (mindestens 6), bei halb so viel Lebenspunkten
+const kussSchaden = t => Math.max(5, Math.round(33 * (1 - t / 2.2)));   // höchstens 1/3 der Leiste, je weiter geflogen desto schwächer
 function uuuh(d) { wort('w.uuuh', d.x, 2.3, '#fff59d', 0.3); }
 function herzen(x, y, n) { for (let i = 0; i < n; i++) effekt(['💕', '❤️', '💗'][i % 3], x + (Math.random() - 0.5) * 0.6, y + Math.random() * 0.3, 1.2, 0.5 + Math.random() * 0.5, 0.3); }
 const FRISCH = 20 / 60;   // ▶/◀ gelten als angetippt, wenn sie höchstens so lange vor der Kuss-Taste gedrückt wurden
@@ -1000,6 +1003,10 @@ function kussArt(k, st, h, luft, vorn, hinten, unten) {
   if (vorn && spielZeit - (st['t' + (k.dir > 0 ? 'right' : 'left')] || -9) <= FRISCH) return 'flugkuss';
   if (hinten && spielZeit - (st['t' + (k.dir > 0 ? 'left' : 'right')] || -9) <= FRISCH) return 'schild';
   return 'kuss';
+}
+function leisteBlinkt(k) {   // Kuss gedrückt, aber Leiste noch nicht voll genug: Leiste blinkt kurz
+  const links = (k === A) !== SPIEGEL, el = document.getElementById(links ? 'mtA' : 'mtB'); if (!el) return;
+  const m = el.parentElement; m.classList.remove('blink'); void m.offsetWidth; m.classList.add('blink');
 }
 function kussBezahlen(k, id) {
   if (id === 'kuss') { if ((k.meter || 0) < 100) return false; k.meter = 0; k.kissHit = false; return true; }
@@ -1032,16 +1039,21 @@ function geschosseSchritt(dt) {
   for (let i = effekte.length - 1; i >= 0; i--) { const e = effekte[i]; e.t += dt; e.s.position.y += e.steig * dt; e.s.material.opacity = 1 - e.t / e.dauer; if (e.t > e.dauer) { scene.remove(e.s); effekte.splice(i, 1); } }
 }
 function kussGeschossTrifft(g, z) {
-  if (g.flugkuss) { treffe(g.von, z, kussSchaden(g.t), 'schlag', g.tr);
+  if (g.flugkuss) { treffe(g.von, z, kussSchaden(g.t), 'schlag', g.tr, undefined, true);
     if (z.zustand === 'taumeln') { z.taumelDauer = Math.max(z.taumelDauer, 0.75); z.abdruck = g.von.gift || 'kiss'; wort('w.verliebt', z.x, 2.15, '#ff4081', 0.32); uuuh(z); }
     herzen(g.s.position.x, g.s.position.y, 6); return; }
   if (g.regen) { treffe(g.von, z, 2, 'schlag', g.tr); if (z.zustand === 'taumeln') z.abdruck = g.von.gift || 'kiss'; return; }
-  if (g.falle) { treffe(g.von, z, 4, 'schlag', g.tr); if (z.zustand === 'taumeln') z.taumelDauer = Math.max(z.taumelDauer, 0.6); wort('w.rutsch', z.x, 0.8, '#ff80ab', 0.32); uuuh(z); return; }
+  if (g.falle) { treffe(g.von, z, 25, 'schlag', g.tr, undefined, true); if (z.zustand === 'taumeln') z.taumelDauer = Math.max(z.taumelDauer, 0.6); wort('w.rutsch', z.x, 0.8, '#ff80ab', 0.32); uuuh(z); return; }
   treffe(g.von, z, g.dmg, ['💨', '🌬️'].includes(g.art) ? 'schlag' : g.art, g.tr, g.boden ? { x: z.x, y: 0.25 } : undefined);
 }
-function treffe(von, ziel, dmg, art, tr, ort) {
+function schadenFaktor(tr) {   // schnelle Schläge/Tritte wenig, langsame Kombos mehr (Wunsch des Nutzers)
+  if (!tr) return 0.6; if (tr._sf) return tr._sf;
+  const dauer = tr.dauer || (tr.teile || []).reduce((s, t) => s + (Array.isArray(t) && typeof t[1] === 'number' ? (t[2] - t[1]) / (t[3] || 1) : 0), 0);
+  return (tr._sf = tr.basis ? 0.5 : Math.min(1.2, Math.max(0.6, 0.45 + 0.3 * dauer)));
+}
+function treffe(von, ziel, dmg, art, tr, ort, fest) {
   if (SPIEL.kussRunde) return;   // Runde schon mit einem Kuss gewonnen
-  dmg = dmg * (von.dmgMul || 1) / (ziel.hpMul || 1);   // Stärke je Modus und Level (wie im 2D-Spiel)
+  dmg = fest ? dmg : dmg * schadenFaktor(tr) * (von.dmgMul || 1) / (ziel.hpMul || 1);   // fest: Anteil der Lebensleiste (Kuss-Falle, Flugkuss)   // Stärke je Modus und Level (wie im 2D-Spiel)
   if (ziel.zustand === 'aufstehen') return;
   const ZT = ziel.trick; if (ZT && ZT.tr.konter && !ZT.konterAus && ziel.laufend) { const ct = ziel.laufend.time, [a, b, z] = ZT.tr.konter;
     if (ct >= a && ct <= b && ZT.teil === 0) { ZT.konterAus = true; if (ZT.tr.konterTeil) naechsterTeil(ziel); else ziel.laufend.time = z; effekt('💨', ziel.x - ziel.dir * 0.2, 1.3, 0.5, 0.3, 0.5); logE({ art: 'ausgewichen', von: ziel.seite, zug: ZT.tr.id, gegen: tr && tr.id }); return; } }
@@ -1508,7 +1520,7 @@ function schritt(festDt, ohneBild) {
     if (!window.__sim_laeuft && !NETZ) kampfKI(dt);
     if (false) { const m = (A.x + Bf.x) / 2, s = A.x < Bf.x ? -1 : 1; A.x = m + s * 0.275; Bf.x = m - s * 0.275; }
   }
-  for (const st of [STEUER_A, STEUER_B]) if (st.puffer) { if (spielZeit - st.puffer.t > 0.35) st.puffer = null; else if (druck(st.puffer.taste, st.puffer, st)) st.puffer = null; }
+  for (const st of [STEUER_A, STEUER_B]) if (st.puffer) { if (spielZeit - st.puffer.t > (st.puffer.taste === 'kuss' ? 1.0 : 0.35)) st.puffer = null; else if (druck(st.puffer.taste, st.puffer, st)) st.puffer = null; }
   for (const k of FIG) if (k.gesp) { spiegeln(k); k.gesp = false; }   // zurückspiegeln, bevor die Bewegung weiterläuft
   update(A, dt, Bf); update(Bf, dt, A);
   for (const k of FIG) if (k.dir < 0) { spiegeln(k); k.gesp = true; }   // rechte Figur spiegelverkehrt zeigen
@@ -1558,6 +1570,7 @@ window.__zeige = id => { modus = 'vergleich'; vPause = 999; zeigeTrick(id); LOG.
 window.__lauf = n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); };
 window.__bild = () => schritt(0, false);
 window.__runde = s => rundeVorbei(s === 'A' ? A : Bf); window.__spiel = SPIEL;
+window.__sf = id => schadenFaktor(TR[id]);   // Test: Schadensfaktor je Zug
 window.__v = { A, B: Bf, schritt: n => { for (let i = 0; i < n; i++) schritt(1 / 60); }, get vT() { return vT; }, setLeben: v => { LEBEN = v; } };
 document.getElementById('bModus').click(); siegPunkte(); if (NETZ !== 'host') startBanner();   // Gastgeber: erst, wenn der Gast bereit ist
 requestAnimationFrame(loop);
