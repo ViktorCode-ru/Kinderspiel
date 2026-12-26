@@ -4,6 +4,7 @@
 import { G, S, endMatch, io } from '../kampf/kern/kampf.js';
 import { N, netEnd, netReady, netSend, showNetStatus } from '../kampf/netz/netz.js';
 import { leaveMatch } from '../kampf/oberflaeche/menues.js';
+import { giftType } from '../kampf/kern/speicher.js';
 import '../kampf/main.js';
 
 let rahmen = null, gastBereit = false, wartend = [];
@@ -25,14 +26,16 @@ function staerke(o) {
 // 1 gegen den Computer (20 Level, Kampagne)
 io.fight3d = o => {
   const stufe = S.mode === 'leicht' ? 'leicht' : S.mode === 'monster' ? 'schwer' : 'mittel';
-  oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o) });
+  const [p, c] = G.f;   // Küsse wie im 2D-Spiel: Geschenk je Paar (Lehrer: Apfel/Stern), Kuss-Varianten nur mit Griffen
+  oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o),
+    giftA: giftType(p, c), giftB: giftType(c, p), kvA: p.griffe.length ? 1 : 0, kvB: 0 });
 };
 // Zu zweit: der Gastgeber rechnet (Figur links), der Gast zeigt gespiegelt
 io.vs3d = (me, them, role) => {
   const dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1) / 1.3;
   const host = role === 'host' ? me : them, gast = role === 'host' ? them : me;
   oeffne({ netz: role === 'host' ? 'host' : 'gast', tier: host.ch, gegner: gast.ch, nameA: host.name || '', nameB: gast.name || '',
-    dmgA: dmg(host.mode).toFixed(3), dmgB: dmg(gast.mode).toFixed(3) });
+    dmgA: dmg(host.mode).toFixed(3), dmgB: dmg(gast.mode).toFixed(3), giftA: giftType({ ch: host.ch }, { ch: gast.ch }), giftB: giftType({ ch: gast.ch }, { ch: host.ch }), kvA: 1, kvB: 1 });
 };
 io.leave3d = schliesse;
 io.step3d = () => {   // jedes Bild: Verbindung prüfen; Gastgeber wartet, bis der Gast geladen hat
