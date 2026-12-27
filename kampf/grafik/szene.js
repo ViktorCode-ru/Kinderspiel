@@ -212,8 +212,18 @@ export function updateHud() {
   document.getElementById('wins1').textContent = '⭐'.repeat(G.wins[1]);
   if (G.tag) for (const i of [0, 1]) { const b = G.bank[i]; document.getElementById('bhp' + i).style.width = (b ? b.hp / b.maxHp * 100 : 0) + '%'; document.getElementById('bank' + i).classList.toggle('aus', !b || b.hp <= 0); }
 }
-// Porträts der Kämpfer
+// Porträts der Kämpfer. Das 3D-Spiel kann eigene Bilder liefern (portraitQuelle.fn: ch, head → Bild-URL oder null).
+export const portraitQuelle = { fn: null };
+const bildCache = new Map();
+function bildZeichnen(cv, url, head) {
+  let im = bildCache.get(url); if (!im) { im = new Image(); im.src = url; bildCache.set(url, im); }
+  const malen = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true;
+    const f = Math.min(cv.width / im.naturalWidth, cv.height / im.naturalHeight) * (head ? 1 : 0.96), w = im.naturalWidth * f, h = im.naturalHeight * f;
+    g.drawImage(im, (cv.width - w) / 2, head ? (cv.height - h) / 2 : cv.height - h - 1, w, h); };
+  if (im.complete && im.naturalWidth) malen(); else im.addEventListener('load', malen, { once: true });
+}
 export function portrait(cv, ch, head = false) {
+  const url = portraitQuelle.fn && portraitQuelle.fn(ch, head); if (url) { bildZeichnen(cv, url, head); return; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
   const f = makeFighter(ch, 0, 1, false); f.seed = 0;
   const sc = SCL(ch), tall = ch === 'lama' || ch === 'rentier';

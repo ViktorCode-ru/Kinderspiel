@@ -14,7 +14,8 @@
 //   ab       Freischalten: ab so vielen Sternen (Level und Lehrer-Kampagne, wie im 2D-Spiel). 0 = immer frei.
 //   art      'kombo' (wird freigeschaltet, zeigt später den Kombo-Effekt), 'grund' (ducken, Sprung-Angriffe: immer da).
 //   name, kurz  Texte in de, en, fr, it, ru (kindgerecht, keine Gewalt-Details).
-//   effekt   (Phase 3) Spur, Leuchtrand, Stern – null = Standard für die Art.
+//   effekt   Kombo-Effekte: { spur: ['RightFoot', …] | false, leuchten: false, stern: false } – weglassen = Standard
+//            (Leuchtrand in der Stilfarbe, weisse Spur an den Gliedern aus `glieder`, Stern beim Treffer).
 //   ki       (Phase 2) Hinweise für den Computer-Gegner.
 //   zug      nur für ganz neue Züge: die Bewegung wie in kampf.html (teile, treffer, start, abstand, glieder …).
 //

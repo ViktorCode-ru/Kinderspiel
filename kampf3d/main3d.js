@@ -10,6 +10,8 @@ import { diffT } from '../kampf/ki/ki.js';
 import * as TON from '../kampf/oberflaeche/ton.js';
 import { TIERE } from './tiere.js';
 import { kombosFuer, istFrei, neuFrei, tastenText, text } from './kombos.js';
+import { BILDER, bildUrl } from './bilder3d.js';
+import { FILME } from './daten/filme/liste.js';
 import '../kampf/main.js';
 
 let rahmen = null, gastBereit = false, wartend = [];
@@ -97,19 +99,47 @@ io.comboText3d = () => {
   const stil = stilVon(S.ch); if (!stil) return null;   // Figur ohne 3D-Steckbrief: Liste des 2D-Spiels
   const sterne = S.vs || !S.profile ? null : totalStars(S.profile), c = [T('d3.griff'), T('d3.zeichen'), T('d3.block')];
   const liste = kombosFuer(stil).map((k, i) => ({ k, i })).sort((a, b) => (a.k.ab || 0) - (b.k.ab || 0) || a.i - b.i).map(x => x.k);   // freie zuerst, dann nach Sternen
+  const filme = [], zeilen = [];
   for (const k of liste) {
-    const frei = istFrei(k, sterne);
-    c.push((frei ? '' : '🔒 ') + tastenText(k) + ' ' + text(k.name, LANG) + (frei ? '' : ` · ${k.ab} ⭐`));
+    const frei = istFrei(k, sterne), zeile = (frei ? '' : '🔒 ') + tastenText(k) + ' ' + text(k.name, LANG) + (frei ? '' : ` · ${k.ab} ⭐`);
+    if (hatFilm(S.ch, k.id)) filme.push(`<span class="zug3d${frei ? '' : ' zu'}"><img src="${filmUrl(S.ch, k.id)}" loading="lazy" alt=""><span>${zeile}</span></span>`);
+    else zeilen.push(zeile);
   }
-  c.push(T('c.giftKiss'), T('c.kussTipp'));
+  c.push(...zeilen, T('c.giftKiss'), T('c.kussTipp'));
   if (!matchMedia('(pointer: coarse)').matches) c.push(T('c.keys'));
-  return c.map(x => `<span>${x}</span>`).join('');
+  return filme.join('') + c.map(x => `<span>${x}</span>`).join('');
 };
+let neueZuege = [];
 io.neueTricks3d = () => {   // gezählt wird über die Sterne: was seit dem letzten Mal frei wurde
   const stil = stilVon(S.ch); if (!stil || !S.profile) return '';
   save.sterne3d ??= {}; const jetzt = totalStars(S.profile), vorher = save.sterne3d[S.profile];
   save.sterne3d[S.profile] = jetzt; persist();
   if (vorher == null) return '';   // erstes Mal: nichts nachholen, die Liste zeigt alles
-  const neu = neuFrei(stil, vorher, jetzt); if (!neu.length) return '';
+  const neu = neuFrei(stil, vorher, jetzt); neueZuege = neu; if (!neu.length) return '';
   return T(neu.length > 1 ? 'tr.newMany' : 'tr.new', { n: neu.map(k => text(k.name, LANG) + ' ' + tastenText(k)).join(' · ') });
 };
+
+// ---------- Kämpferbilder aus den 3D-Modellen (Phase 6): Menüs zeigen das 3D-Modell, sonst das gezeichnete 2D-Bild ----------
+function siegerBild() {   // Gewonnen-Bildschirm: die eigene Figur jubelt
+  let im = document.getElementById('siegBild3d'); const w = document.getElementById('scrWin'); if (!w) return;
+  if (!im) { im = document.createElement('img'); im.id = 'siegBild3d'; im.style.cssText = 'display:block;margin:4px auto;max-height:28vh;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))'; w.insertBefore(im, document.getElementById('winInfo')); }
+  im.style.display = BILDER.has(S.ch) ? 'block' : 'none'; if (BILDER.has(S.ch)) im.src = bildUrl(S.ch, 'sieg');
+}
+// ---------- Trick-Filme (Phase 7): die eigene Figur zeigt jeden Zug an einem Übungspartner ----------
+const hatFilm = (ch, id) => !!(FILME[ch] && FILME[ch].includes(id)), filmUrl = (ch, id) => `../kampf3d/daten/filme/${ch}_${id}.webp`;
+{ const st = document.createElement('style'); st.textContent = `
+  #trickPanel #comboInfo .zug3d { display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(255,255,255,.12); border-radius: 14px; padding: 6px 8px 8px; text-align: center; }
+  #trickPanel #comboInfo .zug3d img { width: 100%; max-width: 216px; aspect-ratio: 216 / 126; object-fit: contain; }
+  #trickPanel #comboInfo .zug3d.zu img { filter: grayscale(1) brightness(.75); opacity: .7; }
+  #trickPanel #comboInfo { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  #trickPanel #comboInfo > span:not(.zug3d) { grid-column: 1 / -1; }
+  #neuFilm3d { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
+  #neuFilm3d img { width: min(216px, 40vw); aspect-ratio: 216 / 126; background: rgba(255,255,255,.18); border-radius: 14px; }`; document.head.appendChild(st); }
+function neuFilme() {   // «🎉 Neuer Trick»: die neuen Züge als Film
+  let box = document.getElementById('neuFilm3d'); const w = document.getElementById('scrWin'); if (!w) return;
+  if (!box) { box = document.createElement('div'); box.id = 'neuFilm3d'; const info = document.getElementById('winInfo'); info.after(box); }
+  const z = neueZuege.filter(k => hatFilm(S.ch, k.id)).slice(0, 2);
+  box.innerHTML = z.map(k => `<img src="${filmUrl(S.ch, k.id)}" alt="">`).join(''); box.style.display = z.length ? 'flex' : 'none';
+}
+window.__d3test.neuFilme = ids => { neueZuege = ids.map(id => ({ id })); neuFilme(); };   // Test
+const alteNeueTricks = io.neueTricks3d; io.neueTricks3d = () => { siegerBild(); neueZuege = []; const t = alteNeueTricks(); neuFilme(); return t; };

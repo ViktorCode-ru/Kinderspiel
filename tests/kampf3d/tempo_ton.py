@@ -25,8 +25,9 @@ async def main():
         melde(hop == 1 and y > 0.02, f'Zweimal ◀: Rückwärtssprung (Höhe {y:.2f})')
         await pg.evaluate(V + '.schritt(60)')
         # Treffer: Klänge und Stimmen
-        await pg.evaluate(f"window.__keinKI=false;window.__tonLog=[];{V}.A.x=-0.4;{V}.B.x=0.4")
+        await pg.evaluate(f"window.__keinKI=true;window.__tonLog=[];{V}.A.x=-0.4;{V}.B.x=0.4")   # erst treffen (Gegner steht), dann wehrt er sich
         for i in range(40): await pg.keyboard.press('a' if i % 3 else 's'); await pg.evaluate(V + '.schritt(8)')
+        await pg.evaluate(f"window.__keinKI=false;{V}.A.x=-0.4;{V}.B.x=0.4")
         await pg.keyboard.down('ArrowLeft')
         for i in range(30): await pg.evaluate(V + '.schritt(6)')
         await pg.keyboard.up('ArrowLeft')

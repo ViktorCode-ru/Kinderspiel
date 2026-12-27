@@ -24,10 +24,26 @@ Alles steht in **`kombos.js`**, ein Eintrag pro Kombo. Tasten, Freischalten, Tex
             start: 0.25, abstand: 0.9, glieder: ['LeftHand', 'RightHand'] }
      ```
      Clip-Namen: `Object.keys(window.__v.A.lib)` in der Konsole von `kampf.html`.
-4. Prüfen: `python3 -m http.server 8813` im Repo, dann `python3 tests/kampf3d/kombos.py`
+4. Effekte (optional): ohne Angabe leuchtet die Figur in der Farbe ihres Kampfstils, die Glieder aus `glieder`
+   ziehen eine weisse Spur und ein Treffer zeigt einen Stern. Abweichungen im Feld `effekt`, z. B.
+   `effekt: { spur: ['RightFoot'], stern: false }` oder `effekt: { leuchten: false }`.
+5. Film erzeugen (siehe «Trick-Filme» unten). Prüfen: `python3 -m http.server 8813` im Repo, dann `python3 tests/kampf3d/kombos.py`
    (Belegung, Texte, Auslösen per Taste, Freischalten, neue Kombo). Danach `tests/kampf3d/pruefen.py`.
 
 ## Freischalten
 
 Das Menü schickt die Sterne des Profils als `sterne=` an `kampf.html`. Ohne diese Angabe (Mehrspieler, `frei.html`,
 Tests) ist alles frei. Gesperrte Kombos lösen den normalen Schlag oder Tritt aus.
+
+## Kämpferbilder aus dem 3D-Modell
+
+Die Menüs zeigen für Tiere mit 3D-Modell ein Bild des Modells (ganz, Kopf, Jubel), sonst das gezeichnete 2D-Bild.
+Neues Modell oder geänderte Figur: Server starten, dann `python3 tests/kampf3d/bilder.py [tier …]`. Das schreibt
+`daten/bilder/<tier>_{ganz,kopf,sieg}.webp` sowie `liste.json` und `liste.js`.
+
+## Trick-Filme
+
+Die Trick-Liste zeigt jeden Zug als kleinen Film der eigenen Figur. Nach einer neuen Kombo oder einem neuen Modell:
+`python3 tests/kampf3d/filme.py [tier …]` (Server auf 8813, für alle Tiere gut eine halbe Stunde). Ergebnis:
+`daten/filme/<tier>_<zug>.webp` und `liste.js`. Züge ohne Film stehen weiter als Textzeile in der Liste.
+`tests/kampf3d/bilder_filme.py` prüft, dass zu jedem Zug ein Film da ist.

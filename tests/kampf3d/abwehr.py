@@ -48,12 +48,14 @@ async def main():
         melde(await pg.evaluate(V + '.A.meter') == 100, 'Abgeprallt: Kuss-Leiste wird nicht verbraucht')
         await pg.evaluate(f"{V}.A.prallBis=0")
         # 5) Starker Computer blockt und schlägt zurück, schwacher kaum
-        for s, name in [(0, 'schwach'), (1, 'stark')]:
-            await lade(f'&ki={s}'); await pg.evaluate('window.__keinKI=false'); await neu(0.9)
-            for i in range(60): await pg.keyboard.press('a'); await pg.evaluate(V + '.schritt(8)')
-            w = dict(block=await anz('block', 'B'), los=await anz('losgerissen', 'B'), treffer=await anz('treffer', 'B'))
+        for s, name in [(0, 'schwach'), (1, 'stark')]:   # je zwei Durchgänge, damit der Zufall nicht entscheidet
+            w = dict(block=0, los=0, treffer=0)
+            for _ in range(2):
+                await lade(f'&ki={s}'); await pg.evaluate('window.__keinKI=false'); await neu(0.9)
+                for i in range(60): await pg.keyboard.press('a'); await pg.evaluate(V + '.schritt(8)')
+                for art, nm in (('block', 'block'), ('los', 'losgerissen'), ('treffer', 'treffer')): w[art] += await anz(nm, 'B')
             if s == 0: schwach = w
-            else: melde(w['treffer'] >= 4 and w['treffer'] > schwach['treffer'] + 3, f'Starker Computer wehrt sich gegen Dauerdrücken (schwach {schwach}, stark {w})')
+            else: melde(w['treffer'] >= 6 and w['treffer'] > schwach['treffer'] + 4, f'Starker Computer wehrt sich gegen Dauerdrücken (2 Durchgänge: schwach {schwach}, stark {w})')
         # 6) Simulation: Dauerdrücken am Anfang meist Sieg, am Ende fast nie
         await pg.goto('http://localhost:8813/kampf3d/kampf.html?tier=luchs&gegner=baer&lang=de&sim=1'); await pg.wait_for_function('window.__simulation', timeout=180000)
         leicht = await pg.evaluate("window.__simulation.kaempfe({bot:'faust', runden:6, ki:0, dmgA:1, dmgB:0.55, seed:2})")

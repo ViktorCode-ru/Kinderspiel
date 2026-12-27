@@ -63,6 +63,14 @@ async def zuzweit(b):
     melde(x1 < x0 - 0.1, f'Tasten des Gasts bewegen seine Figur beim Gastgeber ({x0:.2f} → {x1:.2f})')
     gx = await B.evaluate("[" + W + ".__v.A.x, " + W + ".__v.B.x]")
     melde(gx[1] < gx[0], f'Gast sieht gespiegelt: eigene Figur links ({gx})')
+    gesehen = False   # Kombo-Effekte (Phase 5) kommen beim Gast an: Leuchtrand am Gastgeber-Kämpfer
+    for z in ['heben', 'kranich', 'axtkick', 'flitzhagel', 'sturzflug', 'erdbeben', 'faechertritt', 'doppeltritt', 'luftwirbel', 'kitzeln']:
+        await A.evaluate(W + f".__v.A.komboZeit = {{}}; {W}.__starte('A', '{z}')")
+        for _ in range(12):
+            await B.wait_for_timeout(100)
+            if any(await B.evaluate(W + ".__aura()")): gesehen = True; break
+        if gesehen: break
+    melde(gesehen, f'Kombo-Effekt des Gastgebers auch beim Gast sichtbar ({z})')
     await A.evaluate(W + ".__runde('A')"); await A.wait_for_timeout(3600)
     await A.evaluate(W + ".__runde('A')"); await A.wait_for_timeout(4500)
     tA = await A.evaluate("document.getElementById('netEndTitle').textContent"); tB = await B.evaluate("document.getElementById('netEndTitle').textContent")
