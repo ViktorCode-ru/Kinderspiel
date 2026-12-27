@@ -142,6 +142,7 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { T, LANG } from './lang.js';
 import './texte3d.js';
 import { TIERE, STILE as STILE3 } from './tiere.js';
+import { KOMBOS, waehle, tastenText } from './kombos.js';
 import { modellEinbauen, MODELLE as MODELL_MASSE } from './modell3d.js';
 document.getElementById('laden').textContent = T('d3.laden'); document.getElementById('schritt').textContent = ''; document.documentElement.lang = LANG;
 
@@ -158,6 +159,7 @@ const PAR = new URLSearchParams(location.search);
 const TIER_A = TIERE[PAR.get('tier')] ? PAR.get('tier') : 'fuchs';
 let TIER_B = TIERE[PAR.get('gegner')] ? PAR.get('gegner') : null;
 if (!TIER_B) { const ids = Object.keys(TIERE).filter(i => i !== TIER_A); TIER_B = ids[Math.floor(Math.random() * ids.length)]; }
+const STERNE = PAR.has('sterne') ? Number(PAR.get('sterne')) : null;   // Sterne des Profils: schalten Kombos frei (kombos.js); ohne = alles frei (Mehrspieler, Vorführung)
 const KI_STUFE = ['leicht', 'mittel', 'schwer'].includes(PAR.get('stufe')) ? PAR.get('stufe') : 'mittel';
 const SPIEL = { siege: { A: 0, B: 0 }, runde: 1, ende: false };   // Kampfstand (Runden, Siege)
 const halt = {};
@@ -513,16 +515,14 @@ function druck(taste, puf, st = STEUER_A) {   // st: wer drückt (eigene Figur, 
   const vorn = A.dir > 0 ? h.right : h.left, hinten = A.dir > 0 ? h.left : h.right, unten = h.down, luft = A.y > 0.05;
   const zuletzt = folge.map(f => f.k).join('');
   let id = null;
-  if (DUCK && (unten || A.zustand === 'duck') && k !== 'm' && !luft) { const d = DUCK[STIL][k === 'p' ? 0 : 1]; if (d) { if (A.trick) A.trick = null; starteTrick(A, d.id, Bf); return true; } }
   if (k === 'm') { id = kussArt(A, st, h, luft, vorn, hinten, unten); if (!kussBezahlen(A, id)) { leisteBlinkt(A); return true; } if (A.trick) A.trick = null; }
-  else if (luft) id = k === 'p' ? 'hammer' : unten ? 'bombe' : 'airkick';
-  else id = ({
-    ringer: () => k === 'p' ? (h.up ? 'heben' : vorn ? 'umarmung' : hinten ? 'ansturm' : zuletzt.endsWith('ppp') ? 'sumo' : Math.abs(Bf.x - A.x) < nahAbst(A, Bf) + 0.15 && !A.trick ? 'wurf' : null) : (h.up ? 'erdbeben' : zuletzt.endsWith('kkk') ? 'stampfer' : vorn ? 'beinfang' : hinten ? 'wuchtwurf' : null),
-    kickboxer: () => k === 'p' ? (vorn ? 'geweih' : null) : (h.up ? 'axtkick' : hinten ? 'huftritt' : vorn ? 'weitsprung' : zuletzt.endsWith('kkk') ? 'doppeltritt' : null),
-    kungfu: () => k === 'p' ? (vorn ? 'kralle' : hinten ? 'ausweichen' : zuletzt.endsWith('ppp') ? 'krallenwirbel' : null) : (h.up ? 'kranich' : zuletzt.endsWith('kkk') ? 'faechertritt' : null),
-    flitzer: () => k === 'p' ? (vorn ? 'durchtauchen' : hinten ? 'kitzeln' : zuletzt.endsWith('ppp') ? 'flitzhagel' : null) : (h.up ? 'eingraben' : null),
-    luft: () => k === 'p' ? (h.up ? 'schweben' : hinten ? 'fluegelschlag' : zuletzt.endsWith('ppp') ? 'luftwirbel' : null) : (h.up ? 'sturzflug' : null),
-  })[STIL]();
+  else {   // Kombo-Register (kombos.js): Richtung + Knopf oder Tastenfolge, in der Reihenfolge des Registers
+    const geduckt = (unten || A.zustand === 'duck') && !luft;
+    const kb = waehle({ stil: STIL, knopf: k, hoch: !!h.up, vorn: !!vorn, hinten: !!hinten, unten: geduckt || (luft && !!unten), luft, folge: zuletzt,
+      nah: Math.abs(Bf.x - A.x) < nahAbst(A, Bf) + 0.15 && !A.trick, sterne: st === STEUER_A ? STERNE : null, gibt: z => !!TR[z] });
+    if (kb && geduckt && kb.eingabe.startsWith('D+')) { if (A.trick) A.trick = null; starteTrick(A, kb.id, Bf); return true; }   // aus der Hocke: wie bisher sofort
+    id = kb ? kb.id : null;
+  }
   if (id === 'hammer' && A.vy > 1) { A.geplant = { id, in: A.vy / 22 }; return true; }   // Hammer erst ab dem höchsten Punkt: die Fäuste kommen beim Fallen
   if (id) { const kette = A.trick && A.trick.gefeuert.size > 0; folge.length = 0; if (A.trick) A.trick = null; if (starteTrick(A, id, Bf) && kette) A.trick.nachsetzen = 2.2; }
   else angriff(A, k === 'p' ? 'punch' : 'kick');
@@ -948,12 +948,15 @@ if (DUCK) { for (const [st, z] of Object.entries(DUCK)) for (const t of z) if (t
 if (SD) TRICKS.push(
   { id: 'beinfang', name: 'Beinfang', griff: '▶ + 🦶', ringer: true, panzer: true, teile: [['takedownA', 0.25, 3.5, 1.2]], greifen: [0, 0.78], rand: 0.15, griffWurf: 'takedownV', opferAbstand: 0.55, opferWeg: 1, weg: ['takedownA', 1], schadenBei: 1.4, dmgWurf: 16, start: 0.35, glieder: [...HAENDE, 'Head', 'LeftArm', 'RightArm'], abstand: 1.3, stand: 'gut', quelle: 'Mixamo «Double Leg Takedown» Angreifer und Opfer (Variante ohne Nachschlagen)' },
   { id: 'wuchtwurf', name: 'Wucht-Wurf', griff: '◀ + 🦶 (ganz nah)', ringer: true, panzer: true, teile: [['hellA', 2.4, 6.9, 1.4]], greifen: [0, 2.6], rand: 0.2, griffWurf: 'hellB', auf: 'ruecken', opferAbstand: 0.6, gier: 90, opferGier: -90, weg: ['hellA', 1], opferWeg: 1, schadenBei: 6.0, dmgWurf: 20, start: 0.2, glieder: HAENDE, abstand: 0.75, stand: 'gut', quelle: 'Mixamo «Hell Slammer» Angreifer und Opfer' });
+// Ganz neue Kombos bringen ihre Bewegung im Register mit (kombos.js, Feld «zug»)
+for (const kb of KOMBOS) if (kb.zug && !TRICKS.find(t => t.id === kb.id)) { const t = { id: kb.id, name: kb.name.de, griff: tastenText(kb), stand: 'eigen', quelle: 'kombos.js', ...kb.zug }; if (!t.teile) t.teile = [[LEER, 0, t.dauer || 1, 1]]; TRICKS.push(t); }
 const LISTEN = { ringer: ['pranke', 'stampftritt', 'stampfer', 'wurf', 'beinfang', 'wuchtwurf', 'umarmung', 'heben', 'sumo', 'erdbeben', 'ansturm'].filter(id => TRICKS.find(t => t.id === id)),
   kickboxer: ['jab', 'fronttritt', 'rundtritt', 'lowkick', 'huftritt', 'axtkick', 'geweih', 'doppeltritt', 'weitsprung'],
   kungfu: ['jab', 'cross', 'tritt1', 'kralle', 'krallenwirbel', 'ausweichen', 'faechertritt', 'kranich'],
   flitzer: ['flinkfaust', 'knoechel', 'durchtauchen', 'eingraben', 'kitzeln', 'flitzhagel'],
   luft: ['jab', 'tritt1', 'fluegelschlag', 'schweben', 'sturzflug', 'luftwirbel'] };
 if (DUCK) { LISTEN.kickboxer = LISTEN.kickboxer.filter(id => id !== 'lowkick'); for (const st in LISTEN) LISTEN[st].splice(LISTEN[st].length, 0, 'ducken', ...DUCK[st].filter(Boolean).map(t => t.id)); }
+for (const kb of KOMBOS) if (kb.zug && kb.stil !== 'alle' && LISTEN[kb.stil] && !LISTEN[kb.stil].includes(kb.id)) LISTEN[kb.stil].push(kb.id);
 const LISTE = LISTEN[STIL].map(id => TRICKS.find(t => t.id === id)).filter(Boolean);
 // Gemessene Reichweite (Abstand der Körpermitten, bei dem Faust/Fuss gerade noch berührt) → Abstand für Vorführung und Agenten
 const REICH = { jab: 1.01, cross: 1.02, tritt1: 1.25, tritt2: 1.07, sturm: 2.74, rad: 2.22, ansturm: 3.52, rakete: 1.24, rolle: 2.31, feger: 1.45, hammer: 0.7, salto: 2.61, bombe: 1.8, wirbel: 0.94, muehle: 2.25, lowkick: 1.36, airkick: 0.93, wurf: 0.64, kuss: 1.24, spezial: 6, flugkuss: 6, kussregen: 6, falle: 6 };
@@ -1570,7 +1573,8 @@ window.__zeige = id => { modus = 'vergleich'; vPause = 999; zeigeTrick(id); LOG.
 window.__lauf = n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); };
 window.__bild = () => schritt(0, false);
 window.__runde = s => rundeVorbei(s === 'A' ? A : Bf); window.__spiel = SPIEL;
-window.__sf = id => schadenFaktor(TR[id]);   // Test: Schadensfaktor je Zug
+window.__sf = id => schadenFaktor(TR[id]);
+window.__trGibt = id => !!TR[id];   // Test: Zug vorhanden   // Test: Schadensfaktor je Zug
 window.__v = { A, B: Bf, schritt: n => { for (let i = 0; i < n; i++) schritt(1 / 60); }, get vT() { return vT; }, setLeben: v => { LEBEN = v; } };
 document.getElementById('bModus').click(); siegPunkte(); if (NETZ !== 'host') startBanner();   // Gastgeber: erst, wenn der Gast bereit ist
 requestAnimationFrame(loop);

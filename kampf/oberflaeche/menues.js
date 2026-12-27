@@ -22,6 +22,12 @@ export function newTricks() {   // noch nicht vorgestellte, aber freigeschaltete
   return own.slice(seen);
 }
 export function announceTricks() {
+  if (io.neueTricks3d) {   // 3D-Spiel: neue Kombos aus dem Register, ohne 2D-Vorführung
+    const txt = io.neueTricks3d(), info = document.getElementById('winInfo');
+    document.getElementById('scrWin').classList.remove('demo'); document.getElementById('trickDemo').classList.add('hidden');
+    if (txt) info.textContent = (info.textContent ? info.textContent + '  ' : '') + txt;
+    return;
+  }
   const list = newTricks(), info = document.getElementById('winInfo'), cv = document.getElementById('trickDemo');
   document.getElementById('scrWin').classList.toggle('demo', list.length > 0);
   if (!list.length) { cv.classList.add('hidden'); return; }
@@ -177,6 +183,7 @@ export function showFighters(waehle, titel, ohne, allein) {   // allein: zusätz
 export function showMode() { document.getElementById('modeTitle').textContent = S.pname + ' – ' + CHARS[S.ch].name; show('scrMode'); }
 document.querySelectorAll('#scrMode .card').forEach(b => b.onclick = () => { sfx.click(); S.mode = b.dataset.mode; S.vs ? (N.vier ? netPick(null) : showFighters(ch => netPick(ch), 'tag.partnerNet', S.ch, () => netPick(null))) : modus().waehlen(U); });
 export function comboText() {
+  if (io.comboText3d) { const t = io.comboText3d(); if (t) return t; }   // 3D-Spiel: Liste aus dem Kombo-Register (kampf3d/kombos.js)
   const sp = CHARS[S.ch].special.name;
   const n = k => T('c.' + k);
   const lk = S.mode === 'monster' ? 'normal' : 'leicht', own = S.vs ? tricksFor(null) : tricksFor(S.profile), c = [];

@@ -4,7 +4,10 @@
 import { G, S, endMatch, io } from '../kampf/kern/kampf.js';
 import { N, netEnd, netReady, netSend, showNetStatus } from '../kampf/netz/netz.js';
 import { leaveMatch } from '../kampf/oberflaeche/menues.js';
-import { giftType } from '../kampf/kern/speicher.js';
+import { giftType, persist, save, totalStars } from '../kampf/kern/speicher.js';
+import { LANG, T, addTexts } from '../kampf/lang.js';
+import { TIERE } from './tiere.js';
+import { kombosFuer, istFrei, neuFrei, tastenText, text } from './kombos.js';
 import '../kampf/main.js';
 
 let rahmen = null, gastBereit = false, wartend = [];
@@ -28,7 +31,7 @@ io.fight3d = o => {
   const stufe = S.mode === 'leicht' ? 'leicht' : S.mode === 'monster' ? 'schwer' : 'mittel';
   const [p, c] = G.f;   // Küsse wie im 2D-Spiel: Geschenk je Paar (Lehrer: Apfel/Stern), Kuss-Varianten nur mit Griffen
   oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o),
-    giftA: giftType(p, c), giftB: giftType(c, p), kvA: p.griffe.length ? 1 : 0, kvB: 0 });
+    giftA: giftType(p, c), giftB: giftType(c, p), kvA: p.griffe.length ? 1 : 0, kvB: 0, ...(S.profile ? { sterne: totalStars(S.profile) } : {}) });
 };
 // Zu zweit: der Gastgeber rechnet (Figur links), der Gast zeigt gespiegelt
 io.vs3d = (me, them, role) => {
@@ -68,3 +71,30 @@ aus(); new MutationObserver(aus).observe(document.getElementById('scrPlay'), { c
 new MutationObserver(() => { const b = document.getElementById('btnAllein'); if (b && !document.getElementById('scrFighter').classList.contains('hidden')) b.click(); })
   .observe(document.getElementById('scrFighter'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 window.__d3test = { get rahmen() { return rahmen; }, get G() { return G; }, S, N };
+
+// ---------- Kombos aus dem Register (kombos.js): Trick-Liste im Menü und «Neuer Trick» nach dem Sieg ----------
+const stilVon = ch => TIERE[ch] && TIERE[ch].stil;
+addTexts({
+  'd3.griff': { de: 'Richtung halten + Knopf', en: 'Hold a direction + button', fr: 'Garde une direction + bouton', it: 'Tieni una direzione + tasto', ru: 'Держи направление + кнопку' },
+  'd3.zeichen': { de: '⤴ = in der Luft · ↔ = ganz nah', en: '⤴ = in the air · ↔ = very close', fr: '⤴ = en l’air · ↔ = tout près', it: '⤴ = in aria · ↔ = vicinissimo', ru: '⤴ = в воздухе · ↔ = совсем близко' },
+});
+io.comboText3d = () => {
+  const stil = stilVon(S.ch); if (!stil) return null;   // Figur ohne 3D-Steckbrief: Liste des 2D-Spiels
+  const sterne = S.vs || !S.profile ? null : totalStars(S.profile), c = [T('d3.griff'), T('d3.zeichen')];
+  const liste = kombosFuer(stil).map((k, i) => ({ k, i })).sort((a, b) => (a.k.ab || 0) - (b.k.ab || 0) || a.i - b.i).map(x => x.k);   // freie zuerst, dann nach Sternen
+  for (const k of liste) {
+    const frei = istFrei(k, sterne);
+    c.push((frei ? '' : '🔒 ') + tastenText(k) + ' ' + text(k.name, LANG) + (frei ? '' : ` · ${k.ab} ⭐`));
+  }
+  c.push(T('c.giftKiss'), T('c.kussTipp'));
+  if (!matchMedia('(pointer: coarse)').matches) c.push(T('c.keys'));
+  return c.map(x => `<span>${x}</span>`).join('');
+};
+io.neueTricks3d = () => {   // gezählt wird über die Sterne: was seit dem letzten Mal frei wurde
+  const stil = stilVon(S.ch); if (!stil || !S.profile) return '';
+  save.sterne3d ??= {}; const jetzt = totalStars(S.profile), vorher = save.sterne3d[S.profile];
+  save.sterne3d[S.profile] = jetzt; persist();
+  if (vorher == null) return '';   // erstes Mal: nichts nachholen, die Liste zeigt alles
+  const neu = neuFrei(stil, vorher, jetzt); if (!neu.length) return '';
+  return T(neu.length > 1 ? 'tr.newMany' : 'tr.new', { n: neu.map(k => text(k.name, LANG) + ' ' + tastenText(k)).join(' · ') });
+};
