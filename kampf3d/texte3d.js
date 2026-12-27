@@ -1,6 +1,7 @@
 // Neue Texte des 3D-Spiels, alle 5 Sprachen pro Zeile
 import { addTexts } from './lang.js';
 addTexts({
+  'w.konter': { de: 'KONTER!', en: 'COUNTER!', fr: 'CONTRE !', it: 'CONTRATTACCO!', ru: 'КОНТРУДАР!' },
   'd3.titel': { de: 'Pausenhof-Champions 3D', en: 'Playground Champions 3D', fr: 'Champions de la récré 3D', it: 'Campioni del cortile 3D', ru: 'Чемпионы перемены 3D' },
   'd3.spielen': { de: '▶ Spielen', en: '▶ Play', fr: '▶ Jouer', it: '▶ Gioca', ru: '▶ Играть' },
   'd3.gegner': { de: 'Wähle deinen Gegner', en: 'Choose your opponent', fr: 'Choisis ton adversaire', it: "Scegli l'avversario", ru: 'Выбери соперника' },
@@ -16,7 +17,7 @@ addTexts({
   'd3.menu': { de: '🏠 Menü', en: '🏠 Menu', fr: '🏠 Menu', it: '🏠 Menu', ru: '🏠 Меню' },
   'd3.zurueck': { de: '← Zurück', en: '← Back', fr: '← Retour', it: '← Indietro', ru: '← Назад' },
   'd3.zu2d': { de: '🎨 Zum 2D-Spiel', en: '🎨 To the 2D game', fr: '🎨 Vers le jeu 2D', it: '🎨 Al gioco 2D', ru: '🎨 К 2D-игре' },
-  'd3.steuer': { de: '◀ ▶ gehen · ▲ springen · ▼ ducken · 👊 schlagen · 🦶 treten (Tasten: Pfeile, A, S)', en: '◀ ▶ walk · ▲ jump · ▼ duck · 👊 punch · 🦶 kick (keys: arrows, A, S)', fr: '◀ ▶ marcher · ▲ sauter · ▼ se baisser · 👊 frapper · 🦶 donner un coup de pied (touches : flèches, A, S)', it: '◀ ▶ cammina · ▲ salta · ▼ abbassati · 👊 pugno · 🦶 calcio (tasti: frecce, A, S)', ru: '◀ ▶ идти · ▲ прыжок · ▼ присесть · 👊 удар · 🦶 пинок (клавиши: стрелки, A, S)' },
+  'd3.steuer': { de: '◀ ▶ gehen · ▲ springen · ▼ ducken · 👊 schlagen · 🦶 treten · weg vom Gegner halten = 🛡️ blocken (Tasten: Pfeile, A, S)', en: '◀ ▶ walk · ▲ jump · ▼ duck · 👊 punch · 🦶 kick · hold away from opponent = 🛡️ block (keys: arrows, A, S)', fr: '◀ ▶ marcher · ▲ sauter · ▼ se baisser · 👊 frapper · 🦶 donner un coup de pied · reculer = 🛡️ bloquer (touches : flèches, A, S)', it: '◀ ▶ cammina · ▲ salta · ▼ abbassati · 👊 pugno · 🦶 calcio · indietreggiare = 🛡️ parare (tasti: frecce, A, S)', ru: '◀ ▶ идти · ▲ прыжок · ▼ присесть · 👊 удар · 🦶 пинок · назад от соперника = 🛡️ блок (клавиши: стрелки, A, S)' },
   'd3.sterne': { de: '⭐ {n} Sterne', en: '⭐ {n} stars', fr: '⭐ {n} étoiles', it: '⭐ {n} stelle', ru: '⭐ Звёзд: {n}' },
   'd3.verloren': { de: '😅 Knapp verloren! Probier’s nochmal!', en: '😅 So close! Try again!', fr: '😅 Presque ! Réessaie !', it: '😅 Per un pelo! Riprova!', ru: '😅 Почти! Попробуй ещё!' },
   'd3.laden': { de: '⏳ Die Kämpfer machen sich bereit …', en: '⏳ The fighters are getting ready …', fr: '⏳ Les combattants se préparent …', it: '⏳ I lottatori si preparano …', ru: '⏳ Бойцы готовятся …' },

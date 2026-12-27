@@ -6,6 +6,7 @@ import { N, netEnd, netReady, netSend, showNetStatus } from '../kampf/netz/netz.
 import { leaveMatch } from '../kampf/oberflaeche/menues.js';
 import { giftType, persist, save, totalStars } from '../kampf/kern/speicher.js';
 import { LANG, T, addTexts } from '../kampf/lang.js';
+import { diffT } from '../kampf/ki/ki.js';
 import { TIERE } from './tiere.js';
 import { kombosFuer, istFrei, neuFrei, tastenText, text } from './kombos.js';
 import '../kampf/main.js';
@@ -24,7 +25,8 @@ const fenster = () => rahmen && rahmen.contentWindow;
 function staerke(o) {
   const [p, c] = G.f, t = Math.max(0, Math.min(1, ((o.level || 1) - 1) / 19));
   const pause = (S.mode === 'leicht' ? 2.2 - 0.8 * t : S.mode === 'mittel' ? 1.6 - 0.8 * t : 1.0 - 0.5 * t);
-  return { dmgA: (p.dmgMul / 1.5).toFixed(3), dmgB: c.dmgMul.toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2) };
+  const ki = Math.min(1, diffT(o.level || 1, S.mode) + (o.boss ? 0.1 : 0));   // Stärke des Computers wie die 2D-KI (Lehrer und Bosse etwas stärker)
+  return { dmgA: (p.dmgMul / 1.5).toFixed(3), dmgB: c.dmgMul.toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2), ki: ki.toFixed(3) };
 }
 // 1 gegen den Computer (20 Level, Kampagne)
 io.fight3d = o => {
@@ -75,12 +77,13 @@ window.__d3test = { get rahmen() { return rahmen; }, get G() { return G; }, S, N
 // ---------- Kombos aus dem Register (kombos.js): Trick-Liste im Menü und «Neuer Trick» nach dem Sieg ----------
 const stilVon = ch => TIERE[ch] && TIERE[ch].stil;
 addTexts({
+  'd3.block': { de: '🛡️ Weg vom Gegner halten = blocken (geduckt: tief blocken), danach KONTER!', en: '🛡️ Hold away from the opponent = block (crouched: low block), then COUNTER!', fr: '🛡️ Recule face à l’adversaire = bloquer (accroupi : en bas), puis CONTRE !', it: '🛡️ Tieni lontano dall’avversario = parare (accovacciato: in basso), poi CONTRATTACCO!', ru: '🛡️ Держи назад от соперника = блок (присев: нижний блок), потом КОНТРУДАР!' },
   'd3.griff': { de: 'Richtung halten + Knopf', en: 'Hold a direction + button', fr: 'Garde une direction + bouton', it: 'Tieni una direzione + tasto', ru: 'Держи направление + кнопку' },
   'd3.zeichen': { de: '⤴ = in der Luft · ↔ = ganz nah', en: '⤴ = in the air · ↔ = very close', fr: '⤴ = en l’air · ↔ = tout près', it: '⤴ = in aria · ↔ = vicinissimo', ru: '⤴ = в воздухе · ↔ = совсем близко' },
 });
 io.comboText3d = () => {
   const stil = stilVon(S.ch); if (!stil) return null;   // Figur ohne 3D-Steckbrief: Liste des 2D-Spiels
-  const sterne = S.vs || !S.profile ? null : totalStars(S.profile), c = [T('d3.griff'), T('d3.zeichen')];
+  const sterne = S.vs || !S.profile ? null : totalStars(S.profile), c = [T('d3.griff'), T('d3.zeichen'), T('d3.block')];
   const liste = kombosFuer(stil).map((k, i) => ({ k, i })).sort((a, b) => (a.k.ab || 0) - (b.k.ab || 0) || a.i - b.i).map(x => x.k);   // freie zuerst, dann nach Sternen
   for (const k of liste) {
     const frei = istFrei(k, sterne);
