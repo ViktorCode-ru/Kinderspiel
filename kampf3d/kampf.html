@@ -143,6 +143,7 @@ import { T, LANG } from './lang.js';
 import './texte3d.js';
 import { TIERE, STILE as STILE3 } from './tiere.js';
 import { KOMBOS, waehle, tastenText } from './kombos.js';
+import { ton, stimme, tonStart, tonInfo } from './toene.js';
 import { modellEinbauen, MODELLE as MODELL_MASSE } from './modell3d.js';
 document.getElementById('laden').textContent = T('d3.laden'); document.getElementById('schritt').textContent = ''; document.documentElement.lang = LANG;
 
@@ -171,9 +172,15 @@ const ZAHL = (n, d) => { const v = parseFloat(PAR.get(n)); return isFinite(v) ? 
 const SHELL = PAR.has('shell'), NETZ = ['host', 'gast'].includes(PAR.get('netz')) ? PAR.get('netz') : null, SPIEGEL = NETZ === 'gast';
 const DMG_A = ZAHL('dmgA', 1), DMG_B = ZAHL('dmgB', 1), HP_B = ZAHL('hpB', 1);
 const KI_PAUSE = ZAHL('pause', { leicht: 1.8, mittel: 1, schwer: 0.55 }[KI_STUFE]);   // (alt) Denkpause des Computers
-const KI = { s: Math.min(1, Math.max(0, ZAHL('ki', { leicht: 0.15, mittel: 0.45, schwer: 0.8 }[KI_STUFE]))) };   // Stärke des Computers 0 … 1 (Menü: Modus, Level, Lehrer)
+const KI = { s: Math.min(1.3, Math.max(0, ZAHL('ki', { leicht: 0.15, mittel: 0.45, schwer: 0.8 }[KI_STUFE]))) };   // Stärke des Computers 0 … 1 (Menü: Modus, Level, Lehrer)
 // Kampf-Balance (Phase 2): eine Stelle für alle Zahlen, von der Simulation eingestellt (tests/kampf3d/balance.py)
 const BAL = window.__bal = {
+  tempo: 1.2,                        // Phase 3: Spieltempo im Kampf (alle Bewegungen)
+  gehen: 2.6,                        // Schritte pro Sekunde (vorher 2,2)
+  aufstehTempo: 1.35,                // schneller wieder auf den Beinen
+  stopp: 0.05, stoppMax: 0.1, wackeln: 0.12,   // Trefferpause in Sekunden und Bildwackeln bei starken Treffern
+  dash: 5.5, dashZurueck: 4.5, doppelTipp: 0.25,   // zweimal ▶ = schneller Schritt, zweimal ◀ = Rückwärtssprung
+  taumelSchwer: 0.55,                // Taumeln nach starken Treffern (vorher 0,7)
   schaden: 0.5,                      // alle Treffer (ausser Kuss-Fallen und Flugkuss): längere, spannendere Runden
   grund: 0.5,                        // Grundschläge und -tritte: Anteil des Grundschadens
   komboMin: 0.65, komboMax: 1.3, komboBasis: 0.5, komboProSek: 0.32,   // Kombos: je langsamer, desto stärker
@@ -182,7 +189,7 @@ const BAL = window.__bal = {
   abprall: 0.4,                      // wer geblockt wird, kann so lange nicht neu angreifen (Zeit für den Konter)
   serieMax: 3, serieZeit: 1.0, frei: 0.8,   // nach 3 Zügen hintereinander, die treffen, während man taumelt: losreissen, so lange nicht treffbar
   wdh: [1, 0.85, 0.7, 0.6], wdhZeit: 1.5,   // derselbe Zug kurz hintereinander wird schwächer (alle Grundschläge zählen als ein Zug)
-  taumelGrund: 0.45,                 // so lange taumelt man nach einem kleinen Treffer
+  taumelGrund: 0.38,                 // so lange taumelt man nach einem kleinen Treffer
   leisteGetroffen: 3, leisteBlock: 4,   // Kuss-Leiste: getroffen werden und blocken füllt nur wenig (treffen füllt +12 wie im 2D-Spiel)
   komboPause: 1.2,                   // dieselbe Kombo erst wieder nach dieser Pause (sonst gibt es einen normalen Schlag/Tritt)
   aufstehSchutz: 0.6,                // nach dem Aufstehen so lange nicht treffbar und nicht greifbar
@@ -368,6 +375,7 @@ function landeClip(k) {   // Landung: Clip auf das Bild setzen, in dem die Füss
   k.laufend.time = Math.max(k.laufend.time, META.sprung.landClip); k.laufend.timeScale = META.sprung.landTempo;
 }
 function springe(k) {
+  if (modus === 'kampf' && k.y < 0.02 && ['stand', 'landung', 'duck'].includes(k.zustand)) klang('t', 'wusch', k, { laut: 0.35, hoehe: 1.3 });
   if (!['stand', 'landung'].includes(k.zustand)) return;
   k.setze('anlauf'); k.vx = 0;   // erst in die Hocke, dann hoch
   if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.tempo); k.laufend.time = META.sprung.ab; }
@@ -381,7 +389,7 @@ function getroffen(k, staerke, von) {
   k.schub = von * (0.3 + staerke * 0.07);           // wird ein Stück zurückgestossen (leichte Treffer wenig, damit Kombos sitzen)
   k.f.lehn.stoss(-40 - staerke * 4); k.f.kopf.stoss(-60 - staerke * 5); k.f.arm.stoss(30 + staerke * 3); k.f.kipp.stoss(von * k.dir * (2 + staerke * 0.25));
   if (k.lacht && k.lib.lachen) { k.taumelDauer = 1.2; k.schub *= 0.3; k.spiele(k.lib.lachen, 0.1, true); k.laufend.time = 1.2; }   // gekitzelt: lacht (Mixamo «Laughing»)
-  else if (k.lib.treffer) { k.taumelDauer = Math.max(k.taumelDauer, staerke < 6 && modus === 'kampf' ? BAL.taumelGrund : 0.7); k.spiele(k.lib.treffer, 0.08, true); }
+  else if (k.lib.treffer) { k.taumelDauer = Math.max(k.taumelDauer, modus !== 'kampf' ? 0.7 : staerke < 6 ? BAL.taumelGrund : BAL.taumelSchwer); k.spiele(k.lib.treffer, 0.08, true); }
 }
 
 // ---------- Pro Bild: Zustände, Physik, Clips, Posen, natürliche Bewegung ----------
@@ -396,7 +404,7 @@ function update(k, dt, gegner) {
   const z = k.zustand;
   // Physik
   if (z === 'anlauf' && (k.lib.sprung ? (k.laufend && k.laufend.getClip() === k.lib.sprung && k.laufend.time >= META.sprung.absprungClip) || k.t > 0.6 : k.t >= ANLAUF)) { k.vy = SPRUNG_V; k.y = 0.001; k.setze('luft'); if (k.laufend && k.laufend.getClip() === k.lib.sprung) k.laufend.timeScale = META.sprung.luftTempo; }   // Absprung erst, wenn die Füsse im Clip den Boden verlassen
-  if (k.y > 0 || k.vy > 0) { k.vy -= (k.schwer && k.vy < 0 ? 40 : 22) * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0 && k.zustand === 'luft') { k.vx = 0; k.setze('landung'); k.f.dip.stoss(-11); k.f.lehn.stoss(25); landeClip(k); } }
+  if (k.y > 0 || k.vy > 0) { k.vy -= (k.schwer && k.vy < 0 ? 40 : 22) * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0 && k.zustand === 'luft') { k.vx = 0; k.setze('landung'); if (modus === 'kampf') klang('t', 'landung', k); k.f.dip.stoss(-11); k.f.lehn.stoss(25); landeClip(k); } }
   if (k.zustand === 'landung' && k.t > (k.landLang || (k.lib.sprung ? META.sprung.landung : LANDUNG))) { k.setze('stand'); k.landLang = 0; }
   if (k.zustand === 'taumeln' && k.t > k.taumelDauer) k.setze('stand');
   if (['punch', 'kick'].includes(k.zustand) && k.t >= k.def.dauer) k.setze('stand');
@@ -548,7 +556,8 @@ function druck(taste, puf, st = STEUER_A) {   // st: wer drückt (eigene Figur, 
   return true;
 }
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'punch', s: 'kick', d: 'kuss' };
-addEventListener('keydown', e => { const k = KEYS[e.key]; if (!k || e.repeat) return; halt[k] = true; eingabe(k); });
+addEventListener('pointerdown', () => tonStart(), { capture: true });
+addEventListener('keydown', e => { tonStart(); const k = KEYS[e.key]; if (!k || e.repeat) return; halt[k] = true; eingabe(k); });
 addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) halt[k] = false; if (k === 'down') duckAuf(); if (k) eingabe(null); });
 function duckAuf(k = A) { if (k.zustand === 'duck') k.setze('stand'); }
 // Steuerung wie im 2D-Spiel (kampf/oberflaeche/steuerung.js): Steuerkreuz mit Knopf (Richtung je nach Auslenkung), runde Knöpfe
@@ -586,8 +595,9 @@ const nahAbst = (a, b, wert = 0.55) => wert * (gr(a) + gr(b)) / 2;
 const KI_WERTE = window.__kiWerte = {
   kurve: 1.5, reaktion: [0.8, 0.08], kussMax: 0.6, block: [0.03, 0.95], pause: [1.8, 0.3], kombo: [0.08, 0.7], konter: [0.05, 0.95], strafe: [0, 0.9], deckung: 0.8, musterDeckung: 1.2, abstand: [0, 0.5], tempo: [1.2, 2.1], muster: 0.35,
 };
-const kiS = () => Math.pow(KI.s, KI_WERTE.kurve);   // sanfter Anstieg: Anfang und Mitte der Kampagne bleiben machbar
-const kiW = n => { const [a, b] = KI_WERTE[n]; return a + (b - a) * kiS(); };
+const kiS = () => Math.pow(Math.min(1, KI.s), KI_WERTE.kurve) + Math.max(0, KI.s - 1);   // sanfter Anstieg: Anfang und Mitte der Kampagne bleiben machbar
+const KI_MEISTER = { reaktion: 0.05, block: 0.97, pause: 0.18, kombo: 0.85, konter: 1, strafe: 1, abstand: 0.6, tempo: 2.6 };   // Stärke über 1 (Schwer): bis hierhin
+const kiW = n => { const [a, b] = KI_WERTE[n]; if (KI.s <= 1 || KI_MEISTER[n] == null) return a + (b - a) * Math.min(1, kiS()); return b + (KI_MEISTER[n] - b) * Math.min(1, (KI.s - 1) / 0.3); };
 const DRUECKE = [];   // letzte Knöpfe des Spielers (Muster erkennen)
 function musterWert() {   // 0 … 1: wie stark drückt der Spieler immer dasselbe?
   const neu = DRUECKE.filter(d => spielZeit - d.t < 2.5); if (neu.length < 4) return 0;
@@ -641,6 +651,12 @@ function kampfKI(dt) {
   // 3) Abstand: hingehen, starke Gegner weichen nach dem eigenen Angriff kurz zurück
   if (ki.zurueck > spielZeit) { R.vx = weg * 2.0; return; }
   R.vx = d > reich ? -weg * kiW('tempo') : 0;
+  if (d > reich + 1.2 && KI.s > 0.5 && !(ki.dashPause > spielZeit) && Math.random() < dt * 1.5 * KI.s) { R.schub = -weg * BAL.dash; ki.dashPause = spielZeit + 1.5; effekt('💨', R.x + weg * 0.4, 0.3, 0.35, 0.2, 0.45); }   // schneller Schritt heran
+  if (d <= reich && R.denk > 0.15) {   // im Abstand tänzeln: vor und zurück statt reglos warten, manchmal antäuschen
+    ki.phase ??= Math.random() * 6; R.vx = weg * Math.sin(spielZeit * 4 + ki.phase) * (0.6 + 0.8 * Math.min(1, KI.s));
+    if (Math.random() < dt * 0.6 * Math.min(1, KI.s)) { R.vx = -weg * 2.4; ki.taeusch = spielZeit + 0.15; }
+  }
+  if (ki.taeusch > spielZeit) R.vx = -weg * 2.4;
   if (gAngriff && d > (gAngriff.tr.reich || 1.1) + 0.3) ki.luecke = spielZeit + 0.5;   // greift ins Leere: hingehen und bestrafen
   // 4) Angreifen nach der Denkpause (ein starker Gegner wartet ab, wenn der Spieler einen Kuss bereit hat)
   if (R.denk <= 0 && d < reich + 0.6 && (G.meter || 0) >= 100 && Math.random() < 0.8 * kiS()) { R.kiBlock = spielZeit + 0.6; ki.blockEnde = R.kiBlock; R.denk = 0.4; return; }
@@ -1055,7 +1071,38 @@ function naechsterKontakt(att, def, glieder) {   // kleinster Abstand (Bildebene
   return best;
 }
 const LOG = window.__log = [];   // Ereignisse für die Kampftests
-function logE(e) { LOG.push({ t: +spielZeit.toFixed(3), ...e }); if (LOG.length > 5000) LOG.shift(); }
+function logE(e) { LOG.push({ t: +spielZeit.toFixed(3), ...e }); if (LOG.length > 5000) LOG.shift(); tonZu(e); }
+// ---------- Ton (Phase 4): Ereignisse → Klänge aus toene.js; der Gastgeber schickt sie dem Gast mit ----------
+const figVon = seite => FIG.find(k => k.seite === seite);
+function klang(art, name, k, opt = {}) {   // art 't' = Geräusch, 's' = Stimme; k = Figur (für links/rechts und Tonhöhe)
+  if (window.__sim_laeuft || window.__simRunde) return;
+  const o = { pan: k ? k.x / 3 : 0, hoehe: art === 's' && k ? Math.max(0.6, Math.min(1.6, 1.12 / gr(k))) : 1, ...opt };
+  (art === 's' ? stimme : ton)(name, o);
+  const tl = window.__tonLog ??= []; tl.push(art + ':' + name); if (tl.length > 200) tl.shift();   // für die Prüfung
+  if (NETZ === 'host') NETZ_EV.push(['t', art, name, k ? k.seite : '', o.laut ?? 1]);
+}
+const STIMM_PAUSE = new Map();
+function ruf(name, k, chance = 1, pause = 1.0) {   // Stimme nicht zu oft: Zufall und Pause pro Figur
+  if (!k || Math.random() > chance || (STIMM_PAUSE.get(k) || 0) > spielZeit) return; STIMM_PAUSE.set(k, spielZeit + pause); klang('s', name, k);
+}
+function tonZu(e) {
+  const k = figVon(e.von); if (!k) return;
+  if (e.art === 'start') { if (KOMBO_IDS.has(e.zug)) { klang('t', 'wusch', k); ruf('kampfruf', k, 0.8); } else if (TR[e.zug] && TR[e.zug].basis) klang('t', 'wusch', k, { laut: 0.5 }); }
+  else if (e.art === 'konter') klang('t', 'konter', k);
+  else if (e.art === 'losgerissen') { klang('t', 'wusch', k); ruf('hepp', k, 1, 0.6); }
+  else if (e.art === 'vorbei') klang('t', 'wusch', k, { laut: 0.4 });
+  else if (e.art === 'dash' || e.art === 'hopser') { klang('t', 'wusch', k, { laut: 0.6 }); klang('t', 'schritt', k); }
+  else if (e.art === 'beben') klang('t', 'grollen', k);
+  else if (e.art === 'aufstehen' && e.wie !== 'kipup') klang('t', 'schritt', k);
+}
+function tonTreffer(von, ziel, tr, dmg, geblockt) {   // aus treffe(): erst hier ist klar, ob geblockt wurde
+  if (geblockt) { klang('t', 'block', ziel); return; }
+  const kombo = tr && KOMBO_IDS.has(tr.id), fuss = tr && /tritt|kick|feger|fuss|stampf|d_.*_t$/i.test(tr.id);
+  klang('t', kombo || dmg >= 6 ? 'wucht' : !von.trick || von.trick.tr !== tr ? 'geschoss' : fuss ? 'tritt' : 'faust', ziel);
+  if (tr && tr.lachen) ruf('lachen', ziel, 1, 1.5); else ruf('uff', ziel, kombo ? 0.55 : 0.3, 1.2);
+}
+window.__tonInfo = () => tonInfo();
+setTimeout(() => tonStart(), 0);   // im Menü-Rahmen ist der Ton meist schon erlaubt
 
 // Emoji als Bild im 3D-Raum (Geschosse, Herzchen, Staub)
 const emojiTex = {};
@@ -1131,6 +1178,14 @@ function kussGeschossTrifft(g, z) {
 // ---------- Blocken (Phase 2): vom Gegner weg halten (◀ wenn er rechts steht), geduckt = tief blocken ----------
 const KOMBO_IDS = new Set(KOMBOS.filter(kb => kb.art === 'kombo').map(kb => kb.id));
 function komboPausiert(k, id) { return modus === 'kampf' && KOMBO_IDS.has(id) && k.komboZeit && k.komboZeit[id] != null && spielZeit - k.komboZeit[id] < BAL.komboPause; }
+function antippen(st, taste) {   // zweimal schnell ▶ = schneller Schritt zum Gegner, zweimal ◀ = Rückwärtssprung
+  const k = st.k, vorher = st['t' + taste]; if (!k || modus !== 'kampf' || vorher == null || spielZeit - vorher > BAL.doppelTipp) return;
+  if (k.trick || !['stand', 'landung'].includes(k.zustand) || k.y > 0.02) return;
+  const hin = (taste === 'right') === (k.dir > 0);
+  if (hin) { k.schub = k.dir * BAL.dash; effekt('💨', k.x - k.dir * 0.4, 0.3, 0.35, 0.2, 0.45); logE({ art: 'dash', von: k.seite }); }
+  else { k.schub = -k.dir * BAL.dashZurueck; k.vy = 3.2; k.y = 0.001; k.setze('luft'); effekt('💨', k.x + k.dir * 0.3, 0.3, 0.35, 0.2, 0.45); logE({ art: 'hopser', von: k.seite }); }
+  st['t' + taste] = -9;   // ein Doppeltipp, nicht drei
+}
 function steuerVon(k) { return k === A ? STEUER_A : (NETZ === 'host' && k === Bf ? STEUER_B : null); }
 function istBlock(k) {
   if (modus !== 'kampf' || k.trick || k.y > 0.02 || !['stand', 'duck', 'landung'].includes(k.zustand)) return false;
@@ -1159,7 +1214,7 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
   if (tr && tr.lachen) { effekt(['😆', '🤣', '😂'][Math.floor(Math.random() * 3)], ziel.x, 2.0, 0.6, 0.6, 0.5); }
   if (modus === 'kampf' && !fest) {
     if (art === 'kuss' && ziel.zustand === 'taumeln' && !(ziel.prallBis > spielZeit)) { effekt('💨', ziel.x, 1.6, 0.4, 0.3, 0.45); logE({ art: 'vorbei', von: ziel.seite, zug: 'kuss' }); return; }   // wer gerade taumelt, wackelt dem Kuss weg: küssen braucht den richtigen Moment
-    if (art === 'kuss' && blockPasst(ziel, von, tr)) { wort('w.no', ziel.x, 2.15, '#f48fb1', 0.3); effekt('🛡️', ziel.x + ziel.dir * 0.3, 1.3, 0.35, 0.1, 0.55); ziel.konterBis = spielZeit + BAL.konterZeit; logE({ art: 'block', von: ziel.seite, zug: 'kuss' }); return; }
+    if (art === 'kuss' && blockPasst(ziel, von, tr)) { klang('t', 'block', ziel); wort('w.no', ziel.x, 2.15, '#f48fb1', 0.3); effekt('🛡️', ziel.x + ziel.dir * 0.3, 1.3, 0.35, 0.1, 0.55); ziel.konterBis = spielZeit + BAL.konterZeit; logE({ art: 'block', von: ziel.seite, zug: 'kuss' }); return; }
     if (blockPasst(ziel, von, tr)) {   // geblockt: wenig Schaden, zurückgeschoben, kurz danach ein Konter
       ziel.hp = Math.max(1, ziel.hp - dmg * BAL.blockSchaden); ziel.meter = Math.min(100, (ziel.meter || 0) + BAL.leisteBlock);
       const nahDran = Math.abs(von.x - ziel.x) < nahAbst(von, ziel) + 0.9;   // Geschosse und Bodenwellen: der Werfer steht weit weg und prallt nicht ab
@@ -1167,7 +1222,7 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
       if (von.trick && von.trick.tr === tr && !von.trick.tr.basis && von.y < 0.05 && !von.gehaltenVon) { trickEnde(von, 'geblockt'); von.setze('taumeln'); von.taumelDauer = BAL.abprall; }   // eine geblockte Kombo bricht ab
       effekt('🛡️', ziel.x + ziel.dir * 0.3, ziel.zustand === 'duck' ? 0.8 : 1.3, 0.35, 0.1, 0.55);
       if (!(ziel.blockWort > spielZeit)) { wort('w.block', ziel.x, 2.15, '#90caf9', 0.26); ziel.blockWort = spielZeit + 0.7; }
-      logE({ art: 'block', von: ziel.seite, zug: tr && tr.id }); return; }
+      stopp = Math.max(stopp, 0.035); tonTreffer(von, ziel, tr, dmg, true); logE({ art: 'block', von: ziel.seite, zug: tr && tr.id }); return; }
     if (ziel.freiBis > spielZeit) { effekt('💨', ziel.x, 1.3, 0.4, 0.3, 0.45); logE({ art: 'vorbei', von: ziel.seite, zug: tr && tr.id }); return; }   // gerade losgerissen
     // Treffer-Kette: zählt die Züge, die treffen, solange der Getroffene noch taumelt. Ab dem 4. Zug reisst er sich los.
     const zug = von.trick || tr;
@@ -1178,10 +1233,10 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
       wort('w.free', ziel.x, 2.2, '#b2ebf2', 0.26); effekt('💨', ziel.x, 1.0, 0.5, 0.4, 0.6); logE({ art: 'losgerissen', von: ziel.seite }); return; }
   }
   if (art === 'kuss') {   // Schmatzer trifft: Runde gewonnen (2D: roundEnd 'kiss')
-    von.kissHit = true; const [wk, wf] = GESCHENK[von.gift || 'kiss']; wort(wk, ziel.x, 2.2, wf, 0.36); herzen(ziel.x, 1.8, 12);
+    von.kissHit = true; klang('t', 'schmatz', ziel); const [wk, wf] = GESCHENK[von.gift || 'kiss']; wort(wk, ziel.x, 2.2, wf, 0.36); herzen(ziel.x, 1.8, 12);
     if (modus !== 'kampf') { getroffen(ziel, 3, von.dir); return; }
     ziel.abdruck = von.gift || 'kiss'; uuuh(ziel); getroffen(ziel, 10, von.dir); ziel.taumelDauer = 3;
-    if (!window.__sim_laeuft) { SPIEL.kussRunde = true; von.trick = null; von.setze('sieg'); rundeVorbei(von); } return; }
+    if (!window.__sim_laeuft) { SPIEL.kussRunde = true; von.trick = null; von.setze('sieg'); klang('t', 'sieg', von); setTimeout(() => ruf('jubel', von, 1, 0), 500); rundeVorbei(von); } return; }
   if (modus === 'kampf' && !fest) {
     let mal = 1;
     if (tr) {   // derselbe Zug (alle Grundschläge zählen als einer) kurz hintereinander: jedes Mal schwächer
@@ -1192,12 +1247,14 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
     dmg *= mal;
   }
   ziel.hp = Math.max(modus === 'kampf' ? 0 : 1, ziel.hp - dmg);
+  if (modus === 'kampf') { stopp = Math.max(stopp, Math.min(BAL.stoppMax, BAL.stopp + dmg * 0.006)); if (dmg >= 5) wackeln = Math.max(wackeln, BAL.wackeln); }
+  tonTreffer(von, ziel, tr, dmg, false);   // Wucht: kurze Trefferpause, starke Treffer wackeln
   { const zug = von.trick || tr, erster = zug !== von.meterZug; von.meterZug = zug;   // Kuss-Leiste wie im 2D-Spiel (+12 / +5), aber pro Zug: weitere Treffer derselben Kombo nur wenig
     von.meter = Math.min(100, (von.meter || 0) + (erster ? 12 : 3)); ziel.meter = Math.min(100, (ziel.meter || 0) + (erster ? BAL.leisteGetroffen : 0)); }
   const ex = ort ? ort.x : ziel.x - von.dir * 0.15, ey = ort ? ort.y : 1.35;
   if (ziel.trick && ziel.trick.tr.id === 'opfer') { effekt('💥', ex, ey, 0.4, 0.2, 0.6); if (ziel.hp <= 0) ziel.hp = 1; return; }   // wird gerade geworfen: nur Schaden
   effekt('💥', ex, ey, 0.35, 0.2, 0.55);
-  if (ziel.hp <= 0) { ziel.trick = null; ziel.setze('ko'); von.trick = null; von.setze('sieg'); if (!window.__sim_laeuft) rundeVorbei(von); return; }
+  if (ziel.hp <= 0) { klang('t', 'plumps', ziel); ruf('ohh', ziel, 1, 0); klang('t', 'sieg', von); setTimeout(() => ruf('jubel', von, 1, 0), 500); ziel.trick = null; ziel.setze('ko'); von.trick = null; von.setze('sieg'); if (!window.__sim_laeuft) rundeVorbei(von); return; }
   getroffen(ziel, dmg, von.dir);
   if (tr && tr.schieben) ziel.schub = von.dir * tr.schieben;
   if (tr && tr.hoch) { ziel.vy = 6; ziel.y = Math.max(ziel.y, 0.001); }
@@ -1419,7 +1476,7 @@ const AUF = { ruecken: ['aufRuecken', 3.1, 6.0, 1.5], umgehauen: ['aufUmgehauen'
 function aufstehen(k, art = 'umgehauen') {
   if (k === A && ['kungfu', 'flitzer'].includes(STIL)) art = 'kipup';   // flinke Kämpfer schnellen hoch
   const a = AUF[art]; if (!a || !k.lib[a[0]]) { k.setze('stand'); return; }
-  k.trick = null; k.setze('aufstehen'); k.y = 0; k.vy = 0; k.vx = 0; k.schub = 0; k.mixer.stopAllAction(); k.laufend = null; k.spiele(k.lib[a[0]], 0, true, a[3]); k.laufend.time = a[1]; k.aufBis = a[2];
+  k.trick = null; k.setze('aufstehen'); k.y = 0; k.vy = 0; k.vx = 0; k.schub = 0; k.mixer.stopAllAction(); k.laufend = null; k.spiele(k.lib[a[0]], 0, true, a[3] * (modus === 'kampf' ? BAL.aufstehTempo : 1)); k.laufend.time = a[1]; k.aufBis = a[2];
   logE({ art: 'aufstehen', von: k.seite, wie: art });
 }
 function loslassen(d) { if (!d.gehaltenVon) return; const k = d.gehaltenVon, liegt = k.trick == null && d.liegt; d.gehaltenVon = null; if (d.trick && d.trick.tr.id === 'opfer') d.trick = null; d.y = 0; d.vy = 0; d.root.quaternion.identity(); if (d.liegt) { d.liegt = false; aufstehen(d, 'ruecken'); return; } d.setze('stand'); d.f.lehn.stoss(-20); }
@@ -1582,7 +1639,7 @@ function netzSenden() { if (NETZ !== 'host' || ++netzZaehler % 3) return;   // 2
 window.__netzStandTest = () => netzStand();
 window.__netEin = m => {
   if (NETZ !== 'host') return; const h = STEUER_B.halt, warUnten = h.down, b = m.b | 0;
-  if ((b & 1) && !h.left) STEUER_B.tleft = spielZeit; if ((b & 2) && !h.right) STEUER_B.tright = spielZeit;
+  for (const [bit, t] of [[1, 'left'], [2, 'right']]) if ((b & bit) && !h[t]) { antippen(STEUER_B, t); STEUER_B['t' + t] = STEUER_B['t' + t] === -9 ? -1 : spielZeit; }
   Object.assign(h, { left: !!(b & 1), right: !!(b & 2), up: !!(b & 4), down: !!(b & 8) });
   if (warUnten && !h.down) duckAuf(Bf);
   for (const t of m.d || []) druck(t, null, STEUER_B);
@@ -1591,7 +1648,8 @@ window.__netEin = m => {
 let netzBits = -1;
 function eingabe(taste) {
   if (['punch', 'kick', 'kuss'].includes(taste)) { DRUECKE.push({ t: spielZeit, taste }); if (DRUECKE.length > 12) DRUECKE.shift(); }
-  if (taste === 'left' || taste === 'right') STEUER_A['t' + taste] = spielZeit;
+  if ((taste === 'left' || taste === 'right') && NETZ !== 'gast') { antippen(STEUER_A, taste); if (STEUER_A['t' + taste] !== -9) STEUER_A['t' + taste] = spielZeit; else STEUER_A['t' + taste] = -1; }
+  else if (taste === 'left' || taste === 'right') STEUER_A['t' + taste] = spielZeit;
   if (NETZ !== 'gast') { if (taste) druck(taste); return; }
   const l = SPIEGEL ? halt.right : halt.left, r = SPIEGEL ? halt.left : halt.right;   // gespiegelte Ansicht: links und rechts tauschen
   const b = (l ? 1 : 0) | (r ? 2 : 0) | (halt.up ? 4 : 0) | (halt.down ? 8 : 0), d = taste && !['left', 'right'].includes(taste) ? [taste] : [];
@@ -1603,7 +1661,7 @@ const NETZ_PUFFER = []; let netzVersatz = null;
 window.__netSnap = m => {
   const jetzt = performance.now(), v = jetzt - m.z; netzVersatz = netzVersatz == null ? v : Math.min(v, netzVersatz + 0.02 * (v - netzVersatz) + 0.5);   // Uhr des Gastgebers schätzen (kleinste Verzögerung, langsam nachgeführt)
   m.q = m.f.map(f => unb64(f[15])); NETZ_PUFFER.push(m); while (NETZ_PUFFER.length > 12) NETZ_PUFFER.shift();
-  for (const e of m.ev || []) if (e[0] === 'b') banner(bannerText(e[1], e[2]), e[3]);
+  for (const e of m.ev || []) { if (e[0] === 'b') banner(bannerText(e[1], e[2]), e[3]); if (e[0] === 't') { const k = figVon(e[3]); (e[1] === 's' ? stimme : ton)(e[2], { pan: k ? k.root.position.x / 3 : 0, hoehe: e[1] === 's' && k ? Math.max(0.6, Math.min(1.6, 1.12 / gr(k))) : 1, laut: e[4] }); } }
   SPIEL.siege.A = m.s[0]; SPIEL.siege.B = m.s[1]; siegPunkte();
 };
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), gastFx = [];
@@ -1643,11 +1701,12 @@ if (SPIEGEL) {   // Anzeige tauschen: eigene Figur (B) links
 }
 if (NETZ === 'gast') { try { parent.__d3.ein({ bereit: 1 }); } catch (e) {} }
 // ---------- Hauptschleife ----------
-const uhr = new THREE.Clock(); let spielZeit = 0, wackeln = 0;
+const uhr = new THREE.Clock(); let spielZeit = 0, wackeln = 0, stopp = 0;
 function groesse() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); const halb = VIEW_H * w / h / 2; Object.assign(camera, { left: -halb, right: halb, top: VIEW_H - 0.45, bottom: -0.45, halb }); camera.updateProjectionMatrix(); }
 addEventListener('resize', groesse); groesse();
 function schritt(festDt, ohneBild) {
-  const dt = (festDt ?? Math.min(0.05, uhr.getDelta())) * ZEIT; spielZeit += dt;
+  let roh = festDt ?? Math.min(0.05, uhr.getDelta()); if (stopp > 0 && NETZ !== 'gast') { stopp -= roh; roh *= 0.08; }   // Trefferpause: kurz fast stehen bleiben
+  const dt = roh * ZEIT * (modus === 'kampf' && NETZ !== 'gast' ? BAL.tempo : 1); spielZeit += dt;
   if (NETZ === 'gast') { gastSchritt(); if (!ohneBild) zeichne(dt); return; }   // Gast: nur zeigen, was der Gastgeber schickt
   if (NETZ === 'host' && window.__netPause) { netzSenden(); if (!ohneBild) zeichne(0); return; }   // Verbindung weg oder Gast lädt noch: anhalten
   if (NETZ === 'host' && !netzGestartet) { netzGestartet = true; startBanner(); }
@@ -1655,7 +1714,7 @@ function schritt(festDt, ohneBild) {
   if (modus === 'vergleich') vorfuehrung(dt);
   else {
     for (const st of NETZ === 'host' ? [STEUER_A, STEUER_B] : [STEUER_A]) { const k = st.k;
-      if (!window.__sim_laeuft && k.zustand === 'stand') k.vx = (st.halt.right ? 2.2 : 0) - (st.halt.left ? 2.2 : 0); else if (k.zustand !== 'luft') k.vx = 0; }
+      if (!window.__sim_laeuft && k.zustand === 'stand') k.vx = (st.halt.right ? BAL.gehen : 0) - (st.halt.left ? BAL.gehen : 0); else if (k.zustand !== 'luft') k.vx = 0; }
     if (!window.__sim_laeuft && !NETZ) kampfKI(dt);
     if (false) { const m = (A.x + Bf.x) / 2, s = A.x < Bf.x ? -1 : 1; A.x = m + s * 0.275; Bf.x = m - s * 0.275; }
   }

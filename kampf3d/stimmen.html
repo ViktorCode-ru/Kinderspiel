@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stimmen · Pausenhof-Champions 3D</title>
+<link rel="icon" href="../kampf/icon-192.png">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: system-ui, sans-serif; background: linear-gradient(#7ec8f5, #f3dcc6 70%); color: #2b1d12; }
+main { max-width: 720px; margin: 0 auto; padding: 18px 14px 40px; }
+h1 { text-align: center; font-size: clamp(26px, 5vw, 44px); margin: 12px 0 4px; color: #fff; text-shadow: 0 4px 0 #c2571a, 0 0 22px #ff9a3c; }
+p.hinweis { text-align: center; font-weight: 600; margin: 6px 0 18px; }
+.ruf { display: flex; align-items: center; gap: 10px; background: #fffaf4; border-radius: 16px; padding: 12px; margin: 10px 0; box-shadow: 0 3px 0 #e0c09a; }
+.ruf .nm { flex: 1; font-weight: 800; font-size: 18px; } .ruf .st { font-size: 13px; opacity: .7; font-weight: 600; }
+button { font: 700 18px system-ui, sans-serif; border: 0; border-radius: 14px; padding: 10px 14px; cursor: pointer; background: #fff; color: #2b1d12; box-shadow: 0 3px 0 #d0b08a; }
+button.auf { background: #e53935; color: #fff; box-shadow: 0 3px 0 #9c1f1c; }
+.zurueck { display: block; margin: 22px auto 0; font-size: 22px; padding: 12px 30px; background: #ff9a3c; color: #fff; box-shadow: 0 5px 0 #c2571a; }
+</style></head>
+<body><main>
+<h1 id="titel"></h1>
+<p class="hinweis" id="hinweis"></p>
+<div id="liste"></div>
+<button class="zurueck" id="zurueck"></button>
+</main>
+<script type="module">
+import { LANG } from './lang.js';
+import { STIMMEN, stimmeSpeichern, alleStimmen, stimme, tonStart } from './toene.js';
+const TX = {
+  titel: { de: '🎙️ Eure Stimmen', en: '🎙️ Your voices', fr: '🎙️ Vos voix', it: '🎙️ Le vostre voci', ru: '🎙️ Ваши голоса' },
+  hinweis: { de: 'Tippe 🎙️ und rufe – nach 2 Sekunden ist die Aufnahme fertig. Im Kampf klingt deine Stimme beim Bären tiefer und bei der Ratte höher. Die Aufnahmen bleiben nur auf diesem Gerät.',
+    en: 'Tap 🎙️ and shout – the recording stops after 2 seconds. In the fight your voice sounds deeper for the bear and higher for the rat. Recordings stay on this device only.',
+    fr: 'Touche 🎙️ et crie – l’enregistrement s’arrête après 2 secondes. En combat, ta voix est plus grave pour l’ours et plus aiguë pour le rat. Les enregistrements restent sur cet appareil.',
+    it: 'Tocca 🎙️ e grida – la registrazione finisce dopo 2 secondi. Nel combattimento la tua voce è più grave per l’orso e più acuta per il ratto. Le registrazioni restano solo su questo dispositivo.',
+    ru: 'Нажми 🎙️ и крикни – через 2 секунды запись закончится. В бою у медведя голос ниже, у крысы выше. Записи остаются только на этом устройстве.' },
+  eigen: { de: 'eigene Aufnahme', en: 'your recording', fr: 'ton enregistrement', it: 'tua registrazione', ru: 'своя запись' },
+  comic: { de: 'Comic-Stimme', en: 'cartoon voice', fr: 'voix de dessin animé', it: 'voce da cartone', ru: 'мультяшный голос' },
+  zurueck: { de: '⬅️ Zurück', en: '⬅️ Back', fr: '⬅️ Retour', it: '⬅️ Indietro', ru: '⬅️ Назад' },
+  mikro: { de: 'Das Mikrofon ist nicht erlaubt. Bitte im Browser erlauben.', en: 'The microphone is not allowed. Please allow it in the browser.', fr: 'Le micro n’est pas autorisé. Autorise-le dans le navigateur.', it: 'Il microfono non è consentito. Consentilo nel browser.', ru: 'Микрофон не разрешён. Разреши его в браузере.' },
+};
+const t = k => TX[k][LANG] || TX[k].en;
+document.getElementById('titel').textContent = t('titel'); document.getElementById('hinweis').textContent = t('hinweis');
+const zb = document.getElementById('zurueck'); zb.textContent = t('zurueck'); zb.onclick = () => history.length > 1 ? history.back() : (location.href = 'index.html');
+let gespeichert = new Map();
+async function zeige() {
+  try { gespeichert = new Map(await alleStimmen()); } catch (e) {}
+  const l = document.getElementById('liste'); l.innerHTML = '';
+  for (const [name, s] of Object.entries(STIMMEN)) {
+    const d = document.createElement('div'); d.className = 'ruf';
+    d.innerHTML = `<div class="nm">${s.text[LANG] || s.text.en}<div class="st">${gespeichert.has(name) ? '✅ ' + t('eigen') : t('comic')}</div></div>`;
+    const rec = document.createElement('button'); rec.textContent = '🎙️'; rec.onclick = () => aufnehmen(name, rec);
+    const play = document.createElement('button'); play.textContent = '▶️'; play.onclick = () => anhoeren(name);
+    const weg = document.createElement('button'); weg.textContent = '🗑️'; weg.disabled = !gespeichert.has(name); weg.style.opacity = gespeichert.has(name) ? 1 : 0.3;
+    weg.onclick = async () => { await stimmeSpeichern(name, null); zeige(); };
+    d.append(rec, play, weg); l.append(d);
+  }
+}
+function anhoeren(name) {
+  tonStart();
+  const b = gespeichert.get(name);
+  if (b) { new Audio(URL.createObjectURL(b)).play(); return; }
+  setTimeout(() => stimme(name), 60);
+}
+async function aufnehmen(name, knopf) {
+  let strom; try { strom = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { alertText(); return; }
+  const r = new MediaRecorder(strom), teile = []; r.ondataavailable = e => teile.push(e.data);
+  r.onstop = async () => { strom.getTracks().forEach(x => x.stop()); knopf.classList.remove('auf'); await stimmeSpeichern(name, new Blob(teile, { type: r.mimeType })); zeige(); };
+  knopf.classList.add('auf'); r.start(); setTimeout(() => r.state === 'recording' && r.stop(), 2000);
+}
+function alertText() { document.getElementById('hinweis').textContent = t('mikro'); }
+zeige();
+</script>
+</body></html>
