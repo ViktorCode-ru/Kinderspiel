@@ -135,6 +135,7 @@ body.shell #top > :not(#bMenu), body.shell #schritt, body.shell #stile { display
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -145,6 +146,8 @@ import { TIERE, STILE as STILE3 } from './tiere.js';
 import { KOMBOS, waehle, tastenText } from './kombos.js';
 import { ton, stimme, tonStart, tonInfo } from './toene.js';
 import { modellEinbauen, MODELLE as MODELL_MASSE } from './modell3d.js';
+import { ARENEN_LISTE, arenaWerkzeug } from './arenen/werkzeug.js';
+import { ZUSCHAUER } from './daten/zuschauer/liste.js';
 document.getElementById('laden').textContent = T('d3.laden'); document.getElementById('schritt').textContent = ''; document.documentElement.lang = LANG;
 
 // ---------- Kampfstil (aus der Adresse, z. B. ?stil=kickboxer) ----------
@@ -197,23 +200,40 @@ const BAL = window.__bal = {
 const PROFIL = (PAR.get('profil') || '').slice(0, 24);
 const STIL = TIERE[TIER_A].stil, STIL_B = TIERE[TIER_B].stil;
 const tierName = id => TIERE[id].name[LANG] || TIERE[id].name.en;
+// Modelle gleichzeitig laden (gepackt mit meshopt, Phase 8a), während die Arena entsteht
+const LADER = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const LADEN_XBOT = LADER.loadAsync('daten/Xbot.glb'), LADEN_GLB = {};
+for (const t of new Set([TIER_A, TIER_B])) if (TIERE[t].modell && !LADEN_GLB[TIERE[t].modell]) LADEN_GLB[TIERE[t].modell] = LADER.loadAsync('daten/' + TIERE[t].modell);
 // ---------- Bühne ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: PAR.has('foto') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.getElementById('wrap').appendChild(renderer.domElement);
 const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.08, 0.06, 0.12] });
 const scene = new THREE.Scene();
-const VIEW_H = 4.1;
-const camera = new THREE.OrthographicCamera(-5, 5, VIEW_H, 0, 0.1, 100); camera.position.set(0, 0, 30);
-const bgTex = await new THREE.TextureLoader().loadAsync('daten/schulhof.jpg'); bgTex.colorSpace = THREE.SRGBColorSpace;
-const BG_H = 6.6, BG_W = BG_H * bgTex.image.width / bgTex.image.height, GROUND = 0.871;
-const bg = new THREE.Mesh(new THREE.PlaneGeometry(BG_W, BG_H), new THREE.MeshBasicMaterial({ map: bgTex }));
-bg.position.set(0, BG_H / 2 - BG_H * (1 - GROUND), -10); scene.add(bg);
-const xMin = -BG_W / 2 + 1, xMax = BG_W / 2 - 1;
+// Kamera mit Perspektive (Phase 8a): folgt den Kämpfern, so nah wie möglich, Köpfe nie unter den Lebensbalken.
+const camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.1, 200); camera.position.set(0, 1.3, 8);
+const kameraRahmen = { neu: true, oben: 0.2, unten: 0.03, x: 0, y: 1.3, d: 8, start: true };
+const kamFoto = new THREE.OrthographicCamera(-5, 5, 4, 0, 0.1, 100); kamFoto.position.set(0, 0, 30);   // Bilder und Trick-Filme
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7fb0, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-3, 6, 8); scene.add(sun);
 const stufen = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
 stufen.minFilter = stufen.magFilter = THREE.NearestFilter; stufen.needsUpdate = true;
+// Arena (Phase 8): eine Datei je Ort in arenen/, nur die gewählte wird geladen
+const ARENA_ID = ARENEN_LISTE.includes(PAR.get('arena')) ? PAR.get('arena') : 'schulhof';
+const SCHULNAME = (PAR.get('schule') || '').slice(0, 24) || T('d3.schule');
+let arena = await arenaBauen(ARENA_ID);
+async function arenaBauen(id, schule = SCHULNAME) {
+  const mod = await import('./arenen/' + id + '.js'), gruppe = new THREE.Group(); scene.add(gruppe);
+  const a = mod.baue(arenaWerkzeug(THREE, gruppe, { schulname: schule, stufen, T }));
+  a.id = id; a.schule = schule; a.gruppe = gruppe; scene.background = new THREE.Color(a.himmel || '#a9dcff'); scene.fog = a.nebel ? new THREE.Fog(a.himmel || '#a9dcff', a.nebel[0], a.nebel[1]) : null;
+  return a;
+}
+let [xMin, xMax] = arena.grenzen, arenaWechselt = false;
+async function arenaWechseln(id, schule) {   // Gast: dieselbe Arena wie der Gastgeber bauen
+  if (!ARENEN_LISTE.includes(id)) return; arenaWechselt = true;
+  try { const alt = arena, neu = await arenaBauen(id, schule); alt.gruppe.removeFromParent(); alt.gruppe.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    arena = neu; [xMin, xMax] = arena.grenzen; if (window.__zuschauerNeu) window.__zuschauerNeu(); } finally { arenaWechselt = false; }
+}
 function toon(obj, farben) {
   obj.traverse(o => { if (!o.isMesh) return; const alt = o.material, f = farben[alt.name];
     o.material = new THREE.MeshToonMaterial({ color: f ? new THREE.Color(f) : alt.color, gradientMap: stufen }); o.material.name = alt.name; });
@@ -246,7 +266,7 @@ const TAUMEL = P({ Spine: [-18, 0, 0], Spine1: [-8, 0, 0], Neck: [-22, 0, 0], Ri
 const JUBEL = P({ RightArm: [0, 165, 0], LeftArm: [0, -165, 0], RightForeArm: [0, 10, 0], LeftForeArm: [0, 0, 10] });
 
 // ---------- Figuren: zweimal dieselbe Gliederpuppe, damit nur die Bewegung verschieden ist ----------
-const gltf = await new GLTFLoader().loadAsync('daten/Xbot.glb');
+const gltf = await LADEN_XBOT;
 const BOX = new THREE.Box3().setFromObject(gltf.scene);
 const EIGEN = { stand: gltf.animations.find(a => a.name === 'idle'), gehen: gltf.animations.find(a => a.name === 'walk') };
 let LEBEN = true, ZEIT = 1;
@@ -290,7 +310,7 @@ class Figur {
     this.f = { lehn: new Feder(70, 9), dip: new Feder(140, 12), arm: new Feder(60, 7), kopf: new Feder(110, 9), kipp: new Feder(80, 8) };
     this.T = Math.random() * 10; this.phase = 0; this.yAlt = 0;
     const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25 }));
-    m.position.z = -1; scene.add(m); this.schatten = m;
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.006; m.material.depthWrite = false; m.renderOrder = 1; m.material.userData.outlineParameters = { visible: false }; scene.add(m); this.schatten = m;
     this.spiele(EIGEN.stand);
   }
   hat(r) { return !!this.lib[r]; }
@@ -303,7 +323,7 @@ class Figur {
   setze(z) { this.zustand = z; this.t = 0; }
   kannHandeln() { return ['stand', 'landung'].includes(this.zustand) || (this.zustand === 'landung' && this.t > 0.08); }
 }
-const GLB = {}; for (const t of new Set([TIER_A, TIER_B])) if (TIERE[t].modell && !GLB[TIERE[t].modell]) GLB[TIERE[t].modell] = await new GLTFLoader().loadAsync('daten/' + TIERE[t].modell);   // eigene 3D-Modelle
+const GLB = {}; for (const [n, l] of Object.entries(LADEN_GLB)) GLB[n] = await l;   // eigene 3D-Modelle
 
 
 const A = new Figur('A', TIERE[TIER_A].fell, -1.6, 1), Bf = new Figur('B', TIERE[TIER_B].fell, 1.6, -1);
@@ -433,7 +453,7 @@ function update(k, dt, gegner) {
   // Bodenkontakt: kein Körperteil sinkt in den Boden (Zehen, Füsse, Hände, Hüfte, Kopf)
   // 3D-Figuren auch beim K.o. (grosse Köpfe)
   if ((k.zustand !== 'ko' || k.fuchsR) && !k.graebt) { k.root.updateMatrixWorld(true); let tief = 0; for (const b of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'Hips', 'Head']) { const bo = k.B[b]; if (bo) tief = Math.min(tief, _v.setFromMatrixPosition(bo.matrixWorld).y - (b.includes('Toe') ? 0.02 : b.includes('Foot') ? 0.06 : 0.04)); } if (tief < 0) k.root.position.y -= tief; }
-  k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.22, 1);
+  k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.55, 1);
 }
 
 function posen(k, dt, geht, vor) {
@@ -676,7 +696,7 @@ document.getElementById('bLeben').onclick = e => { LEBEN = !LEBEN; e.target.clas
 document.getElementById('bTempo').onclick = e => { ZEIT = ZEIT === 1 ? 0.35 : 1; e.target.classList.toggle('an', ZEIT < 1); e.target.textContent = '🐢 Zeitlupe: ' + (ZEIT < 1 ? 'an' : 'aus'); };
 
 // ---------- Eigene Animationsdateien laden (bleiben auf dem Gerät) ----------
-const fbx = new FBXLoader(), glb = new GLTFLoader();
+const fbx = new FBXLoader(), glb = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const RATEN = [[/idle|stand|guard|stance|ready|haltung/i, 'stand'], [/back|backward|r(ü|u)ck/i, 'zurueck'], [/walk|step|gehen|forward/i, 'vor'], [/land/i, 'landung'], [/jump|sprung/i, 'sprung'],
   [/hit|react|impact|stagger|treffer/i, 'treffer'], [/death|dying|knock|ko\b|defeat/i, 'ko'], [/victory|cheer|win|jubel|celebrat/i, 'sieg'],
   [/kick|tritt/i, 'tritt'], [/punch|jab|cross|hook|uppercut|schlag/i, 'schlag']];
@@ -1076,6 +1096,7 @@ function logE(e) { LOG.push({ t: +spielZeit.toFixed(3), ...e }); if (LOG.length 
 const figVon = seite => FIG.find(k => k.seite === seite);
 function klang(art, name, k, opt = {}) {   // art 't' = Geräusch, 's' = Stimme; k = Figur (für links/rechts und Tonhöhe)
   if (window.__sim_laeuft || window.__simRunde) return;
+  zuschauerReaktion(name);
   const o = { pan: k ? k.x / 3 : 0, hoehe: art === 's' && k ? Math.max(0.6, Math.min(1.6, 1.12 / gr(k))) : 1, ...opt };
   (art === 's' ? stimme : ton)(name, o);
   const tl = window.__tonLog ??= []; tl.push(art + ':' + name); if (tl.length > 200) tl.shift();   // für die Prüfung
@@ -1112,12 +1133,12 @@ function emoji(z, gr = 0.5) {
   if (z[0] === '@' && !emojiTex[z]) { const [key, farbe] = z.slice(1).split('|'), c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
     g.font = 'bold 72px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.strokeStyle = '#000'; const t = T(key); g.strokeText(t, 256, 68, 500); g.fillStyle = farbe || '#fff'; g.fillText(t, 256, 68, 500);
     emojiTex[z] = new THREE.CanvasTexture(c); emojiTex[z].colorSpace = THREE.SRGBColorSpace; }
-  if (z[0] === '@') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false })); s.scale.set(gr * 4, gr, 1); s.position.z = 1; s.userData.z = z; scene.add(s); return s; }
+  if (z[0] === '@') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false, depthTest: false })); s.scale.set(gr * 4, gr, 1); s.position.z = 0.05; s.renderOrder = 60; s.userData.z = z; scene.add(s); return s; }
   if (!emojiTex[z]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z, 64, 72); emojiTex[z] = new THREE.CanvasTexture(c); emojiTex[z].colorSpace = THREE.SRGBColorSpace; }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false })); s.scale.setScalar(gr); s.position.z = 1; s.userData.z = z; scene.add(s); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[z], transparent: true, depthWrite: false, depthTest: false })); s.scale.setScalar(gr); s.position.z = 0.05; s.renderOrder = 60; s.userData.z = z; scene.add(s); return s;
 }
 const geschosse = [], effekte = [];
-function effekt(z, x, y, dauer, steig = 0.6, gr = 0.45) { const s = emoji(z, gr); s.position.set(x, y, 1); effekte.push({ s, t: 0, dauer, steig }); }
+function effekt(z, x, y, dauer, steig = 0.6, gr = 0.45) { const s = emoji(z, gr); s.position.set(x, y, 0.05); effekte.push({ s, t: 0, dauer, steig }); }
 // ---------- Küsse wie im 2D-Spiel (kern/kampf.js): Kuss-Leiste, Schmatzer, Flugkuss, Kussregen, Lippenstift-Falle, Herz-Schild ----------
 // Leiste: +12 bei eigenem Treffer, +5 wenn man getroffen wird. 💋 allein (volle Leiste) gewinnt die Runde; daneben = halbe Leiste zurück.
 // Kuss + Richtung (halbe Leiste, nur Menschen mit Griffen): ▶ Flugkuss, ◀ Herz-Schild, ▼ Lippenstift-Falle, in der Luft Kussregen.
@@ -1345,7 +1366,7 @@ function trickSchritt(k, dt, gegner) {
     const g = gegner; treffe(k, g, dmg, 'schlag', tr, { x: g.x, y: art === 'aufprall' ? 0.25 : 1.6 });
     if (art === 'aufprall') { for (const s of [-1, 1]) effekt('💨', g.x + s * 0.5, 0.2, 0.7, 0.3, 0.7); wackeln = 0.35; } }
   for (const [i, [zt, richt, weite, dmg]] of (tr.beben || []).entries()) if (!T.gefeuert.has('b' + i) && ct >= zt && (!tr.staub || T.gelandet)) { T.gefeuert.add('b' + i);
-    const s = emoji('💨', 0.55); s.position.set(k.x + k.dir * richt * 0.35, 0.18, 1); wackeln = Math.max(wackeln, 0.25);
+    const s = emoji('💨', 0.55); s.position.set(k.x + k.dir * richt * 0.35, 0.18, 0.05); wackeln = Math.max(wackeln, 0.25);
     geschosse.push({ s, v: 5, dir: k.dir * richt, von: k, ziel: gegner, dmg, art: '💨', t: 0, zug: tr.id, boden: true, ende: weite / 5, tr });
     logE({ art: 'beben', von: k.seite, zug: tr.id }); }
   for (const [i, h] of (tr.kuss || []).entries()) if (h[0] === T.teil && !T.gefeuert.has('k' + i)) {
@@ -1354,12 +1375,12 @@ function trickSchritt(k, dt, gegner) {
   }
   for (const [i, g] of (tr.geschoss || []).entries()) if (g[0] === T.teil && ct >= g[1] && !T.gefeuert.has('g' + i)) {
     T.gefeuert.add('g' + i); if (!gegner) continue;
-    const s = emoji(g[2], g[2] === '🔥' ? 0.6 : tr.id === 'kussregen' ? 0.3 : 0.45); s.position.set(k.x + k.dir * 0.5, (g[4] ? 0.15 : 1.35) + k.y * 0.8, 1);
+    const s = emoji(g[2], g[2] === '🔥' ? 0.6 : tr.id === 'kussregen' ? 0.3 : 0.45); s.position.set(k.x + k.dir * 0.5, (g[4] ? 0.15 : 1.35) + k.y * 0.8, 0.05);
     const neuG = { s, v: g[4] ? 2.2 : 4, dir: k.dir, von: k, ziel: gegner, dmg: g[3], art: g[2], t: 0, zug: tr.id, tr, ende: g[5] ? g[5] / 4 : 0 };
     if (tr.id === 'flugkuss') Object.assign(neuG, { flugkuss: true, v: 3.2 });
-    if (tr.id === 'kussregen') { Object.assign(neuG, { regen: true, v: 1.9, vy: -2.3 }); s.position.set(k.x + k.dir * 0.25, 1.1 + k.y, 1); }
+    if (tr.id === 'kussregen') { Object.assign(neuG, { regen: true, v: 1.9, vy: -2.3 }); s.position.set(k.x + k.dir * 0.25, 1.1 + k.y, 0.05); }
     if (tr.id === 'falle') { for (const q of geschosse.filter(q => q.falle && q.von === k)) { scene.remove(q.s); geschosse.splice(geschosse.indexOf(q), 1); }   // nur eine Falle pro Figur
-      Object.assign(neuG, { falle: true, v: 0, ende: 10 }); s.position.set(Math.max(-3.2, Math.min(3.2, k.x + k.dir * 0.7)), 0.1, 1); }
+      Object.assign(neuG, { falle: true, v: 0, ende: 10 }); s.position.set(Math.max(-3.2, Math.min(3.2, k.x + k.dir * 0.7)), 0.1, 0.05); }
     geschosse.push(neuG);
     logE({ art: 'geschoss', von: k.seite, zug: tr.id, zeitSeitStart: +(spielZeit - T.start).toFixed(3) });
   }
@@ -1619,12 +1640,12 @@ function b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i
 function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); }
 const NETZ_EV = [];   // Ereignisse (Banner), bis sie verschickt sind
 function bannerText(art, wert) { return art === 'sieg' ? '⭐ ' + tierName(wert) + ' ⭐' : art === 'runde' ? T('b.round', { n: wert }) : T('b.go'); }
-function bannerNetz(art, wert, sek) { banner(bannerText(art, wert), sek); if (NETZ === 'host') NETZ_EV.push(['b', art, wert, sek]); }
+function bannerNetz(art, wert, sek) { if (art === 'go' && arena.losGeht) arena.losGeht(); banner(bannerText(art, wert), sek); if (NETZ === 'host') NETZ_EV.push(['b', art, wert, sek]); }
 function startBanner() { bannerNetz('runde', 1, 1.1); setTimeout(() => bannerNetz('go', 0, 0.8), 1100); }
 let netzZaehler = 0, netzGestartet = false;
 function blockZeigen() {   // Abwehr sichtbar: halb durchsichtiger Schild vor der Figur, solange sie blockt
   for (const k of FIG) { const an = istBlock(k); if (!k.schildS && !an) continue; k.schildS ??= emoji('🛡️', 0.55);
-    k.schildS.visible = an; if (an) { k.schildS.position.set(k.x + k.dir * 0.32, k.zustand === 'duck' ? 0.75 : 1.25, 1); k.schildS.material.opacity = 0.55; } }
+    k.schildS.visible = an; if (an) { k.schildS.position.set(k.x + k.dir * 0.32, k.zustand === 'duck' ? 0.75 : 1.25, 0.05); k.schildS.material.opacity = 0.55; } }
 }
 function netzStand() {   // Gastgeber: Bild-Stand packen
   const fig = FIG.map(k => { const kn = netzKnochen(k), q = new Int16Array(kn.length * 4);
@@ -1634,7 +1655,7 @@ function netzStand() {   // Gastgeber: Bild-Stand packen
       k.model.visible ? 1 : 0, r3(mundWert(k)), r3(w.flap || 0), r3(w.fold || 0), r3(k.y), b64(q.buffer), (ke => ke ? `${ke.stil}|${ke.glieder.join(',')}|${ke.leuchten ? 1 : 0}` : '')(komboEffektVon(k))]; });
   const fx = [...FIG.map(k => k.schildS).filter(Boolean), ...effekte.map(e => e.s), ...geschosse.map(g => g.s)].filter(s => s.visible !== false).slice(0, 40)
     .map(s => [s.userData.z || '💥', r3(s.position.x), r3(s.position.y), r3(s.scale.x), r3(s.material.opacity)]);
-  return { z: Math.round(performance.now()), f: fig, fx, w: r3(wackeln), hp: [Math.round(A.hp), Math.round(Bf.hp)], m: [Math.round(A.meter || 0), Math.round(Bf.meter || 0)], ab: [A.abdruck, Bf.abdruck], s: [SPIEL.siege.A, SPIEL.siege.B], ev: NETZ_EV.slice() };
+  return { z: Math.round(performance.now()), f: fig, fx, w: r3(wackeln), hp: [Math.round(A.hp), Math.round(Bf.hp)], m: [Math.round(A.meter || 0), Math.round(Bf.meter || 0)], ab: [A.abdruck, Bf.abdruck], s: [SPIEL.siege.A, SPIEL.siege.B], ev: NETZ_EV.slice(), ...(netzZaehler % 30 < 3 ? { ar: [ARENA_ID, SCHULNAME] } : {}) };   // Arena und Schulname des Gastgebers ab und zu mitschicken
 }
 function netzSenden() { if (NETZ !== 'host' || ++netzZaehler % 3) return;   // 20× pro Sekunde wie im 2D-Spiel (Serverkontingent)
   const m = netzStand(); let ok = false; try { ok = parent.__d3.snap(m); } catch (e) {} if (ok) NETZ_EV.length = 0; }
@@ -1664,8 +1685,9 @@ const NETZ_PUFFER = []; let netzVersatz = null;
 window.__netSnap = m => {
   const jetzt = performance.now(), v = jetzt - m.z; netzVersatz = netzVersatz == null ? v : Math.min(v, netzVersatz + 0.02 * (v - netzVersatz) + 0.5);   // Uhr des Gastgebers schätzen (kleinste Verzögerung, langsam nachgeführt)
   m.q = m.f.map(f => unb64(f[15])); NETZ_PUFFER.push(m); while (NETZ_PUFFER.length > 12) NETZ_PUFFER.shift();
-  for (const e of m.ev || []) { if (e[0] === 'b') banner(bannerText(e[1], e[2]), e[3]); if (e[0] === 't') { const k = figVon(e[3]); (e[1] === 's' ? stimme : ton)(e[2], { pan: k ? k.root.position.x / 3 : 0, hoehe: e[1] === 's' && k ? Math.max(0.6, Math.min(1.6, 1.12 / gr(k))) : 1, laut: e[4] }); } }
+  for (const e of m.ev || []) { if (e[0] === 'b') { if (e[1] === 'go' && arena.losGeht) arena.losGeht(); banner(bannerText(e[1], e[2]), e[3]); } if (e[0] === 't') { zuschauerReaktion(e[2]); const k = figVon(e[3]); (e[1] === 's' ? stimme : ton)(e[2], { pan: k ? k.root.position.x / 3 : 0, hoehe: e[1] === 's' && k ? Math.max(0.6, Math.min(1.6, 1.12 / gr(k))) : 1, laut: e[4] }); } }
   SPIEL.siege.A = m.s[0]; SPIEL.siege.B = m.s[1]; siegPunkte();
+  if (m.ar && !arenaWechselt && (m.ar[0] !== arena.id || m.ar[1] !== arena.schule)) arenaWechseln(m.ar[0], m.ar[1]);
 };
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), gastFx = [];
 function gastSchritt() {
@@ -1684,7 +1706,7 @@ function gastSchritt() {
     else { r.position.set(x, L(fa[1], fb[1]), L(fa[2], fb[2])); r.quaternion.copy(_qa); }
     { const kz = fb[16]; k.netKombo = kz ? { stil: kz.split('|')[0], glieder: kz.split('|')[1] ? kz.split('|')[1].split(',') : [], leuchten: kz.split('|')[2] === '1' } : null; }
     k.x = r.position.x; k.y = L(fa[14], fb[14]); k.model.visible = !!fb[10]; k.hp = b.hp[i]; k.meter = (b.m || [])[i] || 0; k.abdruck = (b.ab || [])[i] || null;
-    k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.22, 1); k.schatten.visible = k.model.visible;
+    k.schatten.position.x = k.x; const sch = 1 - k.y * 0.15; k.schatten.scale.set(sch, sch * 0.55, 1); k.schatten.visible = k.model.visible;
     k.root.updateMatrixWorld(true);
     k.netzMund = fb[11]; k.fw = { flap: L(fa[12], fb[12]), fold: L(fa[13], fb[13]) };
   });
@@ -1696,7 +1718,7 @@ function gastSchritt() {
   const fx = b.fx || [];
   while (gastFx.length > fx.length) scene.remove(gastFx.pop());
   fx.forEach((e, i) => { let s = gastFx[i]; if (!s || s.userData.z !== e[0]) { if (s) scene.remove(s); s = gastFx[i] = emoji(e[0], e[3]); }
-    s.position.set(SPIEGEL ? -e[1] : e[1], e[2], 1); if (e[0][0] === '@') s.scale.set(e[3], e[3] / 4, 1); else s.scale.setScalar(e[3]); s.material.opacity = e[4]; });
+    s.position.set(SPIEGEL ? -e[1] : e[1], e[2], 0.05); if (e[0][0] === '@') s.scale.set(e[3], e[3] / 4, 1); else s.scale.setScalar(e[3]); s.material.opacity = e[4]; });
   wackeln = b.w;
   if (SPIEGEL) { A.hpAnzeige = Bf.hp; Bf.hpAnzeige = A.hp; }
 }
@@ -1706,7 +1728,7 @@ if (SPIEGEL) {   // Anzeige tauschen: eigene Figur (B) links
 if (NETZ === 'gast') { try { parent.__d3.ein({ bereit: 1 }); } catch (e) {} }
 // ---------- Hauptschleife ----------
 const uhr = new THREE.Clock(); let spielZeit = 0, wackeln = 0, stopp = 0;
-function groesse() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); const halb = VIEW_H * w / h / 2; Object.assign(camera, { left: -halb, right: halb, top: VIEW_H - 0.45, bottom: -0.45, halb }); camera.updateProjectionMatrix(); }
+function groesse() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); kameraRahmen.neu = true; }
 addEventListener('resize', groesse); groesse();
 function schritt(festDt, ohneBild) {
   let roh = festDt ?? Math.min(0.05, uhr.getDelta()); if (stopp > 0 && NETZ !== 'gast') { stopp -= roh; roh *= 0.08; }   // Trefferpause: kurz fast stehen bleiben
@@ -1822,6 +1844,54 @@ function lebenOffsets(k, dt) {   // Winkel in Grad je Knochen und Höhe der Wurz
   if (window.__lebenExtra) for (const [b, v] of Object.entries(window.__lebenExtra)) add(b, ...v);   // Test: Achsen ausprobieren
   return { o, dy, zu, bein };
 }
+// ---------- Zuschauer (Phase 8b): vereinfachte Tier-Modelle mit eigenen Kleiderfarben, laden nach dem Kampfstart ----------
+const ZS = { liste: [], aufregung: 0.3, uuuh: 0, gen: 0 };
+function zuschauerReaktion(name) {   // Geräusch im Kampf → Zuschauer reagieren
+  if (name === 'sieg' || name === 'jubel') ZS.aufregung = 1; else if (name === 'wucht' || name === 'konter') ZS.aufregung = Math.max(ZS.aufregung, 0.75);
+  else if (name === 'schmatz') ZS.uuuh = 1; else if (name === 'faust' || name === 'tritt') ZS.aufregung = Math.max(ZS.aufregung, 0.5);
+}
+function zuschauerMaterial(map, u) {
+  const m = new THREE.MeshToonMaterial({ map, gradientMap: stufen }); m.userData.u = u;   // Toon wie die Arena: hell und flächig
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
+    sh.fragmentShader = 'uniform float uDreh; uniform vec3 uKleid; uniform float uMisch; uniform vec3 uFell;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float kleid = sampledDiffuseColor.a; vec3 c = pow(sampledDiffuseColor.rgb, vec3(0.8)) * diffuse * 1.08;   // etwas heller: Zuschauer stehen hinten im Schatten
+        float Y = dot(c, vec3(0.299, 0.587, 0.114)), I = dot(c, vec3(0.596, -0.274, -0.322)), Q = dot(c, vec3(0.211, -0.523, 0.312)), cs = cos(uDreh), sn = sin(uDreh);
+        float I2 = I * cs - Q * sn, Q2 = I * sn + Q * cs; vec3 gedreht = vec3(Y + 0.956 * I2 + 0.621 * Q2, Y - 0.272 * I2 - 0.647 * Q2, Y - 1.106 * I2 + 1.703 * Q2);
+        vec3 neu = mix(gedreht, uKleid * (0.3 + 1.2 * Y), uMisch); diffuseColor.rgb = mix(c * uFell, neu, kleid); diffuseColor.a = 1.0; }`); };
+  m.customProgramCacheKey = () => 'zuschauer'; m.userData.outlineParameters = { thickness: 0.0035 }; return m;
+}
+const ZS_FARBEN = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#ec407a', '#6d4c41', '#26a69a'];
+async function zuschauerLaden() {
+  const gen = ++ZS.gen; for (const z of ZS.liste) z.mesh.removeFromParent(); ZS.liste = [];
+  const plaetze = (arena.zuschauer || []).slice(0, PAR.has('wenig') ? 6 : 12); if (!plaetze.length || !ZUSCHAUER.length || PAR.has('foto') || PAR.has('sim')) return;
+  let saat = [...(TIER_A + TIER_B + arena.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;   // gleich auf beiden Geräten
+  const zf = () => { saat = (saat * 16807) % 2147483647; return (saat - 1) / 2147483646; };
+  const arten = [...ZUSCHAUER].sort(() => zf() - 0.5).slice(0, 4), geo = {}, tex = {};
+  for (const t of arten) { try { const g = await LADER.loadAsync('daten/zuschauer/' + t + '.glb'); if (gen !== ZS.gen) return; let m; g.scene.traverse(o => { if (o.isMesh && !m) m = o; });
+      const gg = m.geometry; gg.computeVertexNormals(); gg.computeBoundingBox(); g.scene.updateMatrixWorld(true);   // gepackt: die Knoten-Matrix (Skalierung, Versatz) gehört dazu
+      const bb = new THREE.Box3().setFromBufferAttribute(gg.attributes.position).applyMatrix4(m.matrixWorld);   /* ohne Morph-Ziele (Arme hoch) */ geo[t] = { gg, matrix: m.matrixWorld.clone(), h: bb.max.y - bb.min.y, unten: bb.min.y }; tex[t] = m.material.map; } catch (e) { console.warn('Zuschauer', t, e); } }
+  const da = arten.filter(t => geo[t]); if (!da.length) return;
+  for (const [x, z, ry, y0 = 0] of plaetze) {
+    const t = da[Math.floor(zf() * da.length)], u = { uDreh: { value: zf() * 6.283 }, uKleid: { value: new THREE.Color(ZS_FARBEN[Math.floor(zf() * ZS_FARBEN.length)]) }, uMisch: { value: 0.55 }, uFell: { value: new THREE.Color().setHSL(0, 0, 0.88 + zf() * 0.2) } };
+    const innen = new THREE.Mesh(geo[t].gg, zuschauerMaterial(tex[t], u)); innen.morphTargetInfluences = [0, 0];
+    innen.matrixAutoUpdate = false; innen.matrix.copy(geo[t].matrix); innen.matrix.premultiply(new THREE.Matrix4().makeTranslation(0, -geo[t].unten, 0));
+    const mesh = new THREE.Group(); mesh.add(innen); mesh.morphTargetInfluences = innen.morphTargetInfluences; mesh.material = innen.material;
+    const gr = 0.68 + zf() * 0.14; mesh.scale.setScalar(gr * 1.85 / Math.max(0.5, geo[t].h)); mesh.position.set(x, y0, z); mesh.rotation.y = ry || Math.atan2(-x, 6) * 0.6;
+    arena.gruppe.add(mesh); ZS.liste.push({ mesh, y0, ph: zf() * 6.28, f: 0.8 + zf() * 0.5, ruhig: zf() < 0.3 });
+  }
+}
+window.__zuschauerNeu = () => zuschauerLaden();
+window.__zsSetze = (i, x, y, z) => { const m = ZS.liste[i].mesh; m.position.set(x, y, z); ZS.liste[i].y0 = y; };
+window.__zsInfo = () => ZS.liste.map(z => { const b = new THREE.Box3().setFromObject(z.mesh); return [z.mesh.position.x.toFixed(1), z.mesh.position.z.toFixed(1), b.min.y.toFixed(2), b.max.y.toFixed(2)]; });
+function zuschauerSchritt(dt) {
+  if (!ZS.liste.length) return; const t = lebenZeit; ZS.aufregung += (0.3 - ZS.aufregung) * Math.min(1, dt * 0.6); ZS.uuuh = Math.max(0, ZS.uuuh - dt * 0.7);
+  for (const z of ZS.liste) { const a = z.ruhig ? ZS.aufregung * 0.5 : ZS.aufregung, w = Math.sin(t * 6 * z.f + z.ph);
+    z.mesh.position.y = z.y0 + Math.abs(w) * 0.09 * a * (a > 0.45 ? 1 : 0.3);
+    z.mesh.morphTargetInfluences[0] = Math.max(0, Math.min(1, (a - 0.35) * 1.6 + 0.25 * Math.sin(t * 3.1 * z.f + z.ph)));
+    z.mesh.morphTargetInfluences[1] = Math.max(0, 0.35 * Math.sin(t * 0.7 * z.f + z.ph * 2) - 0.1) * (1 - z.mesh.morphTargetInfluences[0]);
+    z.mesh.rotation.z = 0.04 * Math.sin(t * 1.3 * z.f + z.ph) + (ZS.uuuh > 0 ? 0.06 * ZS.uuuh : 0); z.mesh.rotation.x = -0.12 * ZS.uuuh; }
+}
+setTimeout(() => zuschauerLaden().catch(e => console.warn('Zuschauer', e)), 600);
 const LB_ALT = [];
 function beineVerschieben(k, bein, merke) {   // Hüfte nur verschieben (keine Drehung), Füsse bleiben am Platz, Knie beugen sich (IK)
   const B = k.B; if (!B.Hips || !B.LeftFoot || !B.RightFoot || (!bein.tief && !bein.seit && !bein.hebL && !bein.hebR)) return;
@@ -1853,6 +1923,8 @@ function lebenNachBild() { for (const [k, alt, y] of LB_ALT) { for (const [bo, q
 window.__lebenSetze = (wer, o) => Object.assign(lebenDaten(wer === 'A' ? A : Bf), o);
 window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B.Head.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
+window.__arenaInfo = () => ({ id: arena.id, schule: arena.schule, grenzen: [xMin, xMax], kinder: arena.gruppe.children.length, zuschauer: ZS.liste.length, farben: ZS.liste.map(z => +z.mesh.material.userData.u.uDreh.value.toFixed(2)) });
+window.__lebenZeitMessen = n => { const t = performance.now(); for (let i = 0; i < n; i++) { lebenVorBild(1 / 60); lebenNachBild(); } return (performance.now() - t) / n; };   // Test: ms pro Bild für beide Figuren
 window.__lider = () => MODELLE.map(([k, m]) => [k === A ? 'A' : 'B', !!m.lider, !!(m.lider && m.lider.visible)]);
 window.__lebenMessen = (wer = 'A') => {   // Test: Hüfte gedreht? Füsse verrutscht? Hüfte verschoben?
   const k = wer === 'A' ? A : Bf, wq = b => k.B[b].getWorldQuaternion(new THREE.Quaternion()), wp2 = b => k.B[b].getWorldPosition(new THREE.Vector3());
@@ -1888,7 +1960,7 @@ function leuchten(k, farbe) {   // Leuchten: weicher Schein in der Stilfarbe hin
   if (!k.aura) { k.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTex, transparent: true, depthWrite: false })); k.aura.material.userData.outlineParameters = { visible: false }; scene.add(k.aura); }
   k.aura.visible = !!farbe && k.model.visible; if (!farbe) return;
   k.aura.material.color.setRGB(...farbe); const p = 1 + 0.08 * Math.sin(spielZeit * 14), h = 2.3 * (k.ikS || 1);
-  k.aura.scale.set(1.9 * gr(k) * p, h * 1.15 * p, 1); k.aura.position.set(k.root.position.x, k.root.position.y + h * 0.5, -0.8); k.aura.material.opacity = 0.95;
+  k.aura.scale.set(1.9 * gr(k) * p, h * 1.15 * p, 1); k.aura.position.set(k.root.position.x, k.root.position.y + h * 0.5, -0.45); k.aura.material.opacity = 0.95;
 }
 function komboEffekte() {
   const jetzt = spielZeit;   // Spielzeit: Spur steht in der Trefferpause still
@@ -1906,7 +1978,7 @@ function komboEffekte() {
         if (!q) { pos.setXYZ(i * 2, 0, -99, 0); pos.setXYZ(i * 2 + 1, 0, -99, 0); continue; }
         let dx = (c ? c.x : q.x) - (a ? a.x : q.x), dy = (c ? c.y : q.y) - (a ? a.y : q.y); const L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
         const f = n > 1 ? Math.min(i, n - 1) / (n - 1) : 0, alt = 1 - (jetzt - q.t) / SPUR_ZEIT, w = 0.01 + 0.1 * Math.sin(f * Math.PI / 2) * alt, al = 0.95 * Math.pow(f, 1.1) * alt;
-        pos.setXYZ(i * 2, q.x + nx * w, q.y + ny * w, 1.5); pos.setXYZ(i * 2 + 1, q.x - nx * w, q.y - ny * w, 1.5);
+        pos.setXYZ(i * 2, q.x + nx * w, q.y + ny * w, 0.05); pos.setXYZ(i * 2 + 1, q.x - nx * w, q.y - ny * w, 0.05);
         const [r, g, bl] = sp.farbe.map(v => 0.75 + 0.25 * v);   // fast weiss, leicht in der Stilfarbe
         col.setXYZW(i * 2, r, g, bl, al); col.setXYZW(i * 2 + 1, r, g, bl, al * 0.8);
       }
@@ -1914,6 +1986,32 @@ function komboEffekte() {
     }
   }
 }
+// Kamera (Phase 8a): misst den freien Platz zwischen Lebensbalken oben und Knöpfen unten; beide Figuren mit Rand darin,
+// so nah wie möglich; Sprünge: geht mit nach oben. Blickt waagrecht, Ziel und Abstand gleiten weich nach.
+function kameraMessen() {
+  const H = innerHeight || 1, hud = document.getElementById('hud'), r = hud && hud.getBoundingClientRect();
+  kameraRahmen.oben = Math.min(0.4, Math.max(0.06, ((r && r.height ? r.bottom : 0.18 * H) + 6) / H));
+  const touch = document.body.classList.contains('touch'), pad = document.getElementById('pad'), rp = pad && pad.getBoundingClientRect();
+  kameraRahmen.unten = touch && rp && rp.height ? 0.06 : 0.035;   // Knöpfe sitzen in den Ecken, die Kämpfer meist in der Mitte: Füsse nur knapp über dem Rand
+  kameraRahmen.neu = false;
+}
+function kameraZiel() {
+  if (kameraRahmen.neu) kameraMessen();
+  const R = kameraRahmen, figs = FIG.filter(k => k.model.visible), x0 = Math.min(...figs.map(k => k.x)) - 0.95, x1 = Math.max(...figs.map(k => k.x)) + 0.95;
+  const oben = Math.max(...figs.map(k => k.y + 2.25 * (k.ikS || 1))) + 0.12, unten = -0.12;
+  const frei = 1 - R.oben - R.unten, tan = Math.tan(camera.fov * Math.PI / 360);
+  const hFrei = Math.max(oben - unten, (x1 - x0) / camera.aspect * frei, 3.45 * Math.max(...figs.map(k => k.ikS || 1)));   // nie näher: Figur etwa ein Viertel grösser als früher
+  const hVoll = hFrei / frei, d = hVoll / 2 / tan;
+  let cx = (x0 + x1) / 2; const [k0, k1] = arena.kamera || [-99, 99]; cx = Math.max(k0, Math.min(k1, cx));
+  return { x: cx, y: unten + hVoll * (0.5 - R.unten), d };   // Füsse unten im freien Band, darüber Platz für Sprünge
+}
+function kameraFuehren(dt) {
+  const z = kameraZiel(), R = kameraRahmen, f = R.start ? 1 : Math.min(1, dt * 3.5); R.start = false;
+  R.x += (z.x - R.x) * f; R.y += (z.y - R.y) * f; R.d += (z.d - R.d) * Math.min(1, f * 0.8);
+  const neig = 0.12;   // leicht von oben: etwas mehr Boden, mehr Tiefe
+  camera.position.set(R.x, R.y + R.d * Math.tan(neig), R.d); camera.lookAt(R.x, R.y, 0); camera.updateMatrixWorld(true);
+}
+window.__kameraRahmen = () => ({ ...kameraRahmen, oben: kameraRahmen.oben, unten: kameraRahmen.unten });
 function zeichne(dt) {   // Anzeige und Bild (Gast: eigene Figur links)
   komboEffekte();
   { const ich = SPIEGEL ? Bf : A, du = SPIEGEL ? A : Bf, mA = document.getElementById('mtA'), mB = document.getElementById('mtB'), bk = document.getElementById('bKiss');
@@ -1921,8 +2019,8 @@ function zeichne(dt) {   // Anzeige und Bild (Gast: eigene Figur links)
     bk.classList.toggle('ready', ich.meter >= 100); bk.classList.toggle('half', ich.meter >= 50 && ich.meter < 100); }
   abdruckZeigen();
   document.getElementById('hpA').style.width = (SPIEGEL ? Bf.hp : A.hp) + '%'; document.getElementById('hpB').style.width = (SPIEGEL ? A.hp : Bf.hp) + '%';
-  const mitte = (A.x + Bf.x) / 2, rand = BG_W / 2 - camera.halb; camera.position.x += (Math.max(-rand, Math.min(rand, mitte)) - camera.position.x) * Math.min(1, dt * 4);
-  wackeln = Math.max(0, wackeln - dt); camera.position.y = wackeln > 0 ? Math.sin(spielZeit * 70) * 0.04 * wackeln / 0.35 : 0;
+  kameraFuehren(dt); wackeln = Math.max(0, wackeln - dt); if (wackeln > 0) camera.position.y += Math.sin(spielZeit * 70) * 0.04 * wackeln / 0.35;
+  if (arena.update) arena.update(dt, { spielZeit, A, B: Bf, kamera: camera }); zuschauerSchritt(dt);
   lebenVorBild(dt); outline.render(scene, camera); lebenNachBild();
 }
 function loop() { if (!window.__halt) schritt(); requestAnimationFrame(loop); }
@@ -1943,6 +2041,19 @@ window.__export = () => { const r4 = a => Array.from(a, v => Math.round(v * 1e4)
 window.__probe = (pose, huefte = 1, wer = 'A') => { const k = wer === 'A' ? A : Bf; const c = baueClip(k, 'probe' + Math.random(), [[0, pose], [1, pose]], [[0, huefte], [1, huefte]], 1); k.trick = null; k.setze('trick'); k.mixer.stopAllAction(); k.laufend = null; k.spiele(c, 0, true, 0); k.laufend.time = 0.5; k.mixer.update(0); };
 window.__render = () => { for (const k of FIG) { k.root.position.set(k.x, k.y, 0); k.root.rotation.y = k.dir * (Math.PI / 2 - 0.4); k.root.updateMatrixWorld(true); } outline.render(scene, camera); };
 window.__P = P;
+window.__zuschauerBacken = (posen) => {   // Werkzeug (Phase 8b): Posen des Modells als Punktlisten für tests/kampf3d/zuschauer.py
+  const m = MODELLE.find(x => x[0] === A)[1], mesh = m.mesh, g = mesh.geometry, N = g.attributes.position.count, v = new THREE.Vector3();
+  const b64f = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const aus = { N, posen: [] };
+  for (const [n, t] of posen) {
+    const k = A; k.trick = null; k.setze('trick'); k.mixer.stopAllAction(); k.laufend = null; k.spiele(n === 'idle' ? EIGEN.stand : k.lib[n], 0, true, 0); k.laufend.time = t; k.mixer.update(0);
+    k.root.position.set(0, 0, 0); k.root.rotation.set(0, 0, 0); fuchsSchritt(0); k.root.updateMatrixWorld(true); mesh.skeleton.update();
+    const f = new Float32Array(N * 3); for (let i = 0; i < N; i++) { mesh.getVertexPosition(i, v); f[i * 3] = v.x; f[i * 3 + 1] = v.y; f[i * 3 + 2] = v.z; } aus.posen.push(b64f(f));
+  }
+  aus.uv = b64f(Float32Array.from(g.attributes.uv.array)); aus.index = b64f(Uint32Array.from(g.index.array)); aus.zone = b64f(Float32Array.from(m.ZONE));
+  const img = mesh.material.map.image, c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512); aus.bild = c.toDataURL('image/png');
+  aus.flipY = mesh.material.map.flipY; return aus;
+};
 window.__clip = (n, t) => { const k = A; k.trick = null; k.setze('trick'); k.mixer.stopAllAction(); k.laufend = null; k.spiele(k.lib[n], 0, true, 0); k.laufend.time = t; k.mixer.update(0); k.x = 0; k.y = 0; Bf.x = 9; return k.lib[n].duration; };
 window.__LISTE = LISTE.map(t => t.id);
 window.__zeige = id => { modus = 'vergleich'; vPause = 999; zeigeTrick(id); LOG.length = 0; PRUEF.length = 0; };
@@ -1950,7 +2061,7 @@ window.__lauf = n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); };
 window.__bild = () => schritt(0, false);
 // Fotostudio (Phase 6): Bilder der 3D-Modelle für die Menüs (tests/kampf3d/bilder.py). art: 'ganz' | 'kopf' | 'sieg'
 window.__foto = (art, groesse = 256) => {
-  if (!window.__fotoBereit) { window.__fotoBereit = true; bg.visible = false; Bf.model.visible = false; for (const k of FIG) k.schatten.visible = false;
+  if (!window.__fotoBereit) { window.__fotoBereit = true; arena.gruppe.visible = false; scene.background = null; scene.fog = null; Bf.model.visible = false; for (const k of FIG) k.schatten.visible = false;
     renderer.setClearColor(0x000000, 0); for (const id of ['hud', 'top', 'pad', 'btns', 'schritt', 'stile']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } }
   window.__halt = true; renderer.setSize(groesse, groesse, false);
   const n = art === 'sieg' && A.lib.sieg ? 'sieg' : 'stand'; window.__clip(n, art === 'sieg' ? Math.min(1.2, A.lib.sieg.duration * 0.5) : 0.4);
@@ -1962,22 +2073,16 @@ window.__foto = (art, groesse = 256) => {
   let cx, cy, h;
   if (art === 'kopf') { h = 0.95 * (A.ikS || 1); cx = kopf.x; cy = kopf.y + 0.12 * (A.ikS || 1); }
   else { h = Math.max(hoch, box.max.x - box.min.x + 0.6) * 1.08; cx = (box.min.x + box.max.x) / 2; cy = hoch / 2; }
-  const alt = { l: camera.left, r: camera.right, t: camera.top, b: camera.bottom, x: camera.position.x, y: camera.position.y };
-  camera.left = -h / 2; camera.right = h / 2; camera.top = h / 2; camera.bottom = -h / 2; camera.position.set(cx, cy, 30); camera.updateProjectionMatrix();
-  outline.render(scene, camera); const url = renderer.domElement.toDataURL('image/png');
-  Object.assign(camera, { left: alt.l, right: alt.r, top: alt.t, bottom: alt.b }); camera.position.set(alt.x, alt.y, 30); camera.updateProjectionMatrix();
-  return url;
+  const c = kamFoto; c.left = -h / 2; c.right = h / 2; c.top = h / 2; c.bottom = -h / 2; c.position.set(cx, cy, 30); c.updateProjectionMatrix();
+  outline.render(scene, c); return renderer.domElement.toDataURL('image/png');
 };
 window.__filmBild = (w = 240, h = 140, mitte, hoehe = 0) => {   // Phase 7: ein Bild für die Trick-Filme (beide Figuren, ohne Hof, durchsichtig)
-  if (!window.__filmBereit) { window.__filmBereit = true; bg.visible = false; renderer.setClearColor(0x000000, 0);
+  if (!window.__filmBereit) { window.__filmBereit = true; arena.gruppe.visible = false; scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0);
     for (const id of ['hud', 'top', 'pad', 'btns', 'schritt', 'stile']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } }
   renderer.setSize(w, h, false);
   const s = Math.max(A.ikS || 1, Bf.ikS || 1), H = 3.3 * s, W = H * w / h, cx = mitte ?? (A.root.position.x + Bf.root.position.x) / 2;
-  const alt = { l: camera.left, r: camera.right, t: camera.top, b: camera.bottom, x: camera.position.x, y: camera.position.y };
-  camera.left = -W / 2; camera.right = W / 2; camera.top = H / 2; camera.bottom = -H / 2; camera.position.set(cx, H / 2 - 0.25 * s + hoehe, 30); camera.updateProjectionMatrix();
-  outline.render(scene, camera); const url = renderer.domElement.toDataURL('image/png');
-  Object.assign(camera, { left: alt.l, right: alt.r, top: alt.t, bottom: alt.b }); camera.position.set(alt.x, alt.y, 30); camera.updateProjectionMatrix();
-  return url;
+  const c = kamFoto; c.left = -W / 2; c.right = W / 2; c.top = H / 2; c.bottom = -H / 2; c.position.set(cx, H / 2 - 0.25 * s + hoehe, 30); c.updateProjectionMatrix();
+  outline.render(scene, c); return renderer.domElement.toDataURL('image/png');
 };
 window.__luftZug = id => { const tr = TR[id]; if (!tr) return false; A.vy = SPRUNG_V; A.y = 0.001; A.setze('luft'); A.vx = 1.2; A.geplant = { id, in: id === 'hammer' ? 0.34 : 0.2 }; return true; };   // Filme: Zug in der Luft
 window.__runde = s => rundeVorbei(s === 'A' ? A : Bf); window.__spiel = SPIEL;

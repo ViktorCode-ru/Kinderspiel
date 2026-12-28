@@ -9,6 +9,7 @@ import { LANG, T, addTexts } from '../kampf/lang.js';
 import { diffT } from '../kampf/ki/ki.js';
 import * as TON from '../kampf/oberflaeche/ton.js';
 import { TIERE } from './tiere.js';
+import { ARENEN_LISTE, ARENA_STIL } from './arenen/werkzeug.js';
 import { kombosFuer, istFrei, neuFrei, tastenText, text } from './kombos.js';
 import { BILDER, bildUrl } from './bilder3d.js';
 import { FILME } from './daten/filme/liste.js';
@@ -39,18 +40,26 @@ function staerke(o) {
   const ki = kiStaerke(o.level || 1, S.mode, o.boss);
   return { dmgA: (p.dmgMul / 1.5).toFixed(3), dmgB: c.dmgMul.toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2), ki: ki.toFixed(3) };
 }
+// Arena (Phase 8): Lehrer im Lehrerzimmer, sonst am Ort des Gegners (Kampfstil); Endkampf auf dem Schulhof; zu zweit Zufall
+const schule = () => (save.school || '').trim().slice(0, 24) || T('school.default');
+function arenaFuer(o, c) {
+  if (o.title === 'final') return 'schulhof';
+  if (o.title === 'teacher' || (c && c.kind === 'teacher')) return 'lehrerzimmer';
+  return ARENA_STIL[(TIERE[o.opp] || {}).stil] || 'schulhof';
+}
+const zufallsArena = () => { const l = ARENEN_LISTE.filter(a => a !== 'lehrerzimmer'); return l[Math.floor(Math.random() * l.length)]; };
 // 1 gegen den Computer (20 Level, Kampagne)
 io.fight3d = o => {
   const stufe = S.mode === 'leicht' ? 'leicht' : S.mode === 'monster' ? 'schwer' : 'mittel';
   const [p, c] = G.f;   // Küsse wie im 2D-Spiel: Geschenk je Paar (Lehrer: Apfel/Stern), Kuss-Varianten nur mit Griffen
-  oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o),
+  oeffne({ tier: S.ch, gegner: o.opp, stufe, profil: S.profile || '', nameA: S.pname || '', ...staerke(o), arena: arenaFuer(o, c), schule: schule(),
     giftA: giftType(p, c), giftB: giftType(c, p), kvA: p.griffe.length ? 1 : 0, kvB: 0, ...(S.profile ? { sterne: totalStars(S.profile) } : {}) });
 };
 // Zu zweit: der Gastgeber rechnet (Figur links), der Gast zeigt gespiegelt
 io.vs3d = (me, them, role) => {
   const dmg = m => ({ leicht: 1.5, mittel: 1.3 }[m] || 1) / 1.3;
   const host = role === 'host' ? me : them, gast = role === 'host' ? them : me;
-  oeffne({ netz: role === 'host' ? 'host' : 'gast', tier: host.ch, gegner: gast.ch, nameA: host.name || '', nameB: gast.name || '',
+  oeffne({ netz: role === 'host' ? 'host' : 'gast', tier: host.ch, gegner: gast.ch, nameA: host.name || '', nameB: gast.name || '', ...(role === 'host' ? { arena: zufallsArena(), schule: schule() } : {}),
     dmgA: dmg(host.mode).toFixed(3), dmgB: dmg(gast.mode).toFixed(3), giftA: giftType({ ch: host.ch }, { ch: gast.ch }), giftB: giftType({ ch: gast.ch }, { ch: host.ch }), kvA: 1, kvB: 1 });
 };
 io.leave3d = schliesse;

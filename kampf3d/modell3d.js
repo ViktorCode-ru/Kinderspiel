@@ -234,13 +234,23 @@ export const MODELLE = {
   },
 };
 
+// Gepackte Modelle (meshopt, Phase 8a) haben verschachtelte oder ganzzahlige Werte: hier wieder in einfache Kommazahlen umwandeln.
+export function entpacken(g0) {
+  const g = new THREE.BufferGeometry();
+  for (const [n, a] of Object.entries(g0.attributes)) { const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent ? a.getComponent(i, c) : [a.getX, a.getY, a.getZ, a.getW][c].call(a, i);
+    g.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)); }
+  if (g0.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from(g0.index.array), 1));
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+}
 export function modellEinbauen(scene, k, fg, M) {
   const B = k.B, WP = b => b.getWorldPosition(new THREE.Vector3()), F = M.F;
   k.mixer.stopAllAction(); k.mixer.uncacheRoot(k.model); k.laufend = null;   // sonst setzt der Mixer später die X-Bot-Masse zurück
   k.root.position.set(0, 0, 0); k.root.rotation.set(0, 0, 0); k.root.updateMatrixWorld(true);
   const hipsAlt = B.Hips.position.clone(), kopfAlt = B.HeadTopEnd ? WP(B.HeadTopEnd).y : null;   // X-Bot: Hüfte und Scheitel vor dem Anpassen
   let fm = null; fg.scene.updateMatrixWorld(true); fg.scene.traverse(o => { if (o.isMesh && !fm) fm = o; });
-  const geo = fm.geometry.clone(); geo.applyMatrix4(fm.matrixWorld); geo.translate(-M.versatz[0], 0, -M.versatz[1]); geo.scale(F, F, F);
+  const geo = entpacken(fm.geometry); geo.applyMatrix4(fm.matrixWorld); geo.translate(-M.versatz[0], 0, -M.versatz[1]); geo.scale(F, F, F);
   const Z = {}; for (const [n, p] of Object.entries(M.Z)) Z[n] = V(...p).multiplyScalar(F);
   const KETTE = { LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd',
     LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1', RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd' };

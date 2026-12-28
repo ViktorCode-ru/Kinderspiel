@@ -63,6 +63,11 @@ async def zuzweit(b):
     melde(x1 < x0 - 0.1, f'Tasten des Gasts bewegen seine Figur beim Gastgeber ({x0:.2f} → {x1:.2f})')
     gx = await B.evaluate("[" + W + ".__v.A.x, " + W + ".__v.B.x]")
     melde(gx[1] < gx[0], f'Gast sieht gespiegelt: eigene Figur links ({gx})')
+    for _ in range(30):   # Arena (Phase 8): der Gast baut dieselbe Arena wie der Gastgeber
+        ah, ag = await A.evaluate(W + '.__arenaInfo()'), await B.evaluate(W + '.__arenaInfo()')
+        if ah['id'] == ag['id'] and ah['schule'] == ag['schule']: break
+        await B.wait_for_timeout(500)
+    melde(ah['id'] == ag['id'] and ah['schule'] == ag['schule'], f"Gast hat dieselbe Arena wie der Gastgeber ({ah['id']} / {ag['id']}, {ah['schule']})")
     gesehen = False   # Kombo-Effekte (Phase 5) kommen beim Gast an: Leuchtrand am Gastgeber-Kämpfer
     for z in ['heben', 'kranich', 'axtkick', 'flitzhagel', 'sturzflug', 'erdbeben', 'faechertritt', 'doppeltritt', 'luftwirbel', 'kitzeln']:
         await A.evaluate(W + f".__v.A.komboZeit = {{}}; {W}.__starte('A', '{z}')")

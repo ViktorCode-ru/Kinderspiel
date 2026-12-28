@@ -42,12 +42,9 @@ async def main():
                 erg.append(await pg.evaluate(f'[{V}.B.hp, Math.round({V}.B.x * 100), {V}.B.zustand]'))
             melde(erg[0][0] == erg[1][0] and erg[0][1] == erg[1][1], f'Kombo trifft gleich mit und ohne lebendige Bewegung {erg}')
             await pg.evaluate(f'{V}.setLeben(true)')
-            # Aufwand: 120 Bilder mit und ohne
-            zeiten = []
-            for leben in ('false', 'true', 'false', 'true'):
-                await pg.evaluate(f'{V}.setLeben({leben})'); zeiten.append(await pg.evaluate(f'(() => {{ const t = performance.now(); {V}.schritt(120); return performance.now() - t; }})()'))
-            aus, an = zeiten[0] + zeiten[2], zeiten[1] + zeiten[3]
-            melde(an < aus * 1.15 + 50, f'Kaum Mehraufwand ({aus:.0f} ms ohne, {an:.0f} ms mit)')
+            # Aufwand: Zusatz-Bewegungen beider Figuren pro Bild (Bildrate 60/s heisst 16 ms pro Bild)
+            await pg.evaluate(f'{V}.setLeben(true)'); ms = await pg.evaluate('window.__lebenZeitMessen(300)')
+            melde(ms < 1.0, f'Kaum Mehraufwand ({ms:.2f} ms pro Bild für beide Figuren)')
             # Stand wechseln und Blick zu den Zuschauern kommen vor
             await pg.evaluate(f"{V}.setLeben(true); {V}.A.x = -2; {V}.B.x = 2; window.__lebenSetze('A', {{ gewBei: 0, blickBei: 0 }})")
             vor = await pg.evaluate("window.__leben('A').gewZiel"); await pg.evaluate(f'{V}.schritt(20)')

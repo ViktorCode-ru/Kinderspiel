@@ -1,6 +1,10 @@
 // Neue Texte des 3D-Spiels, alle 5 Sprachen pro Zeile
 import { addTexts } from './lang.js';
 addTexts({
+  'd3.schule': { de: 'SCHULE', en: 'SCHOOL', fr: 'ÉCOLE', it: 'SCUOLA', ru: 'ШКОЛА' },
+  'd3.lehrerzimmer': { de: 'LEHRERZIMMER', en: 'STAFF ROOM', fr: 'SALLE DES PROFS', it: 'SALA PROFESSORI', ru: 'УЧИТЕЛЬСКАЯ' },
+  'd3.ringer': { de: 'RINGEN', en: 'WRESTLING', fr: 'LUTTE', it: 'LOTTA', ru: 'БОРЬБА' },
+  'd3.boxen': { de: 'KICKBOXEN', en: 'KICKBOXING', fr: 'KICK-BOXING', it: 'KICKBOXING', ru: 'КИКБОКСИНГ' },
   'w.konter': { de: 'KONTER!', en: 'COUNTER!', fr: 'CONTRE !', it: 'CONTRATTACCO!', ru: 'КОНТРУДАР!' },
   'd3.titel': { de: 'Pausenhof-Champions 3D', en: 'Playground Champions 3D', fr: 'Champions de la récré 3D', it: 'Campioni del cortile 3D', ru: 'Чемпионы перемены 3D' },
   'd3.spielen': { de: '▶ Spielen', en: '▶ Play', fr: '▶ Jouer', it: '▶ Gioca', ru: '▶ Играть' },

@@ -54,3 +54,18 @@ Jedes Modell in `modell3d.js` braucht `augen: { l: [x, y], r: [x, y], b, h, lid:
 Ablesen: Server starten, `kampf3d/werkzeug/augen.html` öffnen und in der Konsole `bild('<name>_hy.glb')` aufrufen; das Bild
 zeigt den Kopf von vorne mit Raster. `pruefe(name, augen)` zeichnet die Augen-Ellipsen zur Kontrolle ein.
 `tests/kampf3d/leben.py` prüft, dass jedes Modell Augen-Masse hat.
+
+## Neue Arena
+
+Jede Arena ist eine Datei in `arenen/` mit `export function baue(W)`. `W` ist das Werkzeug aus `arenen/werkzeug.js`
+(Kisten, Zylinder, Kugeln, Böden, Wände, Schilder, Bäume, Bänke, Zäune, `vorn()` für Dinge nah an der Kamera,
+`zuschauerPlaetze()`), alles im Toon-Look, ohne Dateien. Die Kämpfer stehen auf y = 0, z = 0; hinten ist z negativ.
+`baue` gibt zurück: `grenzen` (Kampfgrenzen links/rechts), `kamera` (wie weit die Kamera seitlich fahren darf), `himmel`,
+`nebel`, `zuschauer` (Liste `[x, z, Drehung, Höhe]`) und optional `update(dt, info)` und `losGeht()` (beim ersten «Los!»).
+Dann den Namen in `ARENEN_LISTE` eintragen (und bei Bedarf in `ARENA_STIL`). `tests/kampf3d/arenen.py` prüft jede Arena.
+
+## Zuschauer
+
+Die Zuschauer sind vereinfachte Tier-Modelle (`daten/zuschauer/`) mit zwei Jubel-Posen und einer Kleider-Maske für
+zufällige Farben. Neues Modell oder geänderte Figur: Server starten, dann `python3 tests/kampf3d/zuschauer.py [tier …]`
+(braucht `gltf-transform` aus npm). Masken-Vorschau in `/tmp/zuschauer/`.
