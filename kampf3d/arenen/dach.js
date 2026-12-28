@@ -7,6 +7,25 @@ export function baue(W) {
   dachBox.position.set(0, -7, (D0 + D1) / 2); W.gruppe.add(dachBox);
   box(DX * 2 + 0.3, 0.45, 0.3, '#7e3d8f', 0, 0, D0 - 0.05);   // Brüstung hinten
   for (const sx of [-1, 1]) box(0.3, 0.45, D1 - D0, '#7e3d8f', sx * DX, 0, (D0 + D1) / 2);
+  // Rand rundherum: Brüstung hinten und an den Seiten mit hellen Abdecksteinen, vorne eine niedrige Kante mit Regenrinne
+  for (let x = -DX; x < DX; x += 1.0) box(0.98, 0.08, 0.42, '#d9d2c5', x + 0.5, 0.45, D0 - 0.05);
+  for (const sx of [-1, 1]) for (let z = D0; z < D1; z += 1.0) box(0.42, 0.08, 0.98, '#d9d2c5', sx * DX, 0.45, z + 0.5);
+  box(DX * 2, 0.16, 0.22, '#9e9e9e', 0, 0, D1 - 0.08); box(DX * 2 + 0.2, 0.12, 0.2, '#78909c', 0, -0.18, D1 + 0.12);
+  for (const x of [-DX + 0.25, DX - 0.25]) zyl(0.07, 0.07, 3, '#78909c', x, -3.1, D1 + 0.18, { seg: 8 });
+  // Blitzableiter-Draht auf der Brüstung, Abläufe, Kies, Steinchen, Moos, Pfützen, Grasbüschel mit Löwenzahn
+  for (let x = -DX + 0.5; x < DX; x += 1.5) box(0.03, 0.18, 0.03, '#90a4ae', x, 0.53, D0 - 0.05); box(DX * 2 - 1, 0.025, 0.025, '#90a4ae', 0, 0.7, D0 - 0.05);
+  for (const [x, z] of [[-8.3, -2.9], [8.3, -2.9], [-8.3, 1.9], [8.3, 1.9]]) { zyl(0.17, 0.17, 0.04, '#546e7a', x, 0, z, { seg: 12 }); zyl(0.12, 0.12, 0.05, '#37474f', x, 0, z, { seg: 12 }); }
+  W.steinchen(420, -DX + 0.3, DX - 0.3, D0 + 0.2, D1 - 0.25, ['#9e9e9e', '#bdbdbd', '#8a8a8a', '#c7b9a6', '#a1887f'], [0.02, 0.055]);
+  W.steinchen(26, -DX + 0.3, DX - 0.3, D0 + 0.2, D1 - 0.25, ['#8d8d8d', '#b0a69a'], [0.07, 0.12]);
+  W.flecken([...W.randStellen(9, -DX + 0.5, DX - 0.5, D0 + 0.25, 0.1), [-DX + 0.35, -1.2], [DX - 0.35, 0.4], [-DX + 0.4, 1.6]], '#7c9a3c', [0.18, 0.4], { deck: 0.7 });
+  W.flecken([[-7.6, 1.6], [7.2, -2.4]], '#90a8c0', [0.35, 0.55], { deck: 0.5 });
+  W.gras([...W.randStellen(24, -DX + 0.4, DX - 0.4, D0 + 0.12, 0.05), ...W.randStellen(5, D0 + 0.4, D1 - 0.5, 0).map(([z]) => [-DX + 0.3, z]), ...W.randStellen(5, D0 + 0.4, D1 - 0.5, 0).map(([z]) => [DX - 0.3, z]), [-3.9, -2.5], [2.3, -2.55], [5.2, -2.1]],
+    { blumen: ['#fdd835', '#ffffff'] });
+  // Liegengebliebenes: Ball, Frisbee, Eimer; ein Vogel auf der Brüstung; Solarmodule hinten rechts
+  kugel(0.13, '#e53935', -7.4, 0.13, -2.7); kugel(0.06, '#cddc39', 6.9, 0.06, 1.3); zyl(0.17, 0.17, 0.03, '#29b6f6', 3.8, 0, 1.2, { seg: 16 });
+  { const g = teil(-5.0, 0, -2.9); zyl(0.16, 0.12, 0.3, '#fb8c00', 0, 0, 0, { in: g, seg: 12 }); }
+  { const v = teil(1.2, 0.53, D0 - 0.05); kugel(0.09, '#5d4037', 0, 0.09, 0, { in: v }); kugel(0.06, '#5d4037', 0.08, 0.17, 0, { in: v }); box(0.05, 0.02, 0.02, '#ffa000', 0.14, 0.17, 0, { in: v }); }
+  for (let i = 0; i < 3; i++) { const g = teil(3.6 + i * 1.15, 0, -1.9); box(1.05, 0.04, 0.7, '#1a237e', 0, 0.42, 0, { in: g, rx: -0.45 }); box(0.05, 0.42, 0.05, '#90a4ae', 0, 0, 0.2, { in: g }); }
   // Dachaufbauten
   { const g = teil(-6.8, 0, -2.4); box(1.6, 2.2, 1.4, '#d7b36a', 0, 0, 0, { in: g }); box(0.8, 1.6, 0.05, '#6b3f2a', 0, 0, 0.72, { in: g }); box(1.8, 0.15, 1.6, '#7e3d8f', 0, 2.2, 0, { in: g }); }
   for (const [x, z] of [[-3.6, -2.7], [2.6, -2.8]]) { zyl(0.28, 0.28, 0.9, '#b0bec5', x, 0, z); zyl(0.35, 0.28, 0.25, '#90a4ae', x, 0.9, z); }
@@ -21,7 +40,7 @@ export function baue(W) {
   const wolken = []; for (let i = 0; i < 12; i++) wolken.push([wolke(zw(-50, 50), zw(5, 14), zw(-70, -20), zw(2, 4)), zw(0.2, 0.6)]);
   const voegel = []; for (let i = 0; i < 6; i++) { const g = teil(zw(-20, 20), zw(5, 8), zw(-20, -10)); for (const s of [-1, 1]) box(0.5, 0.05, 0.05, '#263238', s * 0.22, 0, 0, { in: g, rz: s * 0.4 }); voegel.push([g, zw(1, 2.2), zw(0, 6)]); }
   vorn(zyl(0.1, 0.1, 0.55, '#78909c', -5.2, 0, 2.0, { seg: 8 })); vorn(box(0.6, 0.3, 0.4, '#8d6e63', 5.4, 0, 2.1));
-  const zuschauer = W.zuschauerPlaetze(8, -7.5, 7.5, -2.2, -3.0, 1.4);
+  const zuschauer = W.zuschauerPlaetze(6, -7.5, 7.5, -2.7, -3.05, 1.8);
   return { grenzen: [-5.0, 5.0], kamera: [-3.2, 3.2], himmel: '#8fd0ff', nebel: [35, 120], zuschauer,
     update(dt, info) { const t = info.spielZeit;
       for (const [g, v] of wolken) { g.position.x += v * dt; if (g.position.x > 60) g.position.x = -60; }

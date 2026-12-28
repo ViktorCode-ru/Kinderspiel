@@ -26,6 +26,14 @@ export function baue(W) {
   for (const [x, z] of [[-11, -2], [11, -2.4]]) zyl(0.02, 0.18, 0.4, '#ff7043', x, 0, z, { seg: 12 });
   // Deckenlampen
   for (let i = -2; i <= 2; i++) { box(2.5, 0.12, 0.5, '#eceff1', i * 5, 9, -4); }
+  // Mattenstapel, Handtücher, Trinkflaschen, Anzeigetafel, Wimpelkette, Uhr, Springseil
+  for (let i = 0; i < 5; i++) box(2.0, 0.12, 1.2, i % 2 ? '#1e5fb4' : '#c62828', -11.2, i * 0.12, -5.6, { ry: 0.05 * i });
+  for (const [x, f] of [[-5.6, '#ffeb3b'], [-1.8, '#4fc3f7'], [2.9, '#f48fb1'], [6.0, '#a5d6a7']]) { box(0.5, 0.04, 0.3, f, x, 0.46, -4.6); zyl(0.04, 0.04, 0.22, '#29b6f6', x + 0.5, 0.46, -4.55, { seg: 8 }); }
+  W.wandBild(3.2, 1.4, 6.5, 4.2, -8.9, (g, w, h) => { g.fillStyle = '#212121'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5252'; g.font = 'bold 70px monospace'; g.textAlign = 'center'; g.fillText('3 : 2', w / 2, h * 0.62); g.fillStyle = '#ffd54f'; g.font = 'bold 26px sans-serif'; g.fillText('HEIM          GAST', w / 2, h * 0.22); }, { px: 384 });
+  W.wandBild(1.0, 1.0, -6.5, 5.0, -8.9, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, w * 0.46, 0, 7); g.fill(); g.strokeStyle = '#263238'; g.lineWidth = 9; g.stroke(); g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2, h * 0.22); g.moveTo(w / 2, h / 2); g.lineTo(w * 0.3, h * 0.6); g.stroke(); }, { transparent: true });
+  for (let i = 0; i < 18; i++) { const x = -9 + i * 1.06; box(0.35, 0.4, 0.02, ['#e53935', '#fdd835', '#1e88e5', '#43a047'][i % 4], x, 5.6 - Math.sin(i / 17 * Math.PI) * 0.5, -8.8, { rz: 0 }); }
+  W.bodenBild(1.2, 0.8, 4.2, 1.2, (g, w, h) => { g.strokeStyle = '#ff7043'; g.lineWidth = 8; g.beginPath(); g.moveTo(10, h * 0.5); g.bezierCurveTo(w * 0.3, 0, w * 0.6, h, w - 10, h * 0.4); g.stroke(); }, 256, 0.02);
+  W.flecken(W.zufallsStellen(8, -6, 6, -4, 2.8), '#174d94', [0.2, 0.45], { deck: 0.35, y: 0.012 });
   vorn(kugel(0.3, '#8d6e63', -5.5, 0.3, 2.7)); vorn(box(0.9, 0.12, 0.6, '#1e5fb4', 4.8, 0, 2.6));
   const zuschauer = W.zuschauerPlaetze(9, -8, 8, -4.1, -5.2);
   return { grenzen: [-5.2, 5.2], kamera: [-3.4, 3.4], himmel: '#f1e7d0', nebel: [24, 60], zuschauer,

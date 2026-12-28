@@ -22,6 +22,15 @@ export function baue(W) {
   for (let i = -2; i <= 2; i++) { kugel(0.35, '#fff9c4', i * 4.2, 7.5, -2); zyl(0.05, 0.05, 2.5, '#263238', i * 4.2, 7.7, -2, { seg: 6 }); }
   // Spot auf den Ring
   const spot = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false })); spot.rotation.x = -Math.PI / 2; spot.position.set(0, 0.012, -0.7); spot.material.userData.outlineParameters = { visible: false }; W.gruppe.add(spot);
+  // Ecken: Hocker und Eimer, Handtücher über den Seilen, Schulname auf der Ringschürze, Stufen, Handschuhe, Plakate, Birnenball
+  for (const [x, f] of [[-RX - 0.6, '#e53935'], [RX + 0.6, '#1e88e5']]) { box(0.45, 0.05, 0.45, f, x, UNTEN + 0.55, RZ0 + 0.4); for (const [a, b] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) box(0.04, 0.55, 0.04, '#90a4ae', x + a, UNTEN, RZ0 + 0.4 + b);
+    zyl(0.17, 0.14, 0.32, '#cfd8dc', x, UNTEN, RZ0 + 1.1, { seg: 12 }); box(0.5, 0.35, 0.03, '#fafafa', x * 0.985, 1.1, RZ0, { rz: 0.1 }); }
+  { const s = W.schild(W.schulname, 3.6, 0.4, { grund: '#0d47a1', rand: '#0d47a1', schrift: '#ffffff', gross: 0.7 }); s.position.set(0, UNTEN * 0.5, RZ1 + 0.31); W.gruppe.add(s); }
+  for (let i = 0; i < 3; i++) box(0.9, 0.12, 0.3, '#78909c', -RX - 0.2 + 0.0, UNTEN + i * 0.3, RZ1 + 0.8 - i * 0.3);
+  for (const [x, f] of [[-9.5, '#e53935'], [-8.9, '#1e88e5'], [9.2, '#e53935']]) { kugel(0.16, f, x, 2.1, -9.7); box(0.06, 0.25, 0.06, '#5d4037', x, 2.2, -9.8); }
+  for (const [x, t, f] of [[-6.5, 'TRAIN', '#ffd54f'], [6.5, 'FIGHT!', '#ff7043']]) W.wandBild(1.8, 2.4, x, 2.6, -9.9, (g, w, h) => { g.fillStyle = '#263238'; g.fillRect(0, 0, w, h); g.fillStyle = f; g.fillRect(14, 14, w - 28, h * 0.55); g.fillStyle = '#263238'; g.beginPath(); g.arc(w / 2, h * 0.32, w * 0.18, 0, 7); g.fill(); g.fillStyle = f; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.fillText(t, w / 2, h * 0.84); });
+  { const g = teil(10.5, 0, -4.5); box(0.6, 0.1, 0.6, '#5d4037', 0, 2.4, 0, { in: g }); kugel(0.2, '#c62828', 0, 2.1, 0, { in: g }); zyl(0.02, 0.02, 0.25, '#37474f', 0, 2.2, 0, { in: g, seg: 6 }); }
+  W.flecken(W.zufallsStellen(6, -3.6, 3.6, RZ0 + 0.4, RZ1 - 0.4), '#bfb7a6', [0.15, 0.35], { deck: 0.3, y: 0.002 });
   vorn(zyl(0.12, 0.12, 0.5, '#ffca28', -6.5, UNTEN, 3.4)); vorn(box(0.7, 0.35, 0.4, '#d32f2f', 6.2, UNTEN, 3.2));
   // Zuschauer unten in der Halle hinter dem Ring
   const zuschauer = W.zuschauerPlaetze(12, -8, 8, -4.6, -6.0).map(([x, z, r]) => [x, z, r, UNTEN]);

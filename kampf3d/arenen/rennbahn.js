@@ -22,6 +22,13 @@ export function baue(W) {
   const sch = schild(W.schulname, 6, 1.1, { grund: '#fdd835', rand: '#f9a825', schrift: '#1a237e' }); sch.position.set(0, 3.7, zT + 0.25); W.gruppe.add(sch);
   for (const [x, f] of [[-14, '#e53935'], [-16.5, '#fdd835'], [14, '#1e88e5'], [16.5, '#43a047']]) { zyl(0.04, 0.04, 4, '#cfd8dc', x, 0, -6, { seg: 6 }); box(0.9, 0.55, 0.02, f, x + 0.45, 3.3, -6); }
   for (const [x, z, s] of [[-24, -14, 1.6], [-19, -16, 1.4], [20, -15, 1.7], [26, -13, 1.5], [-30, -22, 2.2], [32, -24, 2.2]]) W.baum(x, z, s);
+  // Bahnnummern, Hütchen, Trinkflaschen, Gras am Bahnrand, Anzeigetafel, Rechen an der Sprunggrube
+  [2.1, 0.35, -1.4, -2.8, -4.2].forEach((z, i) => W.bodenBild(0.6, 0.6, -14.5, z, (g, w, h) => { g.fillStyle = '#ffffff'; g.font = 'bold 96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, w / 2, h / 2); }, 128));
+  for (const [x, z] of [[-8.5, -5.3], [-7.2, -5.3], [7.8, -5.3], [9.1, -5.3], [12, 2.95]]) zyl(0.02, 0.13, 0.32, '#ff6f00', x, 0, z, { seg: 10 });
+  for (const [x, f] of [[-10.2, '#29b6f6'], [-9.9, '#ef5350'], [10.4, '#66bb6a']]) zyl(0.04, 0.04, 0.22, f, x, 0, -5.55, { seg: 8 });
+  W.gras([...W.randStellen(50, -24, 24, -5.75, 0.08), ...W.randStellen(40, -24, 24, 2.95, 0.06)], { hoch: 0.2 });
+  W.wandBild(3.6, 1.3, 0, 5.0, zT - 3.3, (g, w, h) => { g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, w, h); g.fillStyle = '#76ff03'; g.font = 'bold 64px monospace'; g.textAlign = 'center'; g.fillText('00:12.4', w / 2, h * 0.68); }, { px: 384 });
+  box(0.05, 1.4, 0.05, '#8d6e63', -10.5, 0, -7.1, { rz: 1.2 }); box(0.6, 0.06, 0.1, '#8d6e63', -11.1, 0.05, -7.1);
   vorn(box(0.5, 0.4, 0.4, '#3949ab', -4.8, 0, 3.0)); vorn(zyl(0.13, 0.13, 0.7, '#ffffff', 6, 0, 3.2, { seg: 10 }));
   // Zuschauer: auf der Tribüne (sitzen höher) und am Rand der Bahn
   const zuschauer = [];

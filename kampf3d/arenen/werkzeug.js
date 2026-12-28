@@ -76,5 +76,51 @@ export function arenaWerkzeug(THREE, gruppe, opt) {
     const l = []; for (let i = 0; i < n; i++) { let x = x0 + (x1 - x0) * (i + 0.15 + 0.7 * zufall()) / n; if (Math.abs(x) < luecke) x = Math.sign(x || 1) * (luecke + zufall() * 0.6); l.push([x, zw(z0, z1), 0]); }
     return l;
   }
-  return { THREE, gruppe, toon, zuschauerPlaetze, box, zyl, kugel, ring, ebene, wand, textur, bildMat, schild, teil, baum, bank, zaun, vorn, vorneAktualisieren, zufall, zw, schulname: opt.schulname, text: k => (opt.T ? opt.T(k) : k), opt };
+  // Kleinkram in Mengen (Steinchen, Gras, Laub …): viele kleine Teile werden zu einem Körper zusammengefügt, damit es schnell bleibt
+  function sammel(farbe, o = {}) {
+    const liste = [], _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+    return {
+      add(geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+        _m.compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+        const g = (geo.index ? geo.toNonIndexed() : geo.clone()); for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+        g.applyMatrix4(_m); liste.push(g);
+      },
+      fertig() { if (!liste.length || !opt.merge) return null; const m = new THREE.Mesh(opt.merge(liste), o.mat || toon(farbe, o.umriss === false ? { umriss: false } : {}));
+        if (o.umriss === false) m.material.userData.outlineParameters = { visible: false }; (o.in || gruppe).add(m); return m; },
+    };
+  }
+  const GEO = { stein: new THREE.DodecahedronGeometry(1, 0), halm: new THREE.ConeGeometry(1, 1, 4, 1), kugel: new THREE.SphereGeometry(1, 8, 6), blatt: new THREE.PlaneGeometry(1, 1), scheibe: new THREE.CircleGeometry(1, 14) };
+  GEO.halm.translate(0, 0.5, 0); GEO.blatt.rotateX(-Math.PI / 2); GEO.scheibe.rotateX(-Math.PI / 2);
+  // Steinchen: n Stück in einem Rechteck (x0..x1, z0..z1), flach liegend, mehrere Grautöne
+  function steinchen(n, x0, x1, z0, z1, farben = ['#9e9e9e', '#bdbdbd', '#8d8d8d', '#c7b9a6'], gr = [0.025, 0.07], y = 0) {
+    const s = farben.map(f => sammel(f)); for (let i = 0; i < n; i++) { const r = zw(gr[0], gr[1]); s[i % s.length].add(GEO.stein, zw(x0, x1), y + r * 0.25, zw(z0, z1), zw(0, 3), zw(0, 3), 0, r, r * 0.55, r * zw(0.8, 1.2)); }
+    s.forEach(x => x.fertig());
+  }
+  // Grasbüschel an Stellen [x, z] (oder zufällig im Rechteck), Halme leicht geneigt
+  function gras(stellen, o = {}) {
+    const s = (o.farben || ['#7cb342', '#689f38', '#9ccc65']).map(f => sammel(f, { umriss: false }));
+    stellen.forEach(([x, z], j) => { const n = o.halme || 7, h = o.hoch || 0.22; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + zw(0, 0.6);
+      s[(i + j) % s.length].add(GEO.halm, x + Math.cos(a) * 0.03, o.y || 0, z + Math.sin(a) * 0.03, Math.sin(a) * zw(0.15, 0.5), 0, -Math.cos(a) * zw(0.15, 0.5), zw(0.012, 0.02), h * zw(0.55, 1.1), zw(0.012, 0.02)); } });
+    s.forEach(x => x.fertig());
+    if (o.blumen) { const b = o.blumen.map(f => sammel(f)), st = sammel('#558b2f', { umriss: false }); stellen.forEach(([x, z], j) => { if (zufall() < 0.4) { const yy = (o.hoch || 0.22) * zw(0.9, 1.3); st.add(GEO.halm, x, o.y || 0, z, 0, 0, 0, 0.008, yy, 0.008); b[j % b.length].add(GEO.kugel, x, (o.y || 0) + yy, z, 0, 0, 0, 0.035); } }); b.forEach(x => x.fertig()); st.fertig(); }
+  }
+  const zufallsStellen = (n, x0, x1, z0, z1) => Array.from({ length: n }, () => [zw(x0, x1), zw(z0, z1)]);
+  const randStellen = (n, x0, x1, z, streu = 0.08) => Array.from({ length: n }, (_, i) => [x0 + (x1 - x0) * (i + zufall()) / n, z + zw(-streu, streu)]);
+  function flecken(stellen, farbe, gr = [0.2, 0.5], o = {}) {   // flache Flecken: Moos, Pfützen, Ölflecken
+    const m = o.mat || new THREE.MeshBasicMaterial({ color: new THREE.Color(farbe), transparent: true, opacity: o.deck ?? 0.55, depthWrite: false }); m.userData.outlineParameters = { visible: false };
+    const s = sammel(null, { mat: m, umriss: false }); for (const [x, z] of stellen) { const r = zw(gr[0], gr[1]); s.add(GEO.scheibe, x, (o.y || 0) + 0.004, z, 0, zw(0, 3), 0, r, 1, r * zw(0.5, 0.9)); } const me = s.fertig(); if (me) me.renderOrder = 2; return me;
+  }
+  function laub(stellen, farben = ['#e65100', '#f9a825', '#bf360c', '#ffb300'], y = 0) {
+    const s = farben.map(f => sammel(f, { umriss: false, mat: Object.assign(toon(f, { umriss: false, side: THREE.DoubleSide, neu: true })) }));
+    stellen.forEach(([x, z], i) => s[i % s.length].add(GEO.blatt, x, y + 0.006 + zufall() * 0.004, z, 0, zw(0, 6), 0, zw(0.08, 0.14), 1, zw(0.05, 0.09))); s.forEach(x => x.fertig());
+  }
+  function bodenBild(w, d, x, z, malen, px = 512, y = 0.005) {   // Kreidezeichnungen, Markierungen, Risse: durchsichtiges Bild auf dem Boden
+    const t = textur(px, Math.round(px * d / w), malen); const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }); m.userData.outlineParameters = { visible: false };
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.renderOrder = 3; gruppe.add(p); return p;
+  }
+  function wandBild(w, h, x, y, z, malen, o = {}) {   // Plakat, Uhr, Schild an der Wand
+    const t = textur(o.px || 256, Math.round((o.px || 256) * h / w), malen); const m = bildMat(t, { umriss: false, transparent: !!o.transparent });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); if (o.ry) p.rotation.y = o.ry; gruppe.add(p); return p;
+  }
+  return { THREE, gruppe, toon, zuschauerPlaetze, sammel, GEO, steinchen, gras, zufallsStellen, randStellen, flecken, laub, bodenBild, wandBild, box, zyl, kugel, ring, ebene, wand, textur, bildMat, schild, teil, baum, bank, zaun, vorn, vorneAktualisieren, zufall, zw, schulname: opt.schulname, text: k => (opt.T ? opt.T(k) : k), opt };
 }

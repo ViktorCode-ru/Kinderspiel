@@ -147,6 +147,7 @@ import { KOMBOS, waehle, tastenText } from './kombos.js';
 import { ton, stimme, tonStart, tonInfo } from './toene.js';
 import { modellEinbauen, MODELLE as MODELL_MASSE } from './modell3d.js';
 import { ARENEN_LISTE, arenaWerkzeug } from './arenen/werkzeug.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ZUSCHAUER } from './daten/zuschauer/liste.js';
 document.getElementById('laden').textContent = T('d3.laden'); document.getElementById('schritt').textContent = ''; document.documentElement.lang = LANG;
 
@@ -224,7 +225,7 @@ const SCHULNAME = (PAR.get('schule') || '').slice(0, 24) || T('d3.schule');
 let arena = await arenaBauen(ARENA_ID);
 async function arenaBauen(id, schule = SCHULNAME) {
   const mod = await import('./arenen/' + id + '.js'), gruppe = new THREE.Group(); scene.add(gruppe);
-  const a = mod.baue(arenaWerkzeug(THREE, gruppe, { schulname: schule, stufen, T }));
+  const a = mod.baue(arenaWerkzeug(THREE, gruppe, { schulname: schule, stufen, T, merge: mergeGeometries }));
   a.id = id; a.schule = schule; a.gruppe = gruppe; scene.background = new THREE.Color(a.himmel || '#a9dcff'); scene.fog = a.nebel ? new THREE.Fog(a.himmel || '#a9dcff', a.nebel[0], a.nebel[1]) : null;
   return a;
 }
@@ -1921,6 +1922,7 @@ function lebenVorBild(dt) {
 }
 function lebenNachBild() { for (const [k, alt, y] of LB_ALT) { for (const [bo, q, pos] of alt) { bo.quaternion.copy(q); bo.position.copy(pos); } k.root.position.y = y; k.root.updateMatrixWorld(true); } LB_ALT.length = 0; }
 window.__lebenSetze = (wer, o) => Object.assign(lebenDaten(wer === 'A' ? A : Bf), o);
+window.__knochenPunkt = (wer, b) => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B[b].matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B.Head.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
 window.__arenaInfo = () => ({ id: arena.id, schule: arena.schule, grenzen: [xMin, xMax], kinder: arena.gruppe.children.length, zuschauer: ZS.liste.length, farben: ZS.liste.map(z => +z.mesh.material.userData.u.uDreh.value.toFixed(2)) });
@@ -2000,8 +2002,8 @@ function kameraZiel() {
   const R = kameraRahmen, figs = FIG.filter(k => k.model.visible), x0 = Math.min(...figs.map(k => k.x)) - 0.95, x1 = Math.max(...figs.map(k => k.x)) + 0.95;
   const oben = Math.max(...figs.map(k => k.y + 2.25 * (k.ikS || 1))) + 0.12, unten = -0.12;
   const frei = 1 - R.oben - R.unten, tan = Math.tan(camera.fov * Math.PI / 360);
-  const hFrei = Math.max(oben - unten, (x1 - x0) / camera.aspect * frei, 3.45 * Math.max(...figs.map(k => k.ikS || 1)));   // nie näher: Figur etwa ein Viertel grösser als früher
-  const hVoll = hFrei / frei, d = hVoll / 2 / tan;
+  // Nähe: Figuren etwa ein Viertel grösser als mit der früheren flachen Kamera (nachgemessen), bezogen auf das ganze Bild
+  const hVoll = Math.max(3.28, (oben - unten) / frei, (x1 - x0) / camera.aspect), d = hVoll / 2 / tan;
   let cx = (x0 + x1) / 2; const [k0, k1] = arena.kamera || [-99, 99]; cx = Math.max(k0, Math.min(k1, cx));
   return { x: cx, y: unten + hVoll * (0.5 - R.unten), d };   // Füsse unten im freien Band, darüber Platz für Sprünge
 }
