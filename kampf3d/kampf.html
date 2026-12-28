@@ -470,7 +470,7 @@ function posen(k, dt, geht, vor) {
     if (!geht && !['luft', 'kick', 'anlauf'].includes(z)) for (const s of ['Right', 'Left']) { add(s + 'UpLeg', -knie, 0, 0); add(s + 'Leg', knie * 2, 0, 0); add(s + 'Foot', -knie, 0, 0); }
     k.root.position.y -= feder * 0.03 * ruhe * (eigenStand ? 1 : 0.3) + Math.max(0, -dip) * 0.045;
     // Unruhe: Gewicht, Kopf, Hände
-    add('Hips', 0, 0, 3 * rauschen(T * 0.6, 1) * ruhe); add('Spine', 0, 3 * rauschen(T * 0.5, 2) * ruhe, 0);
+    add('Spine', 0, 3 * rauschen(T * 0.5, 2) * ruhe, 0);   // (kein Kippen um die Hüfte: das Gewicht verlagern die Beine, siehe beineVerschieben)
     add('Neck', 2.5 * rauschen(T * 0.7, 3), 4 * rauschen(T * 0.4, 4), 0);
     add('RightArm', 0, 3 * rauschen(T * 1.1, 5) * ruhe, 0); add('LeftArm', 0, -3 * rauschen(T * 1.0, 6) * ruhe, 0);
     // Gehen: Auf und Ab mit jedem Schritt, nach vorne/hinten lehnen, beim Anhalten nachwippen
@@ -1743,12 +1743,14 @@ function schritt(festDt, ohneBild) {
 // Was eine Kombo zeigt, steht im Register (kombos.js, Feld «effekt»); ohne Angabe: alles an, Spur an Händen oder Füssen des Zuges.
 // ---------- Lebendige Kämpfer (Phase 11): Blinzeln, Blick, Wippen je Stil, Stand wechseln, Schnaufen, kleine Reaktionen, Gesten ----------
 // Nur fürs Bild: direkt vor dem Zeichnen auf die Knochen gelegt und danach wieder entfernt. Trefferprüfung und Simulation sehen davon nichts.
+// Wippen ohne Drehen: die Hüfte wird nur verschoben (tiefer, zur Seite), der Oberkörper fährt mit, ohne sich zu drehen;
+// die Beine passen sich an (Füsse bleiben stehen). Masse als Anteil der Beinlänge, hupf in Metern (ganze Figur springt).
 const LEBEN_STIL = {
-  kickboxer: { hupf: 0.038, hupfF: 2.1, knie: 5, schwank: 1.5, schwankF: 0.9 },
-  ringer: { hupf: 0, hupfF: 0.85, knie: 5, tief: 3, schwank: 5.5, schwankF: 0.45 },
-  kungfu: { hupf: 0, hupfF: 0.55, knie: 2, schwank: 1.2, schwankF: 0.32, kreise: 10 },
-  flitzer: { hupf: 0.015, hupfF: 3.3, knie: 2, schwank: 2, schwankF: 1.3, tippel: 9 },
-  luft: { hupf: 0.022, hupfF: 1.25, knie: 5, schwank: 2, schwankF: 0.7, schulter: 6 },
+  kickboxer: { hupf: 0.038, hupfF: 2.1, tief: 0.01, dip: 0.035, seit: 0.01, seitF: 0.9 },
+  ringer: { hupf: 0, hupfF: 0.85, tief: 0.05, dip: 0.025, seit: 0.035, seitF: 0.45 },
+  kungfu: { hupf: 0, hupfF: 0.55, tief: 0.02, dip: 0.012, seit: 0.012, seitF: 0.32, kreise: 10 },
+  flitzer: { hupf: 0.015, hupfF: 3.3, tief: 0.01, dip: 0.015, seit: 0.015, seitF: 1.3, tippel: 0.06 },
+  luft: { hupf: 0.022, hupfF: 1.25, tief: 0.01, dip: 0.03, seit: 0.012, seitF: 0.7, schulter: 6 },
 };
 let lebenZeit = 0;
 const zw = (a, b) => a + Math.random() * (b - a);
@@ -1763,7 +1765,7 @@ function lebenDaten(k) {
 }
 function lebenOffsets(k, dt) {   // Winkel in Grad je Knochen und Höhe der Wurzel
   const L = lebenDaten(k), g = k === A ? Bf : A, z = k.zustand, o = {}, add = (b, x, y, zz) => { const v = o[b] ??= [0, 0, 0]; v[0] += x; v[1] += y; v[2] += zz; };
-  let dy = 0;
+  let dy = 0; const bein = { tief: 0, seit: 0, hebL: 0, hebR: 0 };   // Hüfte verschieben (Anteil Beinlänge), Füsse heben
   // Ereignisse: eigener Treffer, Gegner greift an, Gegner getroffen, Kombo
   if (z !== L.altZ) { if (z === 'taumeln') { L.kneifen = 0.28; L.weg.stoss((Math.random() < 0.5 ? -1 : 1) * 140); L.zuck.stoss(-60); } L.altZ = z; }
   if (g && g.zustand !== L.altG) { if (LB_ANGRIFF(g.zustand) && !LB_ANGRIFF(L.altG) && Math.abs(g.x - k.x) < 2 && !LB_ANGRIFF(z)) { L.zuck.stoss(-45); if (Math.random() < 0.6) L.blinzelBei = 0; }
@@ -1795,18 +1797,16 @@ function lebenOffsets(k, dt) {   // Winkel in Grad je Knochen und Höhe der Wurz
     add('Spine', 6 * mued * (w || 0.5), 0, 0); add('Neck', 3 * mued, 0, 0); }
   if (w > 0) {
     // Wippen im Stil des Kampfstils
-    const hop = (1 - Math.cos(TAU * S.hupfF * t)) / 2; let kb;
-    if (S.hupf) { dy += S.hupf * hop * w; kb = S.knie * (1 - hop) * w; } else { kb = (S.knie * hop + (S.tief || 0)) * w; dy -= 0.0032 * kb; }
-    for (const sd of ['Left', 'Right']) { add(sd + 'UpLeg', -kb, 0, 0); add(sd + 'Leg', 2 * kb, 0, 0); add(sd + 'Foot', -kb, 0, 0); }
-    if (S.tippel) { const tl = Math.max(0, Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w, tr = Math.max(0, -Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w;
-      add('LeftUpLeg', -tl, 0, 0); add('LeftLeg', 2 * tl, 0, 0); add('RightUpLeg', -tr, 0, 0); add('RightLeg', 2 * tr, 0, 0); }
-    const sw = S.schwank * Math.sin(TAU * S.schwankF * t) * w; add('Hips', 0, 0, sw); add('Spine', 0, 0, -0.6 * sw);
+    const hop = (1 - Math.cos(TAU * S.hupfF * t)) / 2;
+    if (S.hupf) { dy += S.hupf * hop * w; bein.tief += (S.tief + S.dip * (1 - hop)) * w; } else bein.tief += (S.tief + S.dip * hop) * w;
+    bein.seit += S.seit * Math.sin(TAU * S.seitF * t) * w;
+    if (S.tippel) { bein.hebL = Math.max(0, Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w; bein.hebR = Math.max(0, -Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w; }
     if (S.kreise) { const a = TAU * 0.33 * t; for (const [sd, ph] of [['Left', 0], ['Right', Math.PI]]) { add(sd + 'ForeArm', 0, 0, S.kreise * Math.sin(a + ph) * w); add(sd + 'Arm', 0, S.kreise * 0.6 * Math.cos(a + ph) * w, 0); add(sd + 'Hand', 0, 0, 8 * Math.sin(a + ph + 1) * w); } }
     if (S.schulter) { const f = Math.sin(TAU * 1.25 * t) * S.schulter * w; add('LeftShoulder', 0, 0, f); add('RightShoulder', 0, 0, -f); }
   }
   // Stand wechseln: Gewicht von einem Bein aufs andere
   if (w > 0.5 && lebenZeit >= L.gewBei) { L.gewZiel = -L.gewZiel; L.gewBei = lebenZeit + zw(2.5, 6); }
-  const gw = L.gew.schritt(L.gewZiel * (w > 0.5 ? 1 : 0), dt) * w; add('Hips', 0, 0, 3.5 * gw); add('Spine', 0, 0, -2.2 * gw); add('Neck', 0, 0, -1 * gw);
+  const gw = L.gew.schritt(L.gewZiel * (w > 0.5 ? 1 : 0), dt) * w; bein.seit += 0.035 * gw; bein.tief += 0.01 * Math.abs(gw);
   // Gesten, wenn beide weit auseinander stehen (aus der Nähe nie)
   const weit = g && Math.abs(g.x - k.x) > 2.4;
   if (!L.geste && w === 1 && weit && lebenZeit >= L.gesteBei) L.geste = { art: ['nacken', 'schuetteln', 'winken'][Math.floor(Math.random() * 3)], t: 0, dauer: zw(1.4, 1.8) };
@@ -1820,25 +1820,47 @@ function lebenOffsets(k, dt) {   // Winkel in Grad je Knochen und Höhe der Wurz
   if (z === 'sieg') { if (L.sieg === 1) { add('RightForeArm', 0, 0, 30 * Math.sin(TAU * 2.4 * k.t)); add('RightArm', 0, 10 * Math.sin(TAU * 2.4 * k.t), 0); }
     else if (L.sieg === 2) dy += 0.07 * Math.abs(Math.sin(TAU * 1.5 * k.t)); }
   if (window.__lebenExtra) for (const [b, v] of Object.entries(window.__lebenExtra)) add(b, ...v);   // Test: Achsen ausprobieren
-  return { o, dy, zu };
+  return { o, dy, zu, bein };
 }
 const LB_ALT = [];
+function beineVerschieben(k, bein, merke) {   // Hüfte nur verschieben (keine Drehung), Füsse bleiben am Platz, Knie beugen sich (IK)
+  const B = k.B; if (!B.Hips || !B.LeftFoot || !B.RightFoot || (!bein.tief && !bein.seit && !bein.hebL && !bein.hebR)) return;
+  const f0 = { L: mPos(k, B.LeftFoot), R: mPos(k, B.RightFoot) }, q0 = { L: mQuat(k, B.LeftFoot), R: mQuat(k, B.RightFoot) }, hp = mPos(k, B.Hips);
+  const len = (f0.L.distanceTo(mPos(k, B.LeftUpLeg)) + f0.R.distanceTo(mPos(k, B.RightUpLeg))) / 2; if (!(len > 0)) return;
+  const pol = {}; for (const sd of ['L', 'R']) { const up = mPos(k, B[(sd === 'L' ? 'Left' : 'Right') + 'UpLeg']), kn = mPos(k, B[(sd === 'L' ? 'Left' : 'Right') + 'Leg']), mitte = up.clone().lerp(f0[sd], 0.5), aus = kn.clone().sub(mitte);
+    if (aus.lengthSq() < 1e-8) aus.set(0, 0, 1); pol[sd] = kn.clone().addScaledVector(aus.normalize(), len); }
+  merke(B.Hips); for (const n of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) merke(B[n]);
+  const ziel = hp.clone().add(new THREE.Vector3(bein.seit * len, -bein.tief * len, 0));   // Modell: x = seitlich, y = hoch
+  const welt = k.model.localToWorld(ziel.clone()); B.Hips.position.copy(B.Hips.parent.worldToLocal(welt)); B.Hips.updateMatrixWorld(true);
+  for (const sd of ['L', 'R']) { const S = sd === 'L' ? 'Left' : 'Right', z = f0[sd].clone(); z.y += (sd === 'L' ? bein.hebL : bein.hebR) * len;
+    ik2(k, B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], z, pol[sd]); setzeModellQuat(k, B[S + 'Foot'], q0[sd]); }
+}
 function lebenVorBild(dt) {
   lebenZeit += dt; LB_ALT.length = 0; if (modus !== 'kampf') return;
   for (const k of FIG) {
     const m = modellVon(k);
     if (!LEBEN || !k.model.visible || k.graebt) { if (m && m.lidSetzen) m.lidSetzen(0); continue; }
-    const { o, dy, zu } = lebenOffsets(k, Math.min(dt, 0.05));
+    const { o, dy, zu, bein } = lebenOffsets(k, Math.min(dt, 0.05));
     if (m && m.lidSetzen) m.lidSetzen(zu);
-    const alt = []; for (const [b, v] of Object.entries(o)) { const bo = k.B[b]; if (!bo) continue; alt.push([bo, bo.quaternion.clone()]); bo.quaternion.multiply(E(v[0], v[1], v[2])); }
-    LB_ALT.push([k, alt, k.root.position.y]); k.root.position.y += dy; k.root.updateMatrixWorld(true);
+    const alt = [], merke = bo => { if (bo && !alt.some(a => a[0] === bo)) alt.push([bo, bo.quaternion.clone(), bo.position.clone()]); };
+    LB_ALT.push([k, alt, k.root.position.y]); k.root.updateMatrixWorld(true);
+    beineVerschieben(k, bein, merke);
+    for (const [b, v] of Object.entries(o)) { const bo = k.B[b]; if (!bo) continue; merke(bo); bo.quaternion.multiply(E(v[0], v[1], v[2])); }
+    k.root.position.y += dy; k.root.updateMatrixWorld(true);
   }
 }
-function lebenNachBild() { for (const [k, alt, y] of LB_ALT) { for (const [bo, q] of alt) bo.quaternion.copy(q); k.root.position.y = y; k.root.updateMatrixWorld(true); } LB_ALT.length = 0; }
+function lebenNachBild() { for (const [k, alt, y] of LB_ALT) { for (const [bo, q, pos] of alt) { bo.quaternion.copy(q); bo.position.copy(pos); } k.root.position.y = y; k.root.updateMatrixWorld(true); } LB_ALT.length = 0; }
 window.__lebenSetze = (wer, o) => Object.assign(lebenDaten(wer === 'A' ? A : Bf), o);
 window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B.Head.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
 window.__lider = () => MODELLE.map(([k, m]) => [k === A ? 'A' : 'B', !!m.lider, !!(m.lider && m.lider.visible)]);
+window.__lebenMessen = (wer = 'A') => {   // Test: Hüfte gedreht? Füsse verrutscht? Hüfte verschoben?
+  const k = wer === 'A' ? A : Bf, wq = b => k.B[b].getWorldQuaternion(new THREE.Quaternion()), wp2 = b => k.B[b].getWorldPosition(new THREE.Vector3());
+  k.root.updateMatrixWorld(true); const h0 = wq('Hips'), s0 = wq('Spine'), p0 = wp2('Hips'), fl = wp2('LeftFoot'), fr = wp2('RightFoot'), r0 = k.root.position.y;
+  lebenVorBild(0); const h1 = wq('Hips'), s1 = wq('Spine'), p1 = wp2('Hips'), dy = k.root.position.y - r0;
+  const fuss = Math.max(wp2('LeftFoot').sub(fl).setY(0).length(), wp2('RightFoot').sub(fr).setY(0).length()), fussY = Math.max(Math.abs(wp2('LeftFoot').y - fl.y - dy), Math.abs(wp2('RightFoot').y - fr.y - dy));
+  lebenNachBild(); const deg = (a, b) => a.angleTo(b) * 180 / Math.PI;
+  return { hueftDreh: deg(h0, h1), spineDreh: deg(s0, s1), hueftWeg: p1.clone().sub(p0).length() * 100, fuss: fuss * 100, fussY: fussY * 100 }; };
 window.__leben = (wer = 'A') => { const k = wer === 'A' ? A : Bf; return { ...lebenDaten(k), gew: undefined, blick: undefined, zuck: undefined, stolz: undefined, weg: undefined }; };
 
 const STIL_FARBE = { ringer: [1, 0.6, 0.24], kickboxer: [1, 0.3, 0.3], kungfu: [1, 0.84, 0.31], flitzer: [0.15, 0.85, 0.9], luft: [0.56, 0.8, 1] };
