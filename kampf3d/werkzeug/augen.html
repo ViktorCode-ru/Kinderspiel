@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script></head><body>
+<script type="module">
+// Werkzeug: Kopf jedes Modells von vorne mit Raster (Modell-Koordinaten wie in modell3d.js), um Augen-Masse abzulesen
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MODELLE } from '../modell3d.js';
+const S = 600, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.outputColorSpace = THREE.SRGBColorSpace;
+window.bild = async (name, zoom = 1, cx, cy) => {
+  const M = MODELLE[name], g = await new GLTFLoader().loadAsync('../daten/' + name); g.scene.updateMatrixWorld(true);
+  let fm; g.scene.traverse(o => { if (o.isMesh && !fm) fm = o; });
+  const geo = fm.geometry.clone(); geo.applyMatrix4(fm.matrixWorld); geo.translate(-M.versatz[0], 0, -M.versatz[1]);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9a9a9a);
+  sc.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: fm.material.map, side: THREE.DoubleSide })));
+  const c = M.kopf.c, h = M.kopf.r * 1.15 / zoom; cx ??= c[0]; cy ??= c[1];
+  const cam = new THREE.OrthographicCamera(-h, h, h, -h, 0.01, 10); cam.position.set(cx, cy, 3); cam.lookAt(cx, cy, 0);
+  r.render(sc, cam);
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); x.drawImage(r.domElement, 0, 0);
+  const P = v => (v - (cx - h)) / (2 * h) * S, Q = v => S - (v - (cy - h)) / (2 * h) * S, st = h > 0.1 ? 0.02 : 0.01;
+  x.font = '11px sans-serif'; x.lineWidth = 1;
+  for (let v = Math.ceil((cx - h) / st) * st; v < cx + h; v += st) { x.strokeStyle = 'rgba(255,0,0,.35)'; x.beginPath(); x.moveTo(P(v), 0); x.lineTo(P(v), S); x.stroke(); x.fillStyle = 'red'; x.fillText(v.toFixed(2), P(v) + 2, 12); }
+  for (let v = Math.ceil((cy - h) / st) * st; v < cy + h; v += st) { x.strokeStyle = 'rgba(0,0,255,.35)'; x.beginPath(); x.moveTo(0, Q(v)); x.lineTo(S, Q(v)); x.stroke(); x.fillStyle = 'blue'; x.fillText(v.toFixed(2), 2, Q(v) - 2); }
+  return cv.toDataURL('image/png');
+};
+window.rechne = P => { const out = {}; for (const [n, M] of Object.entries(MODELLE)) { const p = P[n.split('_')[0]]; if (!p) continue; const h = M.kopf.r * 1.15, s = 300 / h, [cx, cy] = M.kopf.c;
+  const X = px => +(cx + (px - 300) / s).toFixed(4), Y = py => +(cy - (py - 300) / s).toFixed(4); out[n] = { l: [X(p[0]), Y(p[1])], r: [X(p[2]), Y(p[3])], b: +(p[4] / s).toFixed(4), h: +(p[5] / s).toFixed(4) }; } return out; };
+window.pruefe = async (name, A) => { const u = await bild(name, 1); const M = MODELLE[name], h = M.kopf.r * 1.15, s = 300 / h, [cx, cy] = M.kopf.c;
+  const im = new Image(); im.src = u; await im.decode(); const cv = document.createElement('canvas'); cv.width = cv.height = 600; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+  x.strokeStyle = '#00ff00'; x.lineWidth = 2; for (const e of [A.l, A.r]) { x.beginPath(); x.ellipse(300 + (e[0] - cx) * s, 300 - (e[1] - cy) * s, A.b * s / 2, A.h * s / 2, 0, 0, 7); x.stroke(); }
+  return cv.toDataURL('image/png'); };
+window.namen = Object.keys(MODELLE); window.fertig = true;
+</script></body></html>

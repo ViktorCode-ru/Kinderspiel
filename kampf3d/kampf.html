@@ -1741,6 +1741,106 @@ function schritt(festDt, ohneBild) {
 }
 // ---------- Kombo-Effekte (Phase 5): Leuchtrand in Stilfarbe, weisse Spur an Fuss oder Faust, Stern beim Treffer ----------
 // Was eine Kombo zeigt, steht im Register (kombos.js, Feld «effekt»); ohne Angabe: alles an, Spur an Händen oder Füssen des Zuges.
+// ---------- Lebendige Kämpfer (Phase 11): Blinzeln, Blick, Wippen je Stil, Stand wechseln, Schnaufen, kleine Reaktionen, Gesten ----------
+// Nur fürs Bild: direkt vor dem Zeichnen auf die Knochen gelegt und danach wieder entfernt. Trefferprüfung und Simulation sehen davon nichts.
+const LEBEN_STIL = {
+  kickboxer: { hupf: 0.038, hupfF: 2.1, knie: 5, schwank: 1.5, schwankF: 0.9 },
+  ringer: { hupf: 0, hupfF: 0.85, knie: 5, tief: 3, schwank: 5.5, schwankF: 0.45 },
+  kungfu: { hupf: 0, hupfF: 0.55, knie: 2, schwank: 1.2, schwankF: 0.32, kreise: 10 },
+  flitzer: { hupf: 0.015, hupfF: 3.3, knie: 2, schwank: 2, schwankF: 1.3, tippel: 9 },
+  luft: { hupf: 0.022, hupfF: 1.25, knie: 5, schwank: 2, schwankF: 0.7, schulter: 6 },
+};
+let lebenZeit = 0;
+const zw = (a, b) => a + Math.random() * (b - a);
+const stilVon = k => (TIERE[k === A ? TIER_A : TIER_B] || {}).stil || 'kickboxer';
+const modellVon = k => { const e = MODELLE.find(([kk]) => kk === k); return e ? e[1] : null; };
+const LB_ANGRIFF = z => ['punch', 'kick', 'trick'].includes(z);
+function lebenDaten(k) {
+  return k.lb ??= { f: zw(0.88, 1.14), ph: zw(0, 6.3), blinzelBei: zw(1, 4), blinzelT: -1, doppelt: false, kneifen: 0,
+    gew: new Feder(16, 7), gewZiel: Math.random() < 0.5 ? -1 : 1, gewBei: zw(2, 5), blick: new Feder(28, 9), blickZiel: 0, blickBis: 0, blickBei: zw(4, 9),
+    zuck: new Feder(170, 15), stolz: new Feder(70, 9), weg: new Feder(55, 9), schnauf: 0, geste: null, gesteBei: zw(5, 9), sieg: Math.floor(Math.random() * 3),
+    altZ: k.zustand, altG: null };
+}
+function lebenOffsets(k, dt) {   // Winkel in Grad je Knochen und Höhe der Wurzel
+  const L = lebenDaten(k), g = k === A ? Bf : A, z = k.zustand, o = {}, add = (b, x, y, zz) => { const v = o[b] ??= [0, 0, 0]; v[0] += x; v[1] += y; v[2] += zz; };
+  let dy = 0;
+  // Ereignisse: eigener Treffer, Gegner greift an, Gegner getroffen, Kombo
+  if (z !== L.altZ) { if (z === 'taumeln') { L.kneifen = 0.28; L.weg.stoss((Math.random() < 0.5 ? -1 : 1) * 140); L.zuck.stoss(-60); } L.altZ = z; }
+  if (g && g.zustand !== L.altG) { if (LB_ANGRIFF(g.zustand) && !LB_ANGRIFF(L.altG) && Math.abs(g.x - k.x) < 2 && !LB_ANGRIFF(z)) { L.zuck.stoss(-45); if (Math.random() < 0.6) L.blinzelBei = 0; }
+    if (g.zustand === 'taumeln' && LB_ANGRIFF(z)) L.stolz.stoss(55); L.altG = g.zustand; }
+  if (typeof komboEffektVon === 'function' && komboEffektVon(k)) L.schnauf = 1; else L.schnauf = Math.max(0, L.schnauf - dt / 4);
+  const ruhig = z === 'stand' && Math.abs(k.vx) < 0.1, w = ruhig ? 1 : z === 'stand' ? 0.35 : z === 'duck' ? 0.4 : z === 'landung' ? 0.5 : 0;
+  const S = LEBEN_STIL[stilVon(k)] || LEBEN_STIL.kickboxer, t = lebenZeit * L.f + L.ph, TAU = Math.PI * 2;
+  // Blinzeln (alle 2–6 s, manchmal doppelt), bei Treffer zukneifen, K.o. zu
+  let zu = 0;
+  if (z === 'ko') zu = 1;
+  else {
+    if (L.blinzelT < 0 && lebenZeit >= L.blinzelBei) { L.blinzelT = 0; L.doppelt = Math.random() < 0.2; }
+    if (L.blinzelT >= 0) { const u = L.blinzelT; zu = u < 0.06 ? u / 0.06 : u < 0.09 ? 1 : u < 0.17 ? 1 - (u - 0.09) / 0.08 : 0; L.blinzelT += dt;
+      if (L.blinzelT > 0.17) { if (L.doppelt) { L.doppelt = false; L.blinzelT = -1; L.blinzelBei = lebenZeit + 0.08; } else { L.blinzelT = -1; L.blinzelBei = lebenZeit + zw(2, 6); } } }
+    if (L.kneifen > 0) { zu = 1; L.kneifen -= dt; }
+  }
+  // Blick: meist zum Gegner, ab und zu kurz zu den Zuschauern; nach einem Treffer kurz weg
+  if (w > 0.5 && lebenZeit >= L.blickBei) { L.blickZiel = 1; L.blickBis = lebenZeit + zw(0.6, 1.1); L.blickBei = lebenZeit + zw(5, 10); }
+  if (lebenZeit >= L.blickBis || w < 0.3) L.blickZiel = 0;
+  const bl = L.blick.schritt(L.blickZiel, dt), wg = L.weg.schritt(0, dt);
+  add('Neck', 3 * bl + Math.abs(wg) * 0.15, -24 * bl * k.dir + wg * 0.35, 0); add('Head', 2 * bl, -10 * bl * k.dir + wg * 0.2, 0);
+  // Zucken (Gegner greift an, eigener Treffer) und Stolz (eigener Treffer sitzt)
+  const zk = L.zuck.schritt(0, dt), st = L.stolz.schritt(0, dt);
+  add('Spine', zk * 0.12 - st * 0.1, 0, 0); add('Spine2', -st * 0.08, 0, 0); add('Neck', zk * 0.1 - st * 0.08, 0, 0);
+  // Atmen: sichtbarer; mit wenig Leben oder nach einer Kombo schnaufen und leicht gebückt
+  const mued = Math.min(1, Math.max(0, (1 - k.hp / 100) * 1.1 - 0.2) + L.schnauf * 0.7), atem = Math.sin(TAU * (0.32 + 0.5 * mued) * lebenZeit + L.ph);
+  if (z !== 'ko') { add('Spine1', -(1.2 + 3 * mued) * atem, 0, 0); add('Spine2', -(1.6 + 4 * mued) * atem, 0, 0);
+    add('LeftShoulder', 0, 0, (1.5 + 5 * mued) * atem); add('RightShoulder', 0, 0, -(1.5 + 5 * mued) * atem);
+    add('Spine', 6 * mued * (w || 0.5), 0, 0); add('Neck', 3 * mued, 0, 0); }
+  if (w > 0) {
+    // Wippen im Stil des Kampfstils
+    const hop = (1 - Math.cos(TAU * S.hupfF * t)) / 2; let kb;
+    if (S.hupf) { dy += S.hupf * hop * w; kb = S.knie * (1 - hop) * w; } else { kb = (S.knie * hop + (S.tief || 0)) * w; dy -= 0.0032 * kb; }
+    for (const sd of ['Left', 'Right']) { add(sd + 'UpLeg', -kb, 0, 0); add(sd + 'Leg', 2 * kb, 0, 0); add(sd + 'Foot', -kb, 0, 0); }
+    if (S.tippel) { const tl = Math.max(0, Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w, tr = Math.max(0, -Math.sin(TAU * S.hupfF * 0.5 * t)) * S.tippel * w;
+      add('LeftUpLeg', -tl, 0, 0); add('LeftLeg', 2 * tl, 0, 0); add('RightUpLeg', -tr, 0, 0); add('RightLeg', 2 * tr, 0, 0); }
+    const sw = S.schwank * Math.sin(TAU * S.schwankF * t) * w; add('Hips', 0, 0, sw); add('Spine', 0, 0, -0.6 * sw);
+    if (S.kreise) { const a = TAU * 0.33 * t; for (const [sd, ph] of [['Left', 0], ['Right', Math.PI]]) { add(sd + 'ForeArm', 0, 0, S.kreise * Math.sin(a + ph) * w); add(sd + 'Arm', 0, S.kreise * 0.6 * Math.cos(a + ph) * w, 0); add(sd + 'Hand', 0, 0, 8 * Math.sin(a + ph + 1) * w); } }
+    if (S.schulter) { const f = Math.sin(TAU * 1.25 * t) * S.schulter * w; add('LeftShoulder', 0, 0, f); add('RightShoulder', 0, 0, -f); }
+  }
+  // Stand wechseln: Gewicht von einem Bein aufs andere
+  if (w > 0.5 && lebenZeit >= L.gewBei) { L.gewZiel = -L.gewZiel; L.gewBei = lebenZeit + zw(2.5, 6); }
+  const gw = L.gew.schritt(L.gewZiel * (w > 0.5 ? 1 : 0), dt) * w; add('Hips', 0, 0, 3.5 * gw); add('Spine', 0, 0, -2.2 * gw); add('Neck', 0, 0, -1 * gw);
+  // Gesten, wenn beide weit auseinander stehen (aus der Nähe nie)
+  const weit = g && Math.abs(g.x - k.x) > 2.4;
+  if (!L.geste && w === 1 && weit && lebenZeit >= L.gesteBei) L.geste = { art: ['nacken', 'schuetteln', 'winken'][Math.floor(Math.random() * 3)], t: 0, dauer: zw(1.4, 1.8) };
+  if (L.geste) { const G = L.geste; G.t += dt; const u = G.t / G.dauer, env = Math.sin(Math.PI * Math.min(1, u));
+    if (u >= 1 || w < 1 || !weit) { L.geste = null; L.gesteBei = lebenZeit + zw(6, 12); }
+    else if (G.art === 'nacken') { add('Neck', 0, 0, 20 * Math.sin(TAU * u) * env); add('Head', 0, 0, 8 * Math.sin(TAU * u) * env); }
+    else if (G.art === 'schuetteln') { for (const sd of ['Left', 'Right']) { add(sd + 'ForeArm', 0, 0, (40 + 12 * Math.sin(TAU * 6 * u)) * env); add(sd + 'Hand', 0, 0, 35 * Math.sin(TAU * 6 * u + 1) * env); } }
+    else { const sd = k.dir > 0 ? 'Left' : 'Right'; add(sd + 'ForeArm', 0, 0, 45 * env); add(sd + 'Hand', 0, 0, -40 * Math.abs(Math.sin(TAU * 2.5 * u)) * env); }
+  }
+  // Sieg: eine von drei Arten zu jubeln
+  if (z === 'sieg') { if (L.sieg === 1) { add('RightForeArm', 0, 0, 30 * Math.sin(TAU * 2.4 * k.t)); add('RightArm', 0, 10 * Math.sin(TAU * 2.4 * k.t), 0); }
+    else if (L.sieg === 2) dy += 0.07 * Math.abs(Math.sin(TAU * 1.5 * k.t)); }
+  if (window.__lebenExtra) for (const [b, v] of Object.entries(window.__lebenExtra)) add(b, ...v);   // Test: Achsen ausprobieren
+  return { o, dy, zu };
+}
+const LB_ALT = [];
+function lebenVorBild(dt) {
+  lebenZeit += dt; LB_ALT.length = 0; if (modus !== 'kampf') return;
+  for (const k of FIG) {
+    const m = modellVon(k);
+    if (!LEBEN || !k.model.visible || k.graebt) { if (m && m.lidSetzen) m.lidSetzen(0); continue; }
+    const { o, dy, zu } = lebenOffsets(k, Math.min(dt, 0.05));
+    if (m && m.lidSetzen) m.lidSetzen(zu);
+    const alt = []; for (const [b, v] of Object.entries(o)) { const bo = k.B[b]; if (!bo) continue; alt.push([bo, bo.quaternion.clone()]); bo.quaternion.multiply(E(v[0], v[1], v[2])); }
+    LB_ALT.push([k, alt, k.root.position.y]); k.root.position.y += dy; k.root.updateMatrixWorld(true);
+  }
+}
+function lebenNachBild() { for (const [k, alt, y] of LB_ALT) { for (const [bo, q] of alt) bo.quaternion.copy(q); k.root.position.y = y; k.root.updateMatrixWorld(true); } LB_ALT.length = 0; }
+window.__lebenSetze = (wer, o) => Object.assign(lebenDaten(wer === 'A' ? A : Bf), o);
+window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B.Head.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
+window.__lider = () => MODELLE.map(([k, m]) => [k === A ? 'A' : 'B', !!m.lider, !!(m.lider && m.lider.visible)]);
+window.__leben = (wer = 'A') => { const k = wer === 'A' ? A : Bf; return { ...lebenDaten(k), gew: undefined, blick: undefined, zuck: undefined, stolz: undefined, weg: undefined }; };
+
 const STIL_FARBE = { ringer: [1, 0.6, 0.24], kickboxer: [1, 0.3, 0.3], kungfu: [1, 0.84, 0.31], flitzer: [0.15, 0.85, 0.9], luft: [0.56, 0.8, 1] };
 const KOMBO_EFFEKT = new Map(KOMBOS.filter(kb => kb.art === 'kombo').map(kb => [kb.id, kb.effekt || {}]));
 const enden = gl => { const e = (gl || []).filter(g => /Hand$|Foot$/.test(g)); return e.length ? e.slice(0, 2) : (gl || []).slice(0, 1); };
@@ -1801,7 +1901,7 @@ function zeichne(dt) {   // Anzeige und Bild (Gast: eigene Figur links)
   document.getElementById('hpA').style.width = (SPIEGEL ? Bf.hp : A.hp) + '%'; document.getElementById('hpB').style.width = (SPIEGEL ? A.hp : Bf.hp) + '%';
   const mitte = (A.x + Bf.x) / 2, rand = BG_W / 2 - camera.halb; camera.position.x += (Math.max(-rand, Math.min(rand, mitte)) - camera.position.x) * Math.min(1, dt * 4);
   wackeln = Math.max(0, wackeln - dt); camera.position.y = wackeln > 0 ? Math.sin(spielZeit * 70) * 0.04 * wackeln / 0.35 : 0;
-  outline.render(scene, camera);
+  lebenVorBild(dt); outline.render(scene, camera); lebenNachBild();
 }
 function loop() { if (!window.__halt) schritt(); requestAnimationFrame(loop); }
 window.__ref = async url => {   // Prüfhilfe: Originaldatei selbst abspielen (zum Vergleich mit der Übertragung)

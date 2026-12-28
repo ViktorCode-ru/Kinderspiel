@@ -25,6 +25,7 @@ export const MODELLE = {
     rock: [0.475, 0.16],   // Rock: Oberkante, Höhe des Übergangs
     mund: { x: -0.025, y: 0.752, b: 0.08, h: 0.06, oben: 0.767, ecke: 0.771, hb: 0.034, tief: 0.04, dreh: 0 },
     kopf: { c: [-0.02, 0.865, 0], r: 0.165 },
+    augen: { l: [-0.0845, 0.8131], r: [0.0293, 0.8131], b: 0.0601, h: 0.0664, lid: '#f3e7e8' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'bock_hy.glb': {
     F: 1.6, versatz: [0, 0.025],
@@ -43,6 +44,7 @@ export const MODELLE = {
     },
     mund: { x: 0.005, y: 0.875, b: 0.09, h: 0.05, oben: 0.8838, ecke: 0.8948, hb: 0.0376, tief: 0.03, dreh: 0.09 },
     kopf: { c: [0, 0.96, -0.01], r: 0.15 },
+    augen: { l: [-0.0425, 0.9427], r: [0.0575, 0.9427], b: 0.0489, h: 0.0489, lid: '#e6b08b' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'rentier_hy.glb': {   // steht in Kampfhaltung: linkes Bein und linke Faust vorne (an den Punkten des Modells gemessen)
     F: 1.65, versatz: [0, -0.015],
@@ -62,6 +64,7 @@ export const MODELLE = {
     rock: [0.47, 0.14],
     mund: { x: -0.0096, y: 0.704, b: 0.05, h: 0.035, oben: 0.7122, ecke: 0.706, hb: 0.016, tief: 0.019, dreh: 0 },
     kopf: { c: [-0.005, 0.80, 0.0], r: 0.14 },
+    augen: { l: [-0.049, 0.7614], r: [0.0336, 0.7614], b: 0.0403, h: 0.0386, lid: '#e2a688' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'baer_hy.glb': {   // vermenschlicht: menschliche Proportionen, Arme waagrecht abgespreizt, Sporthose, Bärenkopf
     F: 1.85, versatz: [0, 0],
@@ -83,6 +86,7 @@ export const MODELLE = {
     schulter: [0.13, 0.26],
     mund: null,
     kopf: { c: [0, 0.93, 0.03], r: 0.13 },
+    augen: { l: [-0.0339, 0.936], r: [0.0339, 0.936], b: 0.0349, h: 0.0209, lid: '#7b4b29' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
     reich: 0.05,  // Pranken mit Krallen
   },
   'gargol_hy.glb': {   // Gargol: hager, lange Arme und Beine, Fledermausflügel (eigene Knochen), Brille, Blumen-Pumphose, Flip-Flops
@@ -114,6 +118,7 @@ export const MODELLE = {
         return fl < d([0.12, 0.86, -0.01], [0.27, 0.915, -0.005]); } },
     mund: null,
     kopf: { c: [0, 0.87, 0.02], r: 0.13 },
+    augen: { l: [-0.0439, 0.8775], r: [0.0548, 0.8775], b: 0.0424, h: 0.0309, lid: '#e6e3ea' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'nashorn_hy.glb': {   // Herr Horn: Nashornkopf, grosser breiter Menschenkörper, blauer Anzug, rosa Hemd, Blumenkrawatte, Goldringe, Springerstiefel
     F: 1.85, versatz: [0, 0],
@@ -135,6 +140,7 @@ export const MODELLE = {
     schulter: [0.15, 0.28],
     mund: null,
     kopf: { c: [0, 0.93, 0.10], r: 0.16 },
+    augen: { l: [-0.0442, 0.9533], r: [0.0442, 0.9533], b: 0.0258, h: 0.0135, lid: '#8f939d' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
     kopfHoch: 14,   // hält den Kopf gehoben (schaut auf alle herab)
     reich: 0.05,
   },
@@ -158,6 +164,7 @@ export const MODELLE = {
     schulter: [0.14, 0.26],
     mund: null,
     kopf: { c: [0, 0.98, 0.08], r: 0.2 },
+    augen: { l: [-0.0575, 1.026], r: [0.0498, 1.026], b: 0.0345, h: 0.0422, lid: '#97a0ad' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
     dick: 1.6, abst: 1.5,   // breiter Körper: mehr Platz und dickere Trefferzonen
   },
   'lama_hy.glb': {   // Frau Wolle: Tänzerin mit grossem Wollkopf, Hornbrille, Creolen, Tanzkleid rosa/türkis
@@ -177,6 +184,7 @@ export const MODELLE = {
     rock: [0.50, 0.26],
     mund: null,
     kopf: { c: [0, 0.92, 0.03], r: 0.2 },
+    augen: { l: [-0.0675, 0.9123], r: [0.0613, 0.92], b: 0.0537, h: 0.0575, lid: '#f5e8d5' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'luchs_hy.glb': {   // Luchs Leopold: gross, lange Beine, Lederjacke, türkise Leggins, hohe Stiefel, langer Schwanz (eigene Knochenkette)
     F: 1.8, versatz: [0, 0],
@@ -198,6 +206,7 @@ export const MODELLE = {
       ruhe: [[0, 0.515, -0.07], [0, 0.49, -0.13], [0, 0.45, -0.18], [0, 0.40, -0.21], [0, 0.35, -0.23], [0, 0.31, -0.24], [0, 0.28, -0.24]] },   // hängt nach hinten unten
     mund: null,
     kopf: { c: [0, 0.86, 0.02], r: 0.13 },
+    augen: { l: [-0.0473, 0.8525], r: [0.0374, 0.8525], b: 0.0473, h: 0.0473, lid: '#d89a56' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
   'ratte_hy.glb': {   // Rudi: dünn, Kapuzenpulli, Schwanz mit eigener Knochenkette; das Maul grinst schon offen (kein Schrei-Mund)
     F: 1.6, versatz: [-0.03, 0],
@@ -221,6 +230,7 @@ export const MODELLE = {
       ruhe: [[0.03, 0.285, -0.17], [0.05, 0.26, -0.26], [0.07, 0.235, -0.35], [0.09, 0.235, -0.44], [0.10, 0.27, -0.52], [0.11, 0.34, -0.57], [0.12, 0.42, -0.59]] },   // Ruhelage im Spiel: nach hinten, Spitze nach oben
     mund: null,
     kopf: { c: [0, 0.77, 0.03], r: 0.16 },
+    augen: { l: [-0.0184, 0.7823], r: [0.0877, 0.7853], b: 0.0583, h: 0.0521, lid: '#5c7385' },   // Blinzeln: Augenmitte, Breite, Höhe, Lidfarbe
   },
 };
 
@@ -347,6 +357,34 @@ export function modellEinbauen(scene, k, fg, M) {
     g.restore(); pfad(); g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#2b0c08'; g.stroke(); tex.needsUpdate = true;
   };
   }
+  // Augenlider (Blinzeln): aufgeklebt wie der Mund, folgen dem Kopf. zu = 0 offen … 1 geschlossen.
+  let lider = null, lidSetzen = () => {};
+  if (M.augen) {
+    const E = M.augen, RAND = 1.3, CW = 128, CH = Math.max(32, Math.round(CW * E.h / E.b));
+    const can = document.createElement('canvas'); can.width = CW; can.height = CH; const g = can.getContext('2d');
+    const tex = new THREE.CanvasTexture(can); tex.colorSpace = THREE.SRGBColorSpace;
+    const tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); tmp.updateMatrixWorld(true);
+    const teile = [E.l, E.r].map(([x, y]) => { const hit = new THREE.Raycaster(V(x * F, y * F, 2), V(0, 0, -1)).intersectObject(tmp)[0], z = hit ? hit.point.z : 0.1 * F;
+      return new DecalGeometry(tmp, V(x * F, y * F, z), new THREE.Euler(0, 0, 0), V(E.b * F * RAND, E.h * F * RAND, 0.06 * F)); });
+    const lg = new THREE.BufferGeometry(), pos = [], nor = [], uv = [];
+    for (const t of teile) { pos.push(...t.attributes.position.array); nor.push(...t.attributes.normal.array); uv.push(...t.attributes.uv.array); }
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const ln = pos.length / 3, ki = new Uint16Array(ln * 4), kw = new Float32Array(ln * 4); for (let i = 0; i < ln; i++) { ki[i * 4] = BI.get(B.Head); kw[i * 4] = 1; }
+    lg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ki, 4)); lg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(kw, 4));
+    lider = new THREE.SkinnedMesh(lg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.75 }));
+    lider.material.userData.outlineParameters = { visible: false }; lider.bind(skeleton, new THREE.Matrix4()); lider.frustumCulled = false; lider.visible = false; scene.add(lider);
+    const farbe = new THREE.Color(E.lid), dunkel = '#' + farbe.clone().multiplyScalar(0.45).getHexString(), hell = '#' + farbe.clone().lerp(new THREE.Color(1, 1, 1), 0.12).getHexString();
+    let altZu = -1;
+    lidSetzen = function (zu) {
+      zu = Math.round(clamp(zu, 0, 1) * 12) / 12; lider.visible = zu > 0.01 && mesh.visible; if (zu === altZu) return; altZu = zu; if (zu <= 0.01) return;
+      const rx = CW / 2 / RAND * 1.12, ry = CH / 2 / RAND * 1.18, cx = CW / 2, cy = CH / 2, kante = cy - ry + 2 * ry * zu;   // Lidkante wandert von oben nach unten
+      g.clearRect(0, 0, CW, CH); g.save(); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.clip();
+      const lid = () => { g.beginPath(); g.moveTo(0, 0); g.lineTo(CW, 0); g.lineTo(CW, kante - ry * 0.25); g.quadraticCurveTo(cx, kante + ry * 0.35, 0, kante - ry * 0.25); g.closePath(); };
+      const gr = g.createLinearGradient(0, cy - ry, 0, kante); gr.addColorStop(0, E.lid); gr.addColorStop(1, hell); g.fillStyle = gr; lid(); g.fill();
+      g.beginPath(); g.moveTo(cx - rx, kante - ry * 0.25); g.quadraticCurveTo(cx, kante + ry * 0.35, cx + rx, kante - ry * 0.25);
+      g.lineWidth = Math.max(2, CH * 0.06); g.strokeStyle = dunkel; g.lineCap = 'round'; g.stroke(); g.restore(); tex.needsUpdate = true;
+    };
+  }
   // Kopf frei halten: Hand oder Ellbogen im (grossen) Kopf → Oberarm seitlich wegdrehen
   const KM = B.Head.worldToLocal(V(...M.kopf.c).multiplyScalar(F)), KR = M.kopf.r * F;
   function kopfFrei() {
@@ -413,5 +451,5 @@ export function modellEinbauen(scene, k, fg, M) {
   // Körpergrösse im Verhältnis zur Modellpuppe (k.hoeheS)
   k.hipsBind = B.Hips.position.clone(); k.fuchsR = B.Hips.position.y / hipsAlt.y; if (kopfAlt) { upd(); k.hoeheS = WP(B.HeadTopEnd).y / kopfAlt; } k.ikS = M.ikS || k.fuchsR * 1.05;
   if (M.dick) k.dick = M.dick; if (M.abst) k.abstS = M.abst; if (M.reich) k.reichPlus = M.reich;
-  return { mesh, mund, mundSetzen, kopfFrei, kopfSteif, schwanzSchritt, fluegelSchritt, hatFluegel: !!FL, kopfHaltung, ZONE, geo };
+  return { mesh, mund, mundSetzen, lider, lidSetzen, kopfFrei, kopfSteif, schwanzSchritt, fluegelSchritt, hatFluegel: !!FL, kopfHaltung, ZONE, geo };
 }

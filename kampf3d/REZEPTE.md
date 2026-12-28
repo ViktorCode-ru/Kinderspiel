@@ -47,3 +47,10 @@ Die Trick-Liste zeigt jeden Zug als kleinen Film der eigenen Figur. Nach einer n
 `python3 tests/kampf3d/filme.py [tier …]` (Server auf 8813, für alle Tiere gut eine halbe Stunde). Ergebnis:
 `daten/filme/<tier>_<zug>.webp` und `liste.js`. Züge ohne Film stehen weiter als Textzeile in der Liste.
 `tests/kampf3d/bilder_filme.py` prüft, dass zu jedem Zug ein Film da ist.
+
+## Augenlider (Blinzeln) für ein neues Modell
+
+Jedes Modell in `modell3d.js` braucht `augen: { l: [x, y], r: [x, y], b, h, lid: '#farbe' }` (Modell-Masse wie `mund`).
+Ablesen: Server starten, `kampf3d/werkzeug/augen.html` öffnen und in der Konsole `bild('<name>_hy.glb')` aufrufen; das Bild
+zeigt den Kopf von vorne mit Raster. `pruefe(name, augen)` zeichnet die Augen-Ellipsen zur Kontrolle ein.
+`tests/kampf3d/leben.py` prüft, dass jedes Modell Augen-Masse hat.
