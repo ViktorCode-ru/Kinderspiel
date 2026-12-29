@@ -68,6 +68,11 @@ async def zuzweit(b):
         if ah['id'] == ag['id'] and ah['schule'] == ag['schule']: break
         await B.wait_for_timeout(500)
     melde(ah['id'] == ag['id'] and ah['schule'] == ag['schule'], f"Gast hat dieselbe Arena wie der Gastgeber ({ah['id']} / {ag['id']}, {ah['schule']})")
+    await B.wait_for_timeout(800)   # Phase 9: der Gast drückt nichts → seine Figur verteidigt sich beim Gastgeber von selbst; eine Taste beendet das
+    ruhig = await A.evaluate(W + ".__istBlock('B')")
+    await B.keyboard.down('ArrowLeft'); await B.wait_for_timeout(150); gedrueckt = await A.evaluate(W + ".__istBlock('B')") ; await B.keyboard.up('ArrowLeft')
+    await B.keyboard.press('a'); await B.wait_for_timeout(120); nachTaste = await A.evaluate(W + ".__istBlock('B')")
+    melde(ruhig and not nachTaste, f'Zu zweit: Gast-Figur wehrt von selbst ab, 👊 des Gasts beendet die Abwehr (ruhig {ruhig}, ◀ {gedrueckt}, nach 👊 {nachTaste})')
     gesehen = False   # Kombo-Effekte (Phase 5) kommen beim Gast an: Leuchtrand am Gastgeber-Kämpfer
     for z in ['heben', 'kranich', 'axtkick', 'flitzhagel', 'sturzflug', 'erdbeben', 'faechertritt', 'doppeltritt', 'luftwirbel', 'kitzeln']:
         await A.evaluate(W + f".__v.A.komboZeit = {{}}; {W}.__starte('A', '{z}')")

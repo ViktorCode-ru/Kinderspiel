@@ -188,7 +188,8 @@ const BAL = window.__bal = {
   schaden: 0.5,                      // alle Treffer (ausser Kuss-Fallen und Flugkuss): längere, spannendere Runden
   grund: 0.5,                        // Grundschläge und -tritte: Anteil des Grundschadens
   komboMin: 0.65, komboMax: 1.3, komboBasis: 0.5, komboProSek: 0.32,   // Kombos: je langsamer, desto stärker
-  blockSchaden: 0.1,                // geblockt: nur dieser Anteil kommt durch (nie bis zum K.o.)
+  blockSchaden: 0.2,                // geblockt: nur dieser Anteil kommt durch (Phase 9: 20 %; nie bis zum K.o.)
+  ruheBlock: 0.2,                   // Phase 9: wer so lange nichts drückt, verteidigt sich von selbst
   konterZeit: 0.5, konterMal: 1.6,   // nach einem Block: so lange zählt der nächste Treffer so viel mehr
   abprall: 0.4,                      // wer geblockt wird, kann so lange nicht neu angreifen (Zeit für den Konter)
   serieMax: 3, serieZeit: 1.0, frei: 0.8,   // nach 3 Zügen hintereinander, die treffen, während man taumelt: losreissen, so lange nicht treffbar
@@ -402,7 +403,9 @@ function springe(k) {
   if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.tempo); k.laufend.time = META.sprung.ab; }
 }
 function getroffen(k, staerke, von) {
-  if (k.trick && k.trick.tr.id === 'kuss' && modus === 'kampf') { logE({ art: 'standfest', von: k.seite, zug: 'kuss' }); k.f.kopf.stoss(-25); return; }   // Schmatzer wird nicht unterbrochen
+  if (k.trick && k.trick.tr.id === 'kuss' && modus === 'kampf') {   // Phase 10: Treffer im Anlauf wehrt den Kuss ab; danach bleibt der Schmatzer standfest
+    if (!k.kissHit && kussImAnlauf(k)) { logE({ art: 'kussAbgewehrt', von: k.seite }); trickEnde(k, 'abgewehrt'); }
+    else { logE({ art: 'standfest', von: k.seite, zug: 'kuss' }); k.f.kopf.stoss(-25); return; } }
   if (k.trick && k.trick.tr.panzer && staerke < 10) { logE({ art: 'standfest', von: k.seite, zug: k.trick.tr.id }); k.f.lehn.stoss(-12); k.f.kopf.stoss(-25); return; }
   if (k.trick && k.trick.tr.id !== 'opfer') { logE({ art: 'unterbrochen', von: k.seite, zug: k.trick.tr.id, nach: +(spielZeit - k.trick.start).toFixed(3) }); k.trick = null; k.schwer = false; }
   k.geplant = null;
@@ -502,6 +505,8 @@ function posen(k, dt, geht, vor) {
     add('Spine', lehn, 0, 0);
     const arm = k.f.arm.schritt(geht ? (vor ? 6 : -4) : 0, dt); add('RightArm', 0, -arm, 0); add('LeftArm', 0, arm, 0);
     const kopf = k.f.kopf.schritt(0, dt); add('Neck', kopf, 0, 0);
+    const dk = (k.deckung = (k.deckung || 0) + ((istBlock(k) ? 1 : 0) - (k.deckung || 0)) * Math.min(1, dt * 14));   // Phase 9: Abwehrhaltung – Kinn runter, Oberkörper leicht zurück
+    if (dk > 0.01) { add('Spine', -4 * dk, 0, 0); add('Neck', 7 * dk, 0, 0); add('Spine2', -3 * dk, 0, 0); }
     k.root.rotation.z += k.f.kipp.schritt(0, dt) * 0.03;   // kurz aus dem Lot nach einem Treffer
   }
   for (const b in o) if (o[b] && k.B[b]) k.B[b].quaternion.multiply(o[b]);
@@ -548,6 +553,7 @@ function vergleichSchritt(dt) {
 // ---------- Kampf-Modus: du steuerst links, rechts kämpft der Computer ----------
 
 function druck(taste, puf, st = STEUER_A) {   // st: wer drückt (eigene Figur, im Mehrspieler auch die Figur des Gasts)
+  if (!puf) st.aktiv = spielZeit;   // Phase 9: Taste gedrückt → keine Abwehr von selbst
   const A = st.k, Bf = st.g, STIL = st.stil, halt = st.halt, folge = st.folge;   // Richtung + Knopf wie im Spiel (Muster 1), dazu Kombos aus den letzten Tasten; zu früh gedrückt = kurz gemerkt
   if (modus !== 'kampf' || taste === 'left' || taste === 'right') return true;
   if (taste === 'down') { if (['stand', 'landung'].includes(A.zustand) && !A.trick) A.setze('duck'); return true; }
@@ -626,9 +632,16 @@ function musterWert() {   // 0 … 1: wie stark drückt der Spieler immer dassel
   return Math.max(...Object.values(n)) / neu.length > 0.7 || neu.length >= 7 ? 1 : 0.4;
 }
 function kiKombos() { return KI._kombos ??= KOMBOS.filter(kb => kb.stil === STIL_B && kb.art === 'kombo' && TR[kb.id] && !kb.eingabe.startsWith('L')).map(kb => kb.id); }
+function kiGriffe(G) {   // Züge, die durch die Abwehr gehen: Griffe, Würfe, Durchtauchen, Kitzeln – und gegen Abwehr im Stehen der tiefe Tritt
+  const alle = KI._griffe ??= KOMBOS.filter(kb => (kb.stil === STIL_B || kb.stil === 'alle') && TR[kb.id] && !kb.eingabe.startsWith('L') && (TR[kb.id].griffWurf || TR[kb.id].greifen || TR[kb.id].durch || TR[kb.id].lachen || /^d_.*_t$/.test(kb.id))).map(kb => kb.id);
+  return G.zustand === 'duck' ? alle.filter(id => !/^d_.*_t$/.test(id)) : alle; }
 function kiAngriff(R, G, d, reich) {
-  const offen = !istBlock(G) && (G.zustand !== 'taumeln' || G.prallBis > spielZeit) && (G.trick || R.konterBis > spielZeit || G.zustand === 'landung');   // küssen, wenn der Spieler gerade nicht aufpasst
+  const offen = (G.zustand !== 'taumeln' || G.prallBis > spielZeit) && ((G.trick && G.trick.gefeuert.size > 0) || R.konterBis > spielZeit || G.zustand === 'landung' || istBlock(G));   // küssen, wenn der Spieler gerade nicht aufpasst (nach seinem Treffer, nicht mitten in seinen Angriff hinein)
   if ((R.meter || 0) >= 100 && d < reich + 0.2 && offen && Math.random() < KI_WERTE.kussMax * Math.pow(KI.s, 2) && kussBezahlen(R, 'kuss')) { if (!starteTrick(R, 'kuss', G)) { R.meter = 100; R.kissHit = true; } return; }
+  if (istBlock(G) && Math.random() < 0.3 + 0.5 * kiS()) {   // Phase 9: der Spieler wehrt ab → greifen, werfen, kitzeln, tief treten gehen durch
+    const g = kiGriffe(G).filter(id => (TR[id].reich || 1) >= d - 0.05 && !komboPausiert(R, id));
+    if (g.length && starteTrick(R, g[Math.floor(Math.random() * g.length)], G)) return;
+  }
   if (Math.random() < kiW('kombo')) {
     const m = kiKombos().filter(id => (TR[id].reich || 1) >= d - 0.05 && !komboPausiert(R, id));
     if (m.length && starteTrick(R, m[Math.floor(Math.random() * m.length)], G)) return;
@@ -646,7 +659,8 @@ function kampfKI(dt) {
   if (!gAngriff && ki.gesehen) { if (ki.gesehen.gefeuert && ki.gesehen.gefeuert.size === 0 || d < reich) ki.luecke = spielZeit + 0.35; ki.gesehen = null; ki.reagiere = 0; }   // Angriff vorbei: Lücke zum Bestrafen
   if (ki.reagiere && spielZeit >= ki.reagiere) { ki.reagiere = 0;
     if (gAngriff && d < (gAngriff.tr.reich || 1.1) + 0.25 && ['stand', 'landung', 'duck'].includes(R.zustand) && !R.trick) {
-      if (Math.random() < Math.min(0.95, kiW('block') + musterWert() * KI_WERTE.muster * kiS() + (gAngriff.tr.id === 'kuss' ? 0.3 * kiS() : 0))) {
+      if (gAngriff.tr.id === 'kuss') { if (Math.random() < 0.1 + 0.85 * kiS() && !G.kissHit && kussImAnlauf(G, 0.05)) { R.kiBlock = 0; angriff(R, 'punch'); R.denk = kiW('pause') * 0.5; } }   // Phase 10: in den Kuss-Anlauf schlagen
+      else if (Math.random() < Math.min(0.95, kiW('block') + musterWert() * KI_WERTE.muster * kiS())) {
         R.kiBlock = spielZeit + 0.5; ki.blockEnde = spielZeit + 1.0; if (/^d_.*_t$/.test(gAngriff.tr.id)) R.setze('duck'); else if (R.zustand === 'duck') R.setze('stand');
       } else if (Math.random() < 0.3 * KI.s) ki.zurueck = spielZeit + 0.3;
     } }
@@ -660,7 +674,7 @@ function kampfKI(dt) {
   // Deckung: steht der Spieler nah, geht ein starker Gegner manchmal von selbst in Abwehr (öfter, wenn der Spieler immer dasselbe drückt)
   if (!(R.kiBlock > spielZeit) && !R.trick && d < reich + 0.35 && !(ki.deckungPause > spielZeit) && Math.random() < dt * kiS() * (KI_WERTE.deckung + KI_WERTE.musterDeckung * musterWert() + ((G.meter || 0) >= 100 ? 2.5 : 0))) {
     R.kiBlock = spielZeit + 0.35 + 0.4 * Math.random(); ki.blockEnde = R.kiBlock; ki.deckungPause = R.kiBlock + 0.6; }
-  // Kuss-Wache: hat der Spieler die Kuss-Leiste voll und steht nah, hält ein starker Gegner öfter die Deckung (wie im 2D-Spiel)
+  // Kuss-Wache: hat der Spieler die Kuss-Leiste voll und steht nah, hält ein starker Gegner öfter die Deckung (gegen Schläge; den Kuss selbst wehrt er ab Phase 10 mit einem Schlag in den Anlauf ab, siehe oben)
   if ((G.meter || 0) >= 100 && d < reich + 0.5 && !R.trick && R.denk > 0 && !(ki.wacheBis > spielZeit)) { ki.wacheBis = spielZeit + 0.5; if (Math.random() < 0.9 * Math.sqrt(kiS())) { R.kiBlock = Math.max(R.kiBlock || 0, spielZeit + 0.5); ki.blockEnde = R.kiBlock; } }
   // 2) Kontern nach einem Block (auch mitten im Blocken), Lücken bestrafen
   if (R.konterBis > spielZeit && d < reich + 0.3 && !ki.konterVersucht) { ki.konterVersucht = true; if (Math.random() < kiW('konter')) { R.kiBlock = 0; kiAngriff(R, G, d, reich); R.denk = kiW('pause') * 0.8; return; } }
@@ -875,7 +889,7 @@ const TRICKS = [
   { id: 'lowkick', name: 'Tiefer Tritt', griff: 'geduckt 🦶 (Grundangriff)', teile: [['lowkick', 0.3, 1.1]], treffer: [[0, 0.6, 6]], start: 0.16, nach: 1.5, glieder: FUESSE, abstand: 1.1, stand: 'gut', quelle: 'Mma Low Kick' },
   { id: 'airkick', name: 'Sprungtritt', griff: 'in der Luft 🦶 (Grundangriff)', teile: [['airkick', 0.25, 0.9]], treffer: [[0, 0.45, 8]], start: 0.15, nurLuft: true, glieder: FUESSE, abstand: 1.1, stand: 'gut', quelle: 'Flying Sidekick From A Run (nur der Teil in der Luft)' },
   { id: 'wurf', name: 'Wurf', griff: 'ganz nah 👊 (Grundangriff)', teile: [['wurf', 1.0, 4.6]], greifen: [0, 1.25], rand: 0.15, schadenBei: 3.4, dmgWurf: 18, start: 0.15, griffWurf: 'wurfOpfer', glieder: HAENDE, abstand: 0.75, stand: 'aehnlich', quelle: 'Shoulder Throw Aggressor + Victim (Abstand und Drehung von Hand angepasst)' },
-  { id: 'kuss', name: 'Schmatzer', griff: '💋', teile: [['kuss', 1.0, 2.6]], kuss: [[0, 1.57]], start: 0.3, rand: 0.04, nah: true, dash: [1.0, 1.6, 1.2], glieder: ['Head'], abstand: 0.9, stand: 'gut', quelle: 'Kissing A Shorter Person For A Short Period' },
+  { id: 'kuss', name: 'Schmatzer', griff: '💋', teile: [['kuss', 1.0, 2.6]], kuss: [[0, 1.57]], start: 0.6, rand: 0.04, nah: true, dash: [1.0, 1.6, 1.2], glieder: ['Head'], abstand: 0.9, stand: 'gut', quelle: 'Kissing A Shorter Person For A Short Period' },
   { id: 'flugkuss', name: 'Flugkuss', griff: '▶ + 💋', teile: [['flugkuss', 2.0, 3.4]], geschoss: [[0, 2.5, '💋', 0]], start: 0.25, abstand: 3.2, stand: 'gut', quelle: 'Blowing A Kiss' },
   { id: 'kussregen', name: 'Kussregen', griff: 'in der Luft 💋', teile: [['flugkuss', 1.9, 3.4]], geschoss: [[0, 2.0, '💋', 0], [0, 2.15, '💋', 0], [0, 2.3, '💋', 0], [0, 2.45, '💋', 0], [0, 2.6, '💋', 0]], nurLuft: true, start: 0.2, nach: 1.6, abstand: 3.2, stand: 'aehnlich', quelle: 'Blowing A Kiss, schneller, drei Küsse' },
   { id: 'falle', name: 'Lippenstift-Falle', griff: '▼ + 💋', teile: [['falle', 0.5, 1.9]], geschoss: [[0, 0.87, '💄', 0, true]], start: 0.2, abstand: 3.0, stand: 'aehnlich', quelle: 'Throwing An Object From A Standard Pose' },
@@ -1214,11 +1228,13 @@ function steuerVon(k) { return k === A ? STEUER_A : (NETZ === 'host' && k === Bf
 function istBlock(k) {
   if (modus !== 'kampf' || k.trick || k.y > 0.02 || !['stand', 'duck', 'landung'].includes(k.zustand)) return false;
   const st = steuerVon(k), weg = st ? (k.dir > 0 ? st.halt.left : st.halt.right) : false;
-  return !!(weg || k.kiBlock > spielZeit);
+  // Phase 9: Spieler (nicht der Computer) verteidigen sich von selbst, wenn sie kurz nichts drücken; Ducken ohne weitere Taste = Abwehr unten
+  const ruhig = !!st && k.zustand !== 'landung' && !st.halt.left && !st.halt.right && !st.halt.up && spielZeit - (st.aktiv ?? -9) >= BAL.ruheBlock;
+  return !!(weg || ruhig || k.kiBlock > spielZeit);
 }
 function blockPasst(ziel, von, tr) {
   if (!istBlock(ziel) || (von.x - ziel.x) * ziel.dir < -0.05) return false;   // nur nach vorne
-  if (tr && (tr.griffWurf || tr.greifen || tr.durch || tr.lachen)) return false;   // Kuss: geblockt mit «NÖ!» wie im 2D-Spiel   // Griffe, Würfe, Durchtauchen, Kitzeln gehen durch
+  if (tr && (tr.griffWurf || tr.greifen || tr.durch || tr.lachen || tr.id === 'kuss')) return false;   // Griffe, Würfe, Durchtauchen, Kitzeln gehen durch; Phase 10: gegen den nahen Kuss hilft Abwehr nicht
   const tief = tr && /^d_.*_t$/.test(tr.id), ueber = (tr && tr.nurLuft) || von.y > 0.3;
   return ziel.zustand === 'duck' ? !ueber : !tief;   // stehend: alles ausser Fegetritten; geduckt: alles ausser von oben
 }
@@ -1238,7 +1254,7 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
   if (tr && tr.lachen) { effekt(['😆', '🤣', '😂'][Math.floor(Math.random() * 3)], ziel.x, 2.0, 0.6, 0.6, 0.5); }
   if (modus === 'kampf' && !fest) {
     if (art === 'kuss' && ziel.zustand === 'taumeln' && !(ziel.prallBis > spielZeit)) { effekt('💨', ziel.x, 1.6, 0.4, 0.3, 0.45); logE({ art: 'vorbei', von: ziel.seite, zug: 'kuss' }); return; }   // wer gerade taumelt, wackelt dem Kuss weg: küssen braucht den richtigen Moment
-    if (art === 'kuss' && blockPasst(ziel, von, tr)) { klang('t', 'block', ziel); wort('w.no', ziel.x, 2.15, '#f48fb1', 0.3); effekt('🛡️', ziel.x + ziel.dir * 0.3, 1.3, 0.35, 0.1, 0.55); ziel.konterBis = spielZeit + BAL.konterZeit; logE({ art: 'block', von: ziel.seite, zug: 'kuss' }); return; }
+    // (Phase 10: der nahe Kuss lässt sich nicht mehr blocken – nur durch einen Treffer im Anlauf abwehren)
     if (blockPasst(ziel, von, tr)) {   // geblockt: wenig Schaden, zurückgeschoben, kurz danach ein Konter
       ziel.hp = Math.max(1, ziel.hp - dmg * BAL.blockSchaden); ziel.meter = Math.min(100, (ziel.meter || 0) + BAL.leisteBlock);
       const nahDran = Math.abs(von.x - ziel.x) < nahAbst(von, ziel) + 0.9;   // Geschosse und Bodenwellen: der Werfer steht weit weg und prallt nicht ab
@@ -1286,6 +1302,9 @@ function treffe(von, ziel, dmg, art, tr, ort, fest) {
   if (tr && tr.umfallen) { ziel.f.kipp.stoss(von.dir * ziel.dir * 12); }
 }
 
+const KUSS_ANLAUF_ENDE = 1.42;   // Phase 10: bis zu dieser Stelle im Kuss-Clip ist es Anlauf (der Kuss trifft ab 1,42 s)
+function kussImAnlauf(k, rest = 0) { const T = k.trick; return !!T && T.tr.id === 'kuss' && (T.teil < 0 || (T.teil === 0 && k.laufend && k.laufend.time < KUSS_ANLAUF_ENDE - rest)); }
+function kussAnlaufZeigen(k) { wort('w.mmh', k.x + k.dir * 0.2, 2.15, '#f48fb1', 0.26); for (let i = 0; i < 3; i++) setTimeout(() => { if (k.trick && k.trick.tr.id === 'kuss') effekt('💗', k.x + k.dir * (0.3 + 0.1 * i), 1.75 + 0.15 * i, 0.3, 0.45, 0.5); }, i * 110); }
 function starteTrick(k, id, gegner) {
   const tr = TR[id]; if (!tr || !k.lib[tr.teile[0][0]] || ['taumeln', 'ko', 'sieg', 'aufstehen'].includes(k.zustand)) return false;
   const nein = () => { if (!k.trick && k.zustand === 'trick') k.setze('stand'); return false; };   // abgelehnt: nie im leeren Trick-Zustand hängen bleiben
@@ -1300,12 +1319,13 @@ function starteTrick(k, id, gegner) {
   if (tr.abheben && !inLuft && k.lib.sprung) {   // erst kurz in die Hocke (Sprung-Clip bis zum Abdrücken), dann Absprung aus der Physik
     k.trick.hocke = true; k.spiele(k.lib.sprung, 0.08, true, 3); k.laufend.time = 0.6;
   } else naechsterTeil(k);
+  if (id === 'kuss' && modus === 'kampf') kussAnlaufZeigen(k);
   logE({ art: 'start', von: k.seite, zug: id, abstand: gegner ? +Math.abs(gegner.x - k.x).toFixed(2) : null, luft: inLuft, gz: gegner && gegner.zustand, gfrei: gegner && gegner.freiBis > spielZeit });
   if (!window.__sim_laeuft && modus !== 'kampf') { document.getElementById('schritt').textContent = tr.name + ' · ' + tr.griff; for (const z of document.querySelectorAll('.zeile')) z.classList.toggle('an', z.dataset.id === id); }
   return true;
 }
 function trickEnde(k, grund) { const T = k.trick; if (!T) return; if (KOMBO_IDS.has(T.tr.id)) (k.komboZeit ??= {})[T.tr.id] = spielZeit;
-  if (T.tr.id === 'kuss' && !k.kissHit && modus === 'kampf' && !SPIEL.kussRunde) { k.meter = 50; wort('w.miss', k.x, 1.8, '#f48fb1', 0.28); } const zurHocke = k === A && modus === 'kampf' && halt.down && k.y < 0.05 && k.lib.duckIdle; k.trick = null; k.schwer = false; k.graebt = false; k.schwebt = false; k.model.visible = true; k.fl = null; if (k.zustand === 'trick') { if (k.y > 0.05) { k.setze('luft'); if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.luftTempo); k.laufend.time = 1.0; } } else k.setze(grund === 'landung' ? 'landung' : 'stand'); } if (zurHocke && k.zustand === 'stand') k.setze('duck');
+  if (T.tr.id === 'kuss' && !k.kissHit && modus === 'kampf' && !SPIEL.kussRunde) { k.meter = 50; if (grund === 'abgewehrt') { wort('w.abgewehrt', k.x, 2.15, '#ff8a80', 0.32); for (let i = 0; i < 3; i++) effekt('💔', k.x + k.dir * (0.15 + i * 0.12), 1.7 + i * 0.12, 0.3, 0.5, 0.6); klang('t', 'block', k); } else wort('w.miss', k.x, 1.8, '#f48fb1', 0.28); } const zurHocke = k === A && modus === 'kampf' && halt.down && k.y < 0.05 && k.lib.duckIdle; k.trick = null; k.schwer = false; k.graebt = false; k.schwebt = false; k.model.visible = true; k.fl = null; if (k.zustand === 'trick') { if (k.y > 0.05) { k.setze('luft'); if (k.lib.sprung) { k.spiele(k.lib.sprung, 0.12, true, META.sprung.luftTempo); k.laufend.time = 1.0; } } else k.setze(grund === 'landung' ? 'landung' : 'stand'); } if (zurHocke && k.zustand === 'stand') k.setze('duck');
   if (grund === 'landung') { k.vx = 0; k.f.dip.stoss(-11); if (T.tr.landClip && k.lib[T.tr.landClip[0]]) { k.spiele(k.lib[T.tr.landClip[0]], 0.06, true, 1.3); k.laufend.time = T.tr.landClip[1]; k.landLang = 0.7; effekt('💨', k.x - 0.3, 0.15, 0.5, 0.3, 0.5); effekt('💨', k.x + 0.3, 0.15, 0.5, 0.3, 0.5); } else landeClip(k); } }
 function naechsterTeil(k) {
   const T = k.trick; T.teil++; const teil = T.tr.teile[T.teil];
@@ -1665,6 +1685,7 @@ window.__netzStandTest = () => netzStand();
 window.__netEin = m => {
   if (NETZ !== 'host') return; const h = STEUER_B.halt, warUnten = h.down, b = m.b | 0;
   for (const [bit, t] of [[1, 'left'], [2, 'right']]) if ((b & bit) && !h[t]) { antippen(STEUER_B, t); STEUER_B['t' + t] = STEUER_B['t' + t] === -9 ? -1 : spielZeit; }
+  if ((b & 7) !== ((h.left ? 1 : 0) | (h.right ? 2 : 0) | (h.up ? 4 : 0)) || (m.d || []).length) STEUER_B.aktiv = spielZeit;
   Object.assign(h, { left: !!(b & 1), right: !!(b & 2), up: !!(b & 4), down: !!(b & 8) });
   if (warUnten && !h.down) duckAuf(Bf);
   for (const t of m.d || []) druck(t, null, STEUER_B);
@@ -1672,6 +1693,7 @@ window.__netEin = m => {
 // Eigene Tasten: beim Gast ans Menü (übers Netz zum Gastgeber), sonst direkt
 let netzBits = -1;
 function eingabe(taste) {
+  if (taste) STEUER_A.aktiv = spielZeit;
   if (['punch', 'kick', 'kuss'].includes(taste)) { DRUECKE.push({ t: spielZeit, taste }); if (DRUECKE.length > 12) DRUECKE.shift(); }
   if ((taste === 'left' || taste === 'right') && NETZ !== 'gast') { antippen(STEUER_A, taste); if (STEUER_A['t' + taste] !== -9) STEUER_A['t' + taste] = spielZeit; else STEUER_A['t' + taste] = -1; }
   else if (taste === 'left' || taste === 'right') STEUER_A['t' + taste] = spielZeit;
@@ -1927,6 +1949,9 @@ window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new TH
 window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
 window.__arenaInfo = () => ({ id: arena.id, schule: arena.schule, grenzen: [xMin, xMax], kinder: arena.gruppe.children.length, zuschauer: ZS.liste.length, farben: ZS.liste.map(z => +z.mesh.material.userData.u.uDreh.value.toFixed(2)) });
 window.__lebenZeitMessen = n => { const t = performance.now(); for (let i = 0; i < n; i++) { lebenVorBild(1 / 60); lebenNachBild(); } return (performance.now() - t) / n; };   // Test: ms pro Bild für beide Figuren
+window.__neuRunde = () => neu();   // Test: Figuren und Runde zurücksetzen
+window.__istBlock = w => istBlock(w === 'B' ? Bf : A);
+window.__kussImAnlauf = w => kussImAnlauf(w === 'B' ? Bf : A);
 window.__lider = () => MODELLE.map(([k, m]) => [k === A ? 'A' : 'B', !!m.lider, !!(m.lider && m.lider.visible)]);
 window.__lebenMessen = (wer = 'A') => {   // Test: Hüfte gedreht? Füsse verrutscht? Hüfte verschoben?
   const k = wer === 'A' ? A : Bf, wq = b => k.B[b].getWorldQuaternion(new THREE.Quaternion()), wp2 = b => k.B[b].getWorldPosition(new THREE.Vector3());

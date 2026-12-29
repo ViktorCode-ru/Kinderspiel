@@ -27,6 +27,14 @@ export function einrichten(I) {
   const kombos = () => I.KOMBOS.filter(k => (k.stil === I.STIL) && k.art === 'kombo' && I.TR[k.id] && !k.eingabe.startsWith('L'));
   const sah = { start: null };   // was der Bot vom Gegner gesehen hat
   const BOTS = {
+    nichts: () => {},   // Phase 9: steht nur herum (verteidigt sich von selbst) – darf nicht gewinnen
+    kuesser: st => {   // Phase 10: geht nah ran, schlägt, küsst sofort, wenn die Leiste voll ist
+      if (f < (st.bis || 0)) return; allesLos();
+      if (abstand() > reich()) { an(hin()); st.bis = f + 6; return; }
+      if (!frei()) return;
+      if ((A.meter || 0) >= 100) { tippe('kuss'); st.bis = f + 40; return; }
+      tippe(Math.random() < 0.5 ? 'punch' : 'kick'); st.bis = f + 14;
+    },
     faust: () => { if (f % 8 === 0) tippe('punch'); abstand() > 1.0 ? an(hin()) : aus(hin()); },
     tritt: () => { if (f % 8 === 0) tippe('kick'); abstand() > 1.0 ? an(hin()) : aus(hin()); },
     wechsel: () => { if (f % 8 === 0) tippe((f / 8) % 2 ? 'kick' : 'punch'); abstand() > 1.0 ? an(hin()) : aus(hin()); },

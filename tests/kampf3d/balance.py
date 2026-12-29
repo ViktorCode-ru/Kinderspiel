@@ -21,7 +21,7 @@ SZ = [szenario('Leicht Level 1', 'leicht', 1), szenario('Leicht Level 10', 'leic
       szenario('Mittel Level 1', 'mittel', 1), szenario('Mittel Level 10', 'mittel', 10), szenario('Mittel Level 20 Lehrer', 'mittel', 20, True),
       szenario('Schwer Level 1', 'monster', 1), szenario('Schwer Level 20 Lehrer', 'monster', 20, True)]
 PAARE = [('luchs', 'baer'), ('baer', 'lama'), ('lama', 'luchs'), ('gargol', 'ratte'), ('ratte', 'gargol')]
-BOTS = ['faust', 'tritt', 'wechsel', 'zufall', 'kind', 'kombo', 'strategie']
+BOTS = ['faust', 'tritt', 'wechsel', 'zufall', 'kind', 'kombo', 'strategie', 'nichts', 'kuesser']
 
 async def paar(b, tier, gegner, bots, runden, ergebnis):
     pg = await b.new_page(viewport={'width': 320, 'height': 200})
