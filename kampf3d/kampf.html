@@ -1167,6 +1167,8 @@ function kussArt(k, st, h, luft, vorn, hinten, unten) {
   if (!k.kussVar) return 'kuss';
   if (luft) return 'kussregen';
   if (unten) return 'falle';
+  // Volle Leiste und nah dran: immer der Schmatzer, auch wenn man gerade erst mit ▶ hingelaufen ist (sonst kam aus Versehen der Flugkuss, der die Runde nicht gewinnt)
+  if (vorn && (k.meter || 0) >= 100 && Math.abs((k === A ? Bf : A).x - k.x) <= REICH.kuss) return 'kuss';
   if (vorn && spielZeit - (st['t' + (k.dir > 0 ? 'right' : 'left')] || -9) <= FRISCH) return 'flugkuss';
   if (hinten && spielZeit - (st['t' + (k.dir > 0 ? 'left' : 'right')] || -9) <= FRISCH) return 'schild';
   return 'kuss';

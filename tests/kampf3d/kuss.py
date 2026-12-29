@@ -31,6 +31,12 @@ async def main():
         hp0 = await pg.evaluate(V+'.B.hp'); await pg.evaluate(V+'.schritt(200)'); d2 = hp0 - await pg.evaluate(V+'.B.hp')
         melde(0 < d2 < d1, f'Flugkuss aus grösserer Entfernung schwächer ({d2:.0f} < {d1:.0f})')
         await pg.evaluate('window.__bild()'); await pg.screenshot(path='/tmp/hy/k2.png')
+        # 4b) Nah dran mit voller Leiste: ▶ + 💋 ist der Schmatzer (gewinnt), mit halber Leiste weiter der Flugkuss
+        for meter, soll in ((100, 'kuss'), (60, 'flugkuss')):
+            await neu(-0.45, 0.45); await pg.evaluate(V+f'.A.meter={meter}')
+            await pg.keyboard.down('ArrowRight'); await pg.evaluate(V+'.schritt(2)'); await pg.keyboard.press('d'); await pg.keyboard.up('ArrowRight'); await pg.evaluate(V+'.schritt(2)')
+            zug = await pg.evaluate(V+'.A.trick && '+V+'.A.trick.tr.id'); await pg.evaluate(V+'.schritt(150)'); s = await pg.evaluate('window.__spiel.siege.A')
+            melde(zug == soll and s == (1 if meter == 100 else 0), f'nah, ▶ + 💋, Leiste {meter}: {zug}, Runden gewonnen {s}')
         # 5) Falle: ▼ + 💋
         await neu(-1.6, 1.4); await pg.evaluate(V+'.A.meter=50')
         await pg.keyboard.down('ArrowDown'); await pg.evaluate(V+'.schritt(2)'); await pg.keyboard.press('d'); await pg.evaluate(V+'.schritt(80)'); await pg.keyboard.up('ArrowDown')
