@@ -206,6 +206,12 @@ const tierName = id => TIERE[id].name[LANG] || TIERE[id].name.en;
 const LADER = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const LADEN_XBOT = LADER.loadAsync('daten/Xbot.glb'), LADEN_GLB = {};
 for (const t of new Set([TIER_A, TIER_B])) if (TIERE[t].modell && !LADEN_GLB[TIERE[t].modell]) LADEN_GLB[TIERE[t].modell] = LADER.loadAsync('daten/' + TIERE[t].modell);
+function zsAuswahl(arenaId) {   // Zuschauer: gleiche Auswahl auf beiden Geräten (Saat aus Tieren und Arena)
+  let saat = [...(TIER_A + TIER_B + arenaId)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;
+  const zf = () => { saat = (saat * 16807) % 2147483647; return (saat - 1) / 2147483646; };
+  return { zf, arten: [...ZUSCHAUER].sort(() => zf() - 0.5).slice(0, 4) }; }
+const ZS_LADEN = {};   // Zuschauer gleich mitladen, damit sie beim Kampfstart schon da sind
+if (!PAR.has('foto') && !PAR.has('sim')) for (const t of zsAuswahl(ARENEN_LISTE.includes(PAR.get('arena')) ? PAR.get('arena') : 'schulhof').arten) ZS_LADEN[t] = LADER.loadAsync('daten/zuschauer/' + t + '.glb').catch(() => null);
 // ---------- Bühne ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: PAR.has('foto') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -226,7 +232,7 @@ const SCHULNAME = (PAR.get('schule') || '').slice(0, 24) || T('d3.schule');
 let arena = await arenaBauen(ARENA_ID);
 async function arenaBauen(id, schule = SCHULNAME) {
   const mod = await import('./arenen/' + id + '.js'), gruppe = new THREE.Group(); scene.add(gruppe);
-  const a = mod.baue(arenaWerkzeug(THREE, gruppe, { schulname: schule, stufen, T, merge: mergeGeometries }));
+  const W = arenaWerkzeug(THREE, gruppe, { schulname: schule, stufen, T, merge: mergeGeometries }), a = mod.baue(W); a.bereit = W.bereit();   // Fotos (Arenen 2.0) laden im Hintergrund
   a.id = id; a.schule = schule; a.gruppe = gruppe; scene.background = new THREE.Color(a.himmel || '#a9dcff'); scene.fog = a.nebel ? new THREE.Fog(a.himmel || '#a9dcff', a.nebel[0], a.nebel[1]) : null;
   return a;
 }
@@ -620,7 +626,7 @@ const nahAbst = (a, b, wert = 0.55) => wert * (gr(a) + gr(b)) / 2;
 // ---------- Computer-Gegner (Phase 2): sieht Angriffe, blockt, kontert, nutzt die Kombos seines Kampfstils ----------
 // Alles hängt an einer Stärke KI.s (0 = Anfang der Kampagne, 1 = letzte Lehrer). Zahlen eingestellt mit tests/kampf3d/balance.py.
 const KI_WERTE = window.__kiWerte = {
-  kurve: 1.5, reaktion: [0.8, 0.08], kussMax: 0.6, block: [0.03, 0.95], pause: [1.8, 0.3], kombo: [0.08, 0.7], konter: [0.05, 0.95], strafe: [0, 0.9], deckung: 0.8, musterDeckung: 1.2, abstand: [0, 0.5], tempo: [1.2, 2.1], muster: 0.35,
+  kurve: 1.5, reaktion: [0.8, 0.08], kussMax: 0.6, block: [0.03, 0.95], pause: [1.8, 0.3], kombo: [0.08, 0.7], konter: [0.05, 0.95], strafe: [0, 0.9], deckung: 1.4, musterDeckung: 2.6, abstand: [0, 0.5], tempo: [1.2, 2.1], muster: 0.35,
 };
 const kiS = () => Math.pow(Math.min(1, KI.s), KI_WERTE.kurve) + Math.max(0, KI.s - 1);   // sanfter Anstieg: Anfang und Mitte der Kampagne bleiben machbar
 const KI_MEISTER = { reaktion: 0.05, block: 0.97, pause: 0.18, kombo: 0.85, konter: 1, strafe: 1, abstand: 0.6, tempo: 2.6 };   // Stärke über 1 (Schwer): bis hierhin
@@ -659,7 +665,7 @@ function kampfKI(dt) {
   if (!gAngriff && ki.gesehen) { if (ki.gesehen.gefeuert && ki.gesehen.gefeuert.size === 0 || d < reich) ki.luecke = spielZeit + 0.35; ki.gesehen = null; ki.reagiere = 0; }   // Angriff vorbei: Lücke zum Bestrafen
   if (ki.reagiere && spielZeit >= ki.reagiere) { ki.reagiere = 0;
     if (gAngriff && d < (gAngriff.tr.reich || 1.1) + 0.25 && ['stand', 'landung', 'duck'].includes(R.zustand) && !R.trick) {
-      if (gAngriff.tr.id === 'kuss') { if (Math.random() < 0.1 + 0.85 * kiS() && !G.kissHit && kussImAnlauf(G, 0.05)) { R.kiBlock = 0; angriff(R, 'punch'); R.denk = kiW('pause') * 0.5; } }   // Phase 10: in den Kuss-Anlauf schlagen
+      if (gAngriff.tr.id === 'kuss') { if (Math.random() < 0.1 + 0.45 * kiS() && !G.kissHit && kussImAnlauf(G, 0.05)) { R.kiBlock = 0; angriff(R, 'punch'); R.denk = kiW('pause') * 0.5; } }   // Phase 10: in den Kuss-Anlauf schlagen
       else if (Math.random() < Math.min(0.95, kiW('block') + musterWert() * KI_WERTE.muster * kiS())) {
         R.kiBlock = spielZeit + 0.5; ki.blockEnde = spielZeit + 1.0; if (/^d_.*_t$/.test(gAngriff.tr.id)) R.setze('duck'); else if (R.zustand === 'duck') R.setze('stand');
       } else if (Math.random() < 0.3 * KI.s) ki.zurueck = spielZeit + 0.3;
@@ -672,10 +678,9 @@ function kampfKI(dt) {
   if (R.zustand === 'duck' && !(R.kiBlock > spielZeit)) R.setze('stand');
   if (R.zustand !== 'stand' || G.zustand === 'ko') { if (R.zustand !== 'luft') R.vx = 0; return; }
   // Deckung: steht der Spieler nah, geht ein starker Gegner manchmal von selbst in Abwehr (öfter, wenn der Spieler immer dasselbe drückt)
-  if (!(R.kiBlock > spielZeit) && !R.trick && d < reich + 0.35 && !(ki.deckungPause > spielZeit) && Math.random() < dt * kiS() * (KI_WERTE.deckung + KI_WERTE.musterDeckung * musterWert() + ((G.meter || 0) >= 100 ? 2.5 : 0))) {
+  if (!(R.kiBlock > spielZeit) && !R.trick && d < reich + 0.35 && !(ki.deckungPause > spielZeit) && Math.random() < dt * kiS() * (KI_WERTE.deckung + KI_WERTE.musterDeckung * musterWert() )) {
     R.kiBlock = spielZeit + 0.35 + 0.4 * Math.random(); ki.blockEnde = R.kiBlock; ki.deckungPause = R.kiBlock + 0.6; }
-  // Kuss-Wache: hat der Spieler die Kuss-Leiste voll und steht nah, hält ein starker Gegner öfter die Deckung (gegen Schläge; den Kuss selbst wehrt er ab Phase 10 mit einem Schlag in den Anlauf ab, siehe oben)
-  if ((G.meter || 0) >= 100 && d < reich + 0.5 && !R.trick && R.denk > 0 && !(ki.wacheBis > spielZeit)) { ki.wacheBis = spielZeit + 0.5; if (Math.random() < 0.9 * Math.sqrt(kiS())) { R.kiBlock = Math.max(R.kiBlock || 0, spielZeit + 0.5); ki.blockEnde = R.kiBlock; } }
+  // (Keine Kuss-Wache mehr: Abwehr hilft gegen den nahen Kuss nicht – der Computer stand sonst nur blockend herum, wenn die Kuss-Leiste des Spielers voll war)
   // 2) Kontern nach einem Block (auch mitten im Blocken), Lücken bestrafen
   if (R.konterBis > spielZeit && d < reich + 0.3 && !ki.konterVersucht) { ki.konterVersucht = true; if (Math.random() < kiW('konter')) { R.kiBlock = 0; kiAngriff(R, G, d, reich); R.denk = kiW('pause') * 0.8; return; } }
   if (R.kiBlock > spielZeit) { R.vx = 0; return; }
@@ -694,7 +699,6 @@ function kampfKI(dt) {
   if (ki.taeusch > spielZeit) R.vx = -weg * 2.4;
   if (gAngriff && d > (gAngriff.tr.reich || 1.1) + 0.3) ki.luecke = spielZeit + 0.5;   // greift ins Leere: hingehen und bestrafen
   // 4) Angreifen nach der Denkpause (ein starker Gegner wartet ab, wenn der Spieler einen Kuss bereit hat)
-  if (R.denk <= 0 && d < reich + 0.6 && (G.meter || 0) >= 100 && Math.random() < 0.8 * kiS()) { R.kiBlock = spielZeit + 0.6; ki.blockEnde = R.kiBlock; R.denk = 0.4; return; }
   if (R.denk <= 0 && d < reich + 0.6) {
     kiAngriff(R, G, d, reich); R.denk = kiW('pause') * (0.6 + 0.8 * Math.random());
     if (Math.random() < kiW('abstand')) ki.nachher = true;
@@ -1887,10 +1891,8 @@ const ZS_FARBEN = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88
 async function zuschauerLaden() {
   const gen = ++ZS.gen; for (const z of ZS.liste) z.mesh.removeFromParent(); ZS.liste = [];
   const plaetze = (arena.zuschauer || []).slice(0, PAR.has('wenig') ? 6 : 12); if (!plaetze.length || !ZUSCHAUER.length || PAR.has('foto') || PAR.has('sim')) return;
-  let saat = [...(TIER_A + TIER_B + arena.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;   // gleich auf beiden Geräten
-  const zf = () => { saat = (saat * 16807) % 2147483647; return (saat - 1) / 2147483646; };
-  const arten = [...ZUSCHAUER].sort(() => zf() - 0.5).slice(0, 4), geo = {}, tex = {};
-  for (const t of arten) { try { const g = await LADER.loadAsync('daten/zuschauer/' + t + '.glb'); if (gen !== ZS.gen) return; let m; g.scene.traverse(o => { if (o.isMesh && !m) m = o; });
+  const { zf, arten } = zsAuswahl(arena.id), geo = {}, tex = {};   // gleich auf beiden Geräten
+  for (const t of arten) { try { const g = await (ZS_LADEN[t] || LADER.loadAsync('daten/zuschauer/' + t + '.glb')); if (!g) continue; if (gen !== ZS.gen) return; let m; g.scene.traverse(o => { if (o.isMesh && !m) m = o; });
       const gg = m.geometry; gg.computeVertexNormals(); gg.computeBoundingBox(); g.scene.updateMatrixWorld(true);   // gepackt: die Knoten-Matrix (Skalierung, Versatz) gehört dazu
       const bb = new THREE.Box3().setFromBufferAttribute(gg.attributes.position).applyMatrix4(m.matrixWorld);   /* ohne Morph-Ziele (Arme hoch) */ geo[t] = { gg, matrix: m.matrixWorld.clone(), h: bb.max.y - bb.min.y, unten: bb.min.y }; tex[t] = m.material.map; } catch (e) { console.warn('Zuschauer', t, e); } }
   const da = arten.filter(t => geo[t]); if (!da.length) return;
@@ -1914,7 +1916,7 @@ function zuschauerSchritt(dt) {
     z.mesh.morphTargetInfluences[1] = Math.max(0, 0.35 * Math.sin(t * 0.7 * z.f + z.ph * 2) - 0.1) * (1 - z.mesh.morphTargetInfluences[0]);
     z.mesh.rotation.z = 0.04 * Math.sin(t * 1.3 * z.f + z.ph) + (ZS.uuuh > 0 ? 0.06 * ZS.uuuh : 0); z.mesh.rotation.x = -0.12 * ZS.uuuh; }
 }
-setTimeout(() => zuschauerLaden().catch(e => console.warn('Zuschauer', e)), 600);
+const ZS_BEREIT = Promise.race([Promise.all([zuschauerLaden().catch(e => console.warn('Zuschauer', e)), arena.bereit]), new Promise(r => setTimeout(r, 5000))]);   // Zuschauer und Arena-Fotos vor dem Kampfstart da (höchstens 5 s warten)   // vor dem Kampfstart da (höchstens 4 s warten)
 const LB_ALT = [];
 function beineVerschieben(k, bein, merke) {   // Hüfte nur verschieben (keine Drehung), Füsse bleiben am Platz, Knie beugen sich (IK)
   const B = k.B; if (!B.Hips || !B.LeftFoot || !B.RightFoot || (!bein.tief && !bein.seit && !bein.hebL && !bein.hebR)) return;
@@ -2120,7 +2122,7 @@ window.__setzeKI = (s, sek) => { KI.s = s; Bf.kiBlock = sek ? spielZeit + sek : 
 if (PAR.has('sim')) import('./simulation.js').then(m => { window.__simulation = m.einrichten({ A, B: Bf, halt, eingabe, duckAuf, neu, schritt, TR, LOG, KI, BAL, KOMBOS, STIL, STIL_B, nahAbst, SPIEL,
   zeit: () => spielZeit, kampfModus: () => { modus = 'kampf'; document.body.classList.add('kampf'); } }); });   // Test: Zug vorhanden   // Test: Schadensfaktor je Zug
 window.__v = { A, B: Bf, schritt: n => { for (let i = 0; i < n; i++) schritt(1 / 60); }, rechne: n => { for (let i = 0; i < n; i++) schritt(1 / 60, true); }, get vT() { return vT; }, setLeben: v => { LEBEN = v; } };
-document.getElementById('bModus').click(); siegPunkte(); if (NETZ !== 'host') startBanner();   // Gastgeber: erst, wenn der Gast bereit ist
+document.getElementById('bModus').click(); siegPunkte(); if (NETZ !== 'host') ZS_BEREIT.then(startBanner);   // Gastgeber: erst, wenn der Gast bereit ist
 requestAnimationFrame(loop);
 </script>
 </body>

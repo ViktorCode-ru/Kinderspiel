@@ -122,5 +122,39 @@ export function arenaWerkzeug(THREE, gruppe, opt) {
     const t = textur(o.px || 256, Math.round((o.px || 256) * h / w), malen); const m = bildMat(t, { umriss: false, transparent: !!o.transparent });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); if (o.ry) p.rotation.y = o.ry; gruppe.add(p); return p;
   }
-  return { THREE, gruppe, toon, zuschauerPlaetze, sammel, GEO, steinchen, gras, zufallsStellen, randStellen, flecken, laub, bodenBild, wandBild, box, zyl, kugel, ring, ebene, wand, textur, bildMat, schild, teil, baum, bank, zaun, vorn, vorneAktualisieren, zufall, zw, schulname: opt.schulname, text: k => (opt.T ? opt.T(k) : k), opt };
+  // ---- Realistisch (Arenen 2.0): Foto-Panorama und Foto-Materialien (CC0, Poly Haven / ambientCG über aframe-enviropacks) ----
+  const TL = new THREE.TextureLoader(), texCache = new Map(), warten = [];
+  function fotoTex(url, wdh, farbe = true) {
+    const key = url + (wdh || ''); if (texCache.has(key)) return texCache.get(key);
+    let fertig; warten.push(new Promise(r => { fertig = r; })); const t = TL.load(url, fertig, undefined, fertig); if (farbe) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    if (wdh) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...wdh); } texCache.set(key, t); return t;
+  }
+  function foto(name, wdh = [1, 1], o = {}) {   // Foto-Material aus daten/tex/<name>.webp (+ _n.webp Normalen), ohne Umriss
+    const m = new THREE.MeshStandardMaterial({ map: fotoTex('daten/tex/' + name + '.webp', wdh), normalMap: o.ohneNormal ? null : fotoTex('daten/tex/' + name + '_n.webp', wdh, false),
+      roughness: o.rau ?? 0.92, metalness: o.metall ?? 0, color: new THREE.Color(o.farbe || '#ffffff'), side: o.doppelt ? THREE.DoubleSide : THREE.FrontSide });
+    if (o.normal) m.normalScale.set(o.normal, o.normal); m.userData.outlineParameters = { visible: false }; return m;
+  }
+  function panorama(url, o = {}) {   // Ausschnitt eines 360°-Fotos als ferner Hintergrund; folgt der Kamera (unendlich weit weg)
+    const breite = (o.breite || 108) * Math.PI / 180, oben = o.oben ?? 40, unten = o.unten ?? -30, mitte = 1.5 * Math.PI + (o.drehung || 0) * Math.PI / 180;
+    const geo = new THREE.SphereGeometry(150, 96, 48, mitte - breite / 2, breite, (90 - oben) * Math.PI / 180, (oben - unten) * Math.PI / 180);
+    const t = fotoTex(url); t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1;   // von innen gesehen: nicht spiegeln
+    const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: new THREE.Color(o.farbe || '#ffffff') });
+    m.userData.outlineParameters = { visible: false };
+    const p = new THREE.Mesh(geo, m); p.renderOrder = -10; p.frustumCulled = false; gruppe.add(p);
+    p.folgen = kamera => p.position.copy(kamera.position); return p;
+  }
+  function felsGeo(r, rau = 0.28, seg = 2, sx = 1, sy = 0.7, sz = 1) {   // unregelmässiger Stein (verformte Kugel), Welt-UV für Fototexturen
+    const g = new THREE.IcosahedronGeometry(r, seg), pos = g.attributes.position, v = new THREE.Vector3(), s1 = zw(0, 9), s2 = zw(0, 9);
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const n = v.clone().normalize();
+      const f = 1 + rau * (0.6 * Math.sin(n.x * 3.1 + s1) * Math.cos(n.z * 2.7 + s2) + 0.4 * Math.sin(n.y * 5.3 + s2 * 2 + n.x * 2));
+      v.multiplyScalar(f); v.x *= sx; v.y *= sy; v.z *= sz; if (v.y < -r * 0.15) v.y = -r * 0.15 + (v.y + r * 0.15) * 0.3; pos.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); weltUV(g, 0.8); return g;
+  }
+  function weltUV(g, skala = 1) {   // Dreiplanare UV aus der Lage (für Felsen ohne Nähte genügt das)
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+      const [u, w] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y]; uv[i * 2] = u / skala; uv[i * 2 + 1] = w / skala; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+  }
+  return { THREE, gruppe, toon, fotoTex, foto, panorama, felsGeo, weltUV, bereit: () => Promise.all(warten), zuschauerPlaetze, sammel, GEO, steinchen, gras, zufallsStellen, randStellen, flecken, laub, bodenBild, wandBild, box, zyl, kugel, ring, ebene, wand, textur, bildMat, schild, teil, baum, bank, zaun, vorn, vorneAktualisieren, zufall, zw, schulname: opt.schulname, text: k => (opt.T ? opt.T(k) : k), opt };
 }

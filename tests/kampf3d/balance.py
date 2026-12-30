@@ -16,7 +16,7 @@ def kiStaerke(level, mode, boss=False):   # wie kampf3d/main3d.js
 def szenario(name, mode, level, boss=False):
     t = diffT(level, mode); over = (level - 1) / 19 if mode == 'monster' else 0
     dmgB = (lerp(0.4, 0.55, t) if mode == 'leicht' else lerp(0.55, 0.95, t) if mode == 'mittel' else lerp(0.8, 1.4, t)) * (1 + 0.25 * over)
-    return dict(name=name, ki=kiStaerke(level, mode, boss), dmgA={'leicht': 1.8, 'mittel': 1.5}.get(mode, 1) / 1.5, dmgB=dmgB, hpB=(1.3 if boss else 1) * (1 + 0.3 * over))
+    return dict(name=name, ki=kiStaerke(level, mode, boss), dmgA={'leicht': 1.2, 'mittel': 1.0}.get(mode, 0.9), dmgB=min(dmgB, 1.2), hpB=(1.3 if boss else 1) * (1 + 0.3 * over))
 SZ = [szenario('Leicht Level 1', 'leicht', 1), szenario('Leicht Level 10', 'leicht', 10), szenario('Leicht Level 20 Lehrer', 'leicht', 20, True),
       szenario('Mittel Level 1', 'mittel', 1), szenario('Mittel Level 10', 'mittel', 10), szenario('Mittel Level 20 Lehrer', 'mittel', 20, True),
       szenario('Schwer Level 1', 'monster', 1), szenario('Schwer Level 20 Lehrer', 'monster', 20, True)]

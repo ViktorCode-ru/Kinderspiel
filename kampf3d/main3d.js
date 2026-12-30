@@ -38,7 +38,8 @@ function staerke(o) {
   const [p, c] = G.f, t = Math.max(0, Math.min(1, ((o.level || 1) - 1) / 19));
   const pause = (S.mode === 'leicht' ? 2.2 - 0.8 * t : S.mode === 'mittel' ? 1.6 - 0.8 * t : 1.0 - 0.5 * t);
   const ki = kiStaerke(o.level || 1, S.mode, o.boss);
-  return { dmgA: (p.dmgMul / 1.5).toFixed(3), dmgB: c.dmgMul.toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2), ki: ki.toFixed(3) };
+  // Schwer: der Spieler macht fast so viel Schaden wie der Gegner (früher nur zwei Drittel); schwer wird es durch die schlauere KI, nicht durch ungleiche Treffer
+  return { dmgA: (S.mode === 'monster' ? 0.9 : p.dmgMul / 1.5).toFixed(3), dmgB: Math.min(c.dmgMul, 1.2).toFixed(3), hpB: (c.maxHp / 200).toFixed(3), pause: pause.toFixed(2), ki: ki.toFixed(3) };
 }
 // Arena (Phase 8): Lehrer im Lehrerzimmer, sonst am Ort des Gegners (Kampfstil); Endkampf auf dem Schulhof; zu zweit Zufall
 const schule = () => (save.school || '').trim().slice(0, 24) || T('school.default');
