@@ -626,7 +626,7 @@ const nahAbst = (a, b, wert = 0.55) => wert * (gr(a) + gr(b)) / 2;
 // ---------- Computer-Gegner (Phase 2): sieht Angriffe, blockt, kontert, nutzt die Kombos seines Kampfstils ----------
 // Alles hängt an einer Stärke KI.s (0 = Anfang der Kampagne, 1 = letzte Lehrer). Zahlen eingestellt mit tests/kampf3d/balance.py.
 const KI_WERTE = window.__kiWerte = {
-  kurve: 1.5, reaktion: [0.8, 0.08], kussMax: 0.6, block: [0.03, 0.95], pause: [1.8, 0.3], kombo: [0.08, 0.7], konter: [0.05, 0.95], strafe: [0, 0.9], deckung: 1.4, musterDeckung: 2.6, abstand: [0, 0.5], tempo: [1.2, 2.1], muster: 0.35,
+  kurve: 1.5, reaktion: [0.8, 0.08], kussMax: 0.6, block: [0.03, 0.95], pause: [1.6, 0.22], kombo: [0.08, 0.7], konter: [0.05, 0.95], strafe: [0, 0.9], deckung: 1.4, musterDeckung: 3.4, abstand: [0, 0.5], tempo: [1.2, 2.1], muster: 0.35,
 };
 const kiS = () => Math.pow(Math.min(1, KI.s), KI_WERTE.kurve) + Math.max(0, KI.s - 1);   // sanfter Anstieg: Anfang und Mitte der Kampagne bleiben machbar
 const KI_MEISTER = { reaktion: 0.05, block: 0.97, pause: 0.18, kombo: 0.85, konter: 1, strafe: 1, abstand: 0.6, tempo: 2.6 };   // Stärke über 1 (Schwer): bis hierhin
@@ -665,7 +665,7 @@ function kampfKI(dt) {
   if (!gAngriff && ki.gesehen) { if (ki.gesehen.gefeuert && ki.gesehen.gefeuert.size === 0 || d < reich) ki.luecke = spielZeit + 0.35; ki.gesehen = null; ki.reagiere = 0; }   // Angriff vorbei: Lücke zum Bestrafen
   if (ki.reagiere && spielZeit >= ki.reagiere) { ki.reagiere = 0;
     if (gAngriff && d < (gAngriff.tr.reich || 1.1) + 0.25 && ['stand', 'landung', 'duck'].includes(R.zustand) && !R.trick) {
-      if (gAngriff.tr.id === 'kuss') { if (Math.random() < 0.1 + 0.45 * kiS() && !G.kissHit && kussImAnlauf(G, 0.05)) { R.kiBlock = 0; angriff(R, 'punch'); R.denk = kiW('pause') * 0.5; } }   // Phase 10: in den Kuss-Anlauf schlagen
+      if (gAngriff.tr.id === 'kuss') { if (Math.random() < Math.min(0.45, 0.1 + 0.35 * kiS()) && !G.kissHit && kussImAnlauf(G, 0.05)) { R.kiBlock = 0; angriff(R, 'punch'); R.denk = kiW('pause') * 0.5; } }   // Phase 10: in den Kuss-Anlauf schlagen
       else if (Math.random() < Math.min(0.95, kiW('block') + musterWert() * KI_WERTE.muster * kiS())) {
         R.kiBlock = spielZeit + 0.5; ki.blockEnde = spielZeit + 1.0; if (/^d_.*_t$/.test(gAngriff.tr.id)) R.setze('duck'); else if (R.zustand === 'duck') R.setze('stand');
       } else if (Math.random() < 0.3 * KI.s) ki.zurueck = spielZeit + 0.3;
@@ -1341,12 +1341,15 @@ function naechsterTeil(k) {
   if (k.laufend === k.mixer.clipAction(clip)) k.laufend.reset();
   k.spiele(clip, T.teil ? 0.08 : 0.1, true, 1); k.laufend.time = ab;
 }
+// Tritte natürlich (Wunsch des Nutzers, Dezember 2026): ein Bein ist schwer – höchstens so viel schneller als die Bewegungsaufnahme (mal BAL.tempo)
+const TRITT_MAX = { aus: 1.3, nach: 1.15 };
+const istTritt = tr => tr._tritt ??= (tr.glieder || []).some(g => /Foot|ToeBase|UpLeg|Leg$/.test(g));
 function tempoFuer(T, ct) {   // Ausholen auf die Ziel-Zeit verkürzen, danach zügige Rückbewegung
-  const tr = T.tr, teil = tr.teile[T.teil], [, ab, , teilTempo] = teil, h = ersterTreffer(tr, T.teil);
-  if (teilTempo) return teilTempo;
+  const tr = T.tr, teil = tr.teile[T.teil], [, ab, , teilTempo] = teil, h = ersterTreffer(tr, T.teil), tritt = istTritt(tr);
+  if (teilTempo) return tritt ? Math.min(teilTempo, TRITT_MAX.aus) : teilTempo;
   if (tr.phasen) { for (const [bis, t] of tr.phasen) if (ct < bis) return t; }
-  if (h != null && tr.start && ct < h) return Math.max(1, (h - ab) / tr.start);
-  return tr.nach || 1.2;
+  if (h != null && tr.start && ct < h) return tritt ? Math.min(TRITT_MAX.aus, Math.max(1, (h - ab) / tr.start)) : Math.max(1, (h - ab) / tr.start);
+  return tritt ? Math.min(TRITT_MAX.nach, tr.nach || 1.2) : (tr.nach || 1.2);
 }
 function trickSchritt(k, dt, gegner) {
   const T = k.trick, tr = T.tr;
@@ -1949,9 +1952,11 @@ window.__lebenSetze = (wer, o) => Object.assign(lebenDaten(wer === 'A' ? A : Bf)
 window.__knochenPunkt = (wer, b) => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B[b].matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfPunkt = (wer = 'A') => { const k = wer === 'A' ? A : Bf, v = new THREE.Vector3(); k.root.updateMatrixWorld(true); v.setFromMatrixPosition(k.B.Head.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
 window.__kopfLeben = (wer = 'A') => { lebenVorBild(0); const r = window.__kopfPunkt(wer); lebenNachBild(); return r; };   // Test: Kopf mit den Zusatz-Bewegungen
+window.__renderInfo = () => ({ ...renderer.info.render, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures });
 window.__arenaInfo = () => ({ id: arena.id, schule: arena.schule, grenzen: [xMin, xMax], kinder: arena.gruppe.children.length, zuschauer: ZS.liste.length, farben: ZS.liste.map(z => +z.mesh.material.userData.u.uDreh.value.toFixed(2)) });
 window.__lebenZeitMessen = n => { const t = performance.now(); for (let i = 0; i < n; i++) { lebenVorBild(1 / 60); lebenNachBild(); } return (performance.now() - t) / n; };   // Test: ms pro Bild für beide Figuren
 window.__neuRunde = () => neu();   // Test: Figuren und Runde zurücksetzen
+window.__trTempo = () => TRICKS.map(tr => { const t = tr.teile && tr.teile[0]; if (!Array.isArray(t) || typeof t[1] !== 'number') return null; const h = ersterTreffer(tr, 0); return { id: tr.id, ab: t[1], h, start: tr.start, nach: tr.nach, phasen: !!tr.phasen, teilTempo: t[3] || null, aus: h != null && tr.start ? (h - t[1]) / tr.start : null }; }).filter(Boolean);
 window.__istBlock = w => istBlock(w === 'B' ? Bf : A);
 window.__kussImAnlauf = w => kussImAnlauf(w === 'B' ? Bf : A);
 window.__lider = () => MODELLE.map(([k, m]) => [k === A ? 'A' : 'B', !!m.lider, !!(m.lider && m.lider.visible)]);

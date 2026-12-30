@@ -89,8 +89,8 @@ async def main():
                 if not await pg.evaluate(f"window.__setzeKI({s},0);window.__keinKI=false;{V}.B.denk=0.8;{V}.A.meter=0;{V}.A.kissHit=false;window.__starte('A','kuss')"): continue
                 los += 1; await pg.evaluate(V + '.rechne(70)'); ok += 1 if await anz('kussAbgewehrt', 'A') else 0
             await pg.evaluate('window.__keinKI=true'); return ok / max(los, 1)
-        leicht, schwer = await kiAbwehr(0.1), await kiAbwehr(1.2)
-        melde(0.25 <= schwer <= 0.8 and leicht <= 0.4 and schwer > leicht, f'KI wehrt Küsse im Anlauf ab: Leicht {leicht:.0%}, Schwer {schwer:.0%}')
+        leicht, schwer = await kiAbwehr(0.1), await kiAbwehr(1.2, 20)
+        melde(0.15 <= schwer <= 0.65 and leicht <= 0.3 and schwer > leicht, f'KI wehrt Küsse im Anlauf ab: Leicht {leicht:.0%}, Schwer {schwer:.0%}')
         melde(not errs, f'keine Skriptfehler {errs[:2]}')
         await b.close()
     print('\nALLES GRÜN' if not FEHLER else f'\n{len(FEHLER)} FEHLER'); sys.exit(1 if FEHLER else 0)
